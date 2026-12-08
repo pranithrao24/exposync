@@ -1,6 +1,6 @@
 # ExpoSync relational database architecture
 
-The Stage 1.4 migration implements **users**, **roles** and **user_roles**. Flyway manages its own schema history table. Every other domain table below is planned. Names and constraints describe the intended design for later migrations.
+V1 implements **users**, **roles** and **user_roles**. Stage 1.6 V2 adds the minimal **organizations**, **account_registrations**, **auth_sessions** and **auth_refresh_tokens** needed for registration, verification and sessions. Flyway manages its schema history table. The institutional and domain tables below describe the target design. See [Stage 1.6 authentication](AUTHENTICATION.md) for the implemented subset and verification rules.
 
 ## Conventions and ownership
 

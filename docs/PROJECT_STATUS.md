@@ -76,3 +76,33 @@ Verified on 8 December 2026. Live MySQL integration and the application account 
 | Git | Reviewed tracked files and eligible changes for credential literals and generated paths. Environment files, caches and build artifacts are ignored. Foundation checkpoint message: feat: establish ExpoSync MySQL database foundation. |
 
 The seven seed roles are STUDENT, COLLEGE_ADMIN, FACULTY_COORDINATOR, INDUSTRY_ADMIN, INDUSTRY_SUPERVISOR, INDUSTRY_MENTOR and PLATFORM_ADMIN.
+
+## Day 1, Stage 1.6 — PARTIAL
+
+Implementation and isolated verification completed on 8 December 2026. Manual acceptance against the existing ExpoSync database remains pending. No Stage 1.6 commit was created.
+
+| Check | Result |
+| --- | --- |
+| Baseline and grants | Started from checkpoint 754c75d. The user confirmed SELECT, INSERT, UPDATE and DELETE on exposync_db.* for the existing runtime account. The existing database, accounts, grants and V1 migration were preserved. |
+| Implementation | Spring Security protects all four portals across the seven roles. Public student, college and industry registration enters verification. JWT access tokens, BCrypt hashing, rotating refresh cookies, replay revocation and logout are implemented. A console-only command provisions platform administrators after operator verification. |
+| Automated backend | 24 tests passed, zero failures, errors or skips. The executable Spring Boot JAR build passed. |
+| Frontend | Lint and production build passed. A headless Chrome smoke check with API fixtures passed registration, login, session restoration, portal routing and logout. |
+| Isolated MySQL | Real MySQL using a disposable loopback instance returned readiness UP and applied V1 and V2. Registration, pending login denial, institution approval, cross-college isolation, portal access, rotation, replay revocation and logout passed. The fixture seeded a synthetic platform administrator directly to exercise the platform portal. |
+| Manual acceptance | Apply V2 through the updated backend and exercise the interactive administrator provisioning command and browser flows on the existing ExpoSync instance. See [AUTHENTICATION.md](AUTHENTICATION.md). |
+
+The Windows credential-free startup check passed with Java 21 and the workspace Maven cache. Temporary verification processes were cleaned up. Existing services were left running.
+
+## Day 1, Stage 1.6J — SUCCESS
+
+Final authentication verification completed on 8 December 2026. The Stage 1.6 checkpoint is ready for Stage 1.7.
+
+| Evidence | Result |
+| --- | --- |
+| Live manual acceptance, reported by the user | Administrator provisioning and address correction, Platform Admin sign-in, session persistence after refresh, logout, and denial of protected access after logout passed. College registration and College Admin sign-in passed. Student registration, same-college approval and post-approval sign-in passed. Platform Admin approval of an industry and Industry Admin sign-in passed. All four portal shells were accessible to the accepted users. |
+| Live service checks | The existing frontend, API health and database readiness endpoints returned HTTP 200. Both health endpoints reported UP. Existing services were left running. |
+| Backend tests and packaging | 24 tests passed on Temurin 21.0.13.1, with zero failures, errors or skips. Maven packaged the executable JAR. |
+| Frontend | Lint and production build passed. |
+| Security tests and isolated MySQL | Verified the seven role definitions and portal restrictions, BCrypt behavior, JWT rejection cases, pending-account login denial, cross-college approval isolation, refresh rotation, replay revocation and immediate session revocation at logout. The disposable MySQL instance applied V1 and V2 successfully. |
+| Git and migrations | Reviewed the checkpoint files for secrets, password hashes, personal email addresses, local environment files and generated artifacts. V1 matches the foundation checkpoint and the V2 migration was preserved throughout verification. No live data, user accounts or grants were changed during this stage. |
+
+Automated email verification, email delivery, Google OAuth and staff appointment workflows are outside the implemented stage. Faculty coordinator, industry supervisor and industry mentor were verified by authorization tests using fixtures. No live sign-in for those three staff roles was reported.

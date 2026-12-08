@@ -11,7 +11,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, REFERENCES
     ON exposync_db.* TO 'exposync_migrator'@'localhost';
 ```
 
-Stage 1.4 has no application writes, so the runtime account needs SELECT and schema visibility. The migration account owns schema changes and role seed writes. Leave existing schemas and accounts intact. Future stages should grant runtime writes only where required.
+For Stage 1.6, the existing runtime account was verified with SELECT, INSERT, UPDATE and DELETE on exposync_db only. The Stage 1.4 provisioning example above records the initial read-only foundation. The migration account owns schema changes and role seed writes. See the [authentication guide](AUTHENTICATION.md) for Stage 1.6 startup and acceptance.
 
 | Variable | Local value |
 |---|---|

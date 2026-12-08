@@ -1,0 +1,70 @@
+package com.exposync.security;
+
+import com.exposync.auth.AuthService;
+import jakarta.servlet.DispatcherType;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Profile;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.web.SecurityFilterChain;
+
+@Configuration
+public class SecurityConfiguration {
+    @Bean
+    PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder(12);
+    }
+
+    @Bean
+    @Profile("!provision-admin")
+    SecurityFilterChain apiSecurity(HttpSecurity http, ObjectProvider<AccessTokens> jwtKeys,
+                                    ObjectProvider<AuthService> authentication) throws Exception {
+        http.cors(Customizer.withDefaults())
+                // No Spring session or cookie authentication. AuthController explicitly gates cookie POSTs.
+                .csrf(AbstractHttpConfigurer::disable)
+                .logout(AbstractHttpConfigurer::disable)
+                .requestCache(AbstractHttpConfigurer::disable)
+                .sessionManagement(config -> config.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .exceptionHandling(config -> config
+                        .authenticationEntryPoint((request, response, error) -> response.setStatus(401))
+                        .accessDeniedHandler((request, response, error) -> response.setStatus(403)))
+                .authorizeHttpRequests(rules -> rules
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/health", "/api/v1/health/db",
+                                "/api/v1/auth/colleges").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/register/*", "/api/v1/auth/login",
+                                "/api/v1/auth/refresh", "/api/v1/auth/logout").permitAll()
+                        .requestMatchers("/api/v1/portals/student").hasRole("STUDENT")
+                        .requestMatchers("/api/v1/portals/college").hasAnyRole("COLLEGE_ADMIN", "FACULTY_COORDINATOR")
+                        .requestMatchers("/api/v1/portals/industry").hasAnyRole("INDUSTRY_ADMIN", "INDUSTRY_SUPERVISOR", "INDUSTRY_MENTOR")
+                        .requestMatchers("/api/v1/portals/admin", "/api/v1/verification/organizations/**").hasRole("PLATFORM_ADMIN")
+                        .requestMatchers("/api/v1/verification/students/**").hasAnyRole("COLLEGE_ADMIN", "FACULTY_COORDINATOR")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/me").authenticated()
+                        .anyRequest().denyAll());
+        AccessTokens keys = jwtKeys.getIfAvailable();
+        if (keys != null) {
+            http.oauth2ResourceServer(resource -> resource.jwt(jwt -> jwt.decoder(keys.decoder())
+                    .jwtAuthenticationConverter(token -> authenticate(token, authentication.getObject()))));
+        }
+        return http.build();
+    }
+
+    private JwtAuthenticationToken authenticate(Jwt token, AuthService auth) {
+        var account = auth.accessAccount(token.getSubject(), token.getClaimAsString("sid"))
+                .orElseThrow(() -> new InvalidBearerTokenException("Inactive session"));
+        var authorities = account.roles().stream()
+                .map(role -> new SimpleGrantedAuthority("ROLE_" + role)).toList();
+        return new JwtAuthenticationToken(token, authorities, token.getSubject());
+    }
+}

@@ -1,12 +1,24 @@
-import { BrowserRouter, Route, Routes } from 'react-router'
+import { BrowserRouter, Link, Route, Routes } from 'react-router'
+import { AuthProvider } from './context/AuthContext'
+import { portalRoles } from './context/authSession'
+import type { Portal } from './context/authSession'
+import { PortalShell } from './layouts/PortalShell'
+import { LoginPage, RegistrationPage } from './pages/auth/AuthPages'
 import LandingPage from './pages/public/LandingPage'
 
 export default function App() {
   return (
     <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<LandingPage />} />
-      </Routes>
+      <AuthProvider>
+        <Routes>
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegistrationPage />} />
+          {(Object.keys(portalRoles) as Portal[]).map(portal =>
+            <Route key={portal} path={`/portals/${portal}`} element={<PortalShell portal={portal} />} />)}
+          <Route path="*" element={<main className="p-8"><h1 className="text-2xl">Page unavailable</h1><Link to="/">Return to ExpoSync</Link></main>} />
+        </Routes>
+      </AuthProvider>
     </BrowserRouter>
   )
 }

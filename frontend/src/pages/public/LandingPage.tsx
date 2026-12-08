@@ -1,5 +1,6 @@
 import { Activity } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import { api } from '../../services/api'
 
 export default function LandingPage() {
@@ -32,6 +33,10 @@ export default function LandingPage() {
           <Activity size={18} aria-hidden="true" />
           {message}
         </p>
+        <nav aria-label="Account" className="mt-8 flex flex-wrap gap-5">
+          <Link to="/login" className="rounded bg-teal-300 px-4 py-2 font-semibold text-slate-950">Sign in</Link>
+          <Link to="/register" className="rounded border border-slate-500 px-4 py-2">Create an account</Link>
+        </nav>
       </section>
     </main>
   )

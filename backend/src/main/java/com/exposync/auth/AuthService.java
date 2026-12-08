@@ -1,0 +1,164 @@
+package com.exposync.auth;
+
+import com.exposync.security.AccessTokens;
+import com.exposync.user.RoleCode;
+import org.springframework.context.annotation.Profile;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+@Service
+@Profile("mysql & !provision-admin")
+public class AuthService {
+    private final JdbcClient jdbc;
+    private final PasswordEncoder passwords;
+    private final AccessTokens accessTokens;
+    private final SecureRandom random = new SecureRandom();
+    private final String dummyHash;
+
+    public AuthService(JdbcClient jdbc, PasswordEncoder passwords, AccessTokens accessTokens) {
+        this.jdbc = jdbc;
+        this.passwords = passwords;
+        this.accessTokens = accessTokens;
+        this.dummyHash = passwords.encode(UUID.randomUUID().toString());
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public Optional<Session> login(String email, String password) {
+        var candidate = jdbc.sql("SELECT id, password_hash FROM users WHERE email_normalized = ?")
+                .param(IdentityAccounts.normalize(email))
+                .query((row, n) -> new Credentials(row.getLong("id"), row.getString("password_hash"))).optional();
+        String stored = candidate.map(Credentials::hash).orElse(null);
+        boolean passwordValid = IdentityAccounts.validPassword(password);
+        boolean matches = passwords.matches(passwordValid ? password : "", stored == null ? dummyHash : stored);
+        if (!passwordValid || stored == null || !matches) return Optional.empty();
+
+        long userId = candidate.orElseThrow().id();
+        var account = activeAccount(userId);
+        if (account.isEmpty()) return Optional.empty();
+        String sessionId = UUID.randomUUID().toString();
+        jdbc.sql("""
+                INSERT INTO auth_sessions (id, user_id, expires_at)
+                VALUES (?, ?, DATE_ADD(UTC_TIMESTAMP(6), INTERVAL 7 DAY))
+                """).params(sessionId, userId).update();
+        return Optional.of(issue(account.get(), sessionId, 604800));
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public Optional<Session> refresh(String rawToken) {
+        Optional<StoredToken> locked = lockToken(rawToken);
+        if (locked.isEmpty()) return Optional.empty();
+        var token = locked.get();
+        if (!token.active()) return Optional.empty();
+        if (token.used()) {
+            revoke(token.sessionId());
+            return Optional.empty();
+        }
+        var account = activeAccount(token.userId());
+        if (account.isEmpty()) {
+            revoke(token.sessionId());
+            return Optional.empty();
+        }
+        jdbc.sql("UPDATE auth_refresh_tokens SET used_at = UTC_TIMESTAMP(6) WHERE digest = ?")
+                .param(digest(rawToken)).update();
+        return Optional.of(issue(account.get(), token.sessionId(), token.remainingSeconds()));
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void logout(String rawToken) {
+        lockToken(rawToken).ifPresent(token -> revoke(token.sessionId()));
+    }
+
+    public Optional<Account> accessAccount(String subject, String sessionId) {
+        if (subject == null || !subject.matches("[0-9]{1,19}")
+                || sessionId == null || !sessionId.matches("[0-9a-f-]{36}")) return Optional.empty();
+        long userId;
+        try {
+            userId = Long.parseLong(subject);
+        } catch (NumberFormatException invalidSubject) {
+            return Optional.empty();
+        }
+        return jdbc.sql("""
+                SELECT user_id FROM auth_sessions
+                WHERE id = ? AND user_id = ? AND revoked_at IS NULL AND expires_at > UTC_TIMESTAMP(6)
+                """).params(sessionId, userId).query(Long.class).optional().flatMap(this::activeAccount);
+    }
+
+    Optional<Account> activeAccount(long userId) {
+        return jdbc.sql("""
+                SELECT u.id, a.organization_id, r.code
+                FROM users u
+                JOIN user_roles ur ON ur.user_id = u.id
+                JOIN roles r ON r.id = ur.role_id
+                LEFT JOIN account_registrations a ON a.user_id = u.id
+                LEFT JOIN organizations o ON o.id = a.organization_id
+                WHERE u.id = ? AND u.status = 'ACTIVE' AND u.email_verified_at IS NOT NULL
+                AND ((r.code = 'PLATFORM_ADMIN' AND a.user_id IS NULL)
+                     OR (a.verified_at IS NOT NULL AND o.verified_at IS NOT NULL
+                         AND ((o.kind = 'COLLEGE' AND r.code IN ('STUDENT','COLLEGE_ADMIN','FACULTY_COORDINATOR'))
+                              OR (o.kind = 'INDUSTRY' AND r.code IN ('INDUSTRY_ADMIN','INDUSTRY_SUPERVISOR','INDUSTRY_MENTOR')))))
+                ORDER BY r.code
+                """).param(userId).query((row, n) -> new Account(row.getLong("id"),
+                row.getObject("organization_id", Long.class), List.of(RoleCode.valueOf(row.getString("code")))))
+                .list().stream().reduce((first, next) -> new Account(first.id(), first.organizationId(),
+                        java.util.stream.Stream.concat(first.roles().stream(), next.roles().stream()).toList()));
+    }
+
+    private Optional<StoredToken> lockToken(String rawToken) {
+        if (rawToken == null || !rawToken.matches("[A-Za-z0-9_-]{43}")) return Optional.empty();
+        String digest = digest(rawToken);
+        var session = jdbc.sql("SELECT session_id FROM auth_refresh_tokens WHERE digest = ?")
+                .param(digest).query(String.class).optional();
+        if (session.isEmpty()) return Optional.empty();
+        if (jdbc.sql("SELECT id FROM auth_sessions WHERE id = ? FOR UPDATE").param(session.get())
+                .query(String.class).optional().isEmpty()) return Optional.empty();
+        return jdbc.sql("""
+                SELECT s.id, s.user_id, s.revoked_at IS NULL AND s.expires_at > UTC_TIMESTAMP(6) AS active,
+                       t.used_at IS NOT NULL AS used,
+                       GREATEST(0, TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(6), s.expires_at)) AS remaining_seconds
+                FROM auth_refresh_tokens t JOIN auth_sessions s ON s.id = t.session_id WHERE t.digest = ?
+                """).param(digest).query((row, n) -> new StoredToken(row.getString("id"),
+                        row.getLong("user_id"), row.getBoolean("active"), row.getBoolean("used"), row.getLong("remaining_seconds"))).optional();
+    }
+
+    private void revoke(String sessionId) {
+        jdbc.sql("UPDATE auth_sessions SET revoked_at = UTC_TIMESTAMP(6) WHERE id = ? AND revoked_at IS NULL")
+                .param(sessionId).update();
+    }
+
+    private Session issue(Account account, String sessionId, long remainingSeconds) {
+        byte[] bytes = new byte[32];
+        random.nextBytes(bytes);
+        String raw = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        jdbc.sql("INSERT INTO auth_refresh_tokens (digest, session_id) VALUES (?, ?)")
+                .params(digest(raw), sessionId).update();
+        return new Session(accessTokens.issue(account.id(), sessionId, Instant.now()), raw, account, remainingSeconds);
+    }
+
+    static String digest(String value) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(value.getBytes(StandardCharsets.US_ASCII)));
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
+        }
+    }
+
+    public record Account(long id, Long organizationId, List<RoleCode> roles) {}
+    public record Session(String accessToken, String refreshToken, Account account, long remainingSeconds) {}
+    private record Credentials(long id, String hash) {}
+    private record StoredToken(String sessionId, long userId, boolean active, boolean used, long remainingSeconds) {}
+}

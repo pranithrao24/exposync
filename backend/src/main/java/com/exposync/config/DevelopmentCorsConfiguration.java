@@ -8,11 +8,12 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 @Configuration
 @Profile("dev")
 public class DevelopmentCorsConfiguration implements WebMvcConfigurer {
-
     @Override
     public void addCorsMappings(CorsRegistry registry) {
-        registry.addMapping("/api/v1/health")
+        registry.addMapping("/api/v1/**")
                 .allowedOrigins("http://localhost:5173")
-                .allowedMethods("GET");
+                .allowedMethods("GET", "POST")
+                .allowedHeaders("Authorization", "Content-Type", "X-ExpoSync-Auth")
+                .allowCredentials(true);
     }
 }

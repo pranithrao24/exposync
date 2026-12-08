@@ -1,0 +1,151 @@
+package com.exposync;
+
+import com.exposync.auth.AuthController;
+import com.exposync.auth.AuthService;
+import com.exposync.auth.IdentityAccounts;
+import com.exposync.auth.PortalController;
+import com.exposync.security.AccessTokens;
+import com.exposync.user.RoleCode;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.core.env.Environment;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.mock.web.MockCookie;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.security.SecureRandom;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.List;
+import java.util.Optional;
+
+import static org.hamcrest.Matchers.containsString;
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles({"dev", "test"})
+@Import(AuthSecurityTests.Fixtures.class)
+class AuthSecurityTests {
+    private static final String SESSION = "dcb27a9a-69ce-41b9-a296-230d0761a987";
+    private static final String LOGIN = """
+            {"email":"reader@example.test","password":"fixture-passphrase"}
+            """;
+    @Autowired MockMvc mvc;
+    @Autowired AccessTokens tokens;
+    @Autowired AuthService auth;
+    @Autowired IdentityAccounts identity;
+
+    @BeforeEach
+    void resetMocks() {
+        reset(auth, identity);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"STUDENT,student", "COLLEGE_ADMIN,college", "FACULTY_COORDINATOR,college",
+            "INDUSTRY_ADMIN,industry", "INDUSTRY_SUPERVISOR,industry", "INDUSTRY_MENTOR,industry",
+            "PLATFORM_ADMIN,admin"})
+    void eachRoleCanAccessOnlyItsPortal(RoleCode role, String allowed) throws Exception {
+        when(auth.accessAccount("10", SESSION)).thenReturn(Optional.of(account(role)));
+        String bearer = bearer();
+        for (String portal : List.of("student", "college", "industry", "admin")) {
+            mvc.perform(get("/api/v1/portals/" + portal).header("Authorization", bearer))
+                    .andExpect(status().is(allowed.equals(portal) ? 200 : 403));
+        }
+    }
+
+    @Test
+    void rejectsMissingExpiredTamperedAndRevokedAccess() throws Exception {
+        String url = "/api/v1/portals/student";
+        mvc.perform(get(url)).andExpect(status().isUnauthorized());
+        String expired = tokens.issue(10, SESSION, Instant.now().minusSeconds(600));
+        mvc.perform(get(url).header("Authorization", "Bearer " + expired)).andExpect(status().isUnauthorized());
+        mvc.perform(get(url).header("Authorization", bearer() + "X")).andExpect(status().isUnauthorized());
+        verifyNoInteractions(auth);
+        when(auth.accessAccount("10", SESSION)).thenReturn(Optional.empty());
+        mvc.perform(get(url).header("Authorization", bearer())).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void loginRequiresCsrfHeaderAndPendingAccountReceivesNoTokens() throws Exception {
+        mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content(LOGIN))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(auth);
+        when(auth.login("reader@example.test", "fixture-passphrase")).thenReturn(Optional.empty());
+        mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content(LOGIN)
+                        .header("X-ExpoSync-Auth", "1"))
+                .andExpect(status().isUnauthorized()).andExpect(header().doesNotExist("Set-Cookie"));
+    }
+
+    @Test
+    void refreshUsesHttpOnlyCookieAndLogoutRevokesIt() throws Exception {
+        when(auth.refresh("previous")).thenReturn(Optional.of(new AuthService.Session("access", "rotated", account(RoleCode.STUDENT), 600)));
+        mvc.perform(post("/api/v1/auth/refresh").cookie(new MockCookie("exposync_refresh", "previous")))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/auth/refresh").header("X-ExpoSync-Auth", "1")
+                        .cookie(new MockCookie("exposync_refresh", "previous")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.accessToken").value("access"))
+                .andExpect(jsonPath("$.refreshToken").doesNotExist())
+                .andExpect(header().string("Set-Cookie", containsString("HttpOnly")))
+                .andExpect(header().string("Set-Cookie", containsString("SameSite=Strict")));
+        mvc.perform(post("/api/v1/auth/logout").header("X-ExpoSync-Auth", "1")
+                        .cookie(new MockCookie("exposync_refresh", "rotated")))
+                .andExpect(status().isNoContent()).andExpect(header().string("Set-Cookie", containsString("Max-Age=0")));
+        verify(auth).logout("rotated");
+    }
+
+    @Test
+    void registrationEndpointAssignsOnlyItsOwnRole() throws Exception {
+        String body = """
+                {"email":"reader@example.test","password":"fixture-passphrase","displayName":"Student",
+                "collegeId":4,"role":"PLATFORM_ADMIN","status":"ACTIVE"}
+                """;
+        mvc.perform(post("/api/v1/auth/register/student").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isAccepted());
+        verify(identity).register(RoleCode.STUDENT, "reader@example.test", "fixture-passphrase", "Student", 4L, null);
+        mvc.perform(post("/api/v1/auth/register/admin").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void rejectsCredentialedCorsPreflightFromAnUntrustedOrigin() throws Exception {
+        mvc.perform(options("/api/v1/auth/refresh").header("Origin", "https://example.test")
+                        .header("Access-Control-Request-Method", "POST").header("Access-Control-Request-Headers", "X-ExpoSync-Auth"))
+                .andExpect(status().isForbidden()).andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
+    }
+
+    private String bearer() {
+        return "Bearer " + tokens.issue(10, SESSION, Instant.now());
+    }
+
+    private AuthService.Account account(RoleCode role) {
+        return new AuthService.Account(10, 4L, List.of(role));
+    }
+
+    @TestConfiguration
+    static class Fixtures {
+        @Bean AccessTokens testTokens() {
+            byte[] key = new byte[32];
+            new SecureRandom().nextBytes(key);
+            return new AccessTokens(Base64.getEncoder().encodeToString(key));
+        }
+        @Bean AuthService authService() { return mock(AuthService.class); }
+        @Bean IdentityAccounts identityAccounts() { return mock(IdentityAccounts.class); }
+        @Bean AuthController authController(AuthService auth, IdentityAccounts identity, Environment env) {
+            return new AuthController(auth, identity, mock(JdbcClient.class), env);
+        }
+        @Bean PortalController portalController() { return new PortalController(); }
+    }
+}

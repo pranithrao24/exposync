@@ -6,7 +6,7 @@ ExpoSync connects students, colleges and industries in Telangana through verifie
 
 ## Technology stack
 
-The foundation uses React, TypeScript, Vite, Tailwind CSS, React Router, Axios and Lucide React. The backend uses Java 21, Spring Boot Web MVC, Bean Validation, REST and Maven Wrapper. Git tracks the workspace. The MySQL profile uses MySQL 8.0, Spring Data JPA and Flyway. Spring Security is planned for a later stage.
+The foundation uses React, TypeScript, Vite, Tailwind CSS, React Router, Axios and Lucide React. The backend uses Java 21, Spring Boot Web MVC, Bean Validation, REST and Maven Wrapper. Git tracks the workspace. The MySQL profile uses MySQL 8.0, Spring Data JPA and Flyway. Spring Security and BCrypt protect authentication, with JWT access tokens and rotating refresh tokens.
 
 | Directory | Purpose |
 | --- | --- |
@@ -53,4 +53,4 @@ Open http://localhost:5173. The landing page shows the result of a real health r
 
 ## Current implementation
 
-Stage 1.4 adds the identity migration, persistence mappings and database readiness. See the [database architecture](docs/DATABASE_ARCHITECTURE.md) for the implemented tables and planned entity model. See [project status](docs/PROJECT_STATUS.md) and the [development plan](docs/DEVELOPMENT_PLAN.md).
+Stage 1.6 adds authentication, scoped verification and four protected portal shells. See the [authentication guide](docs/AUTHENTICATION.md) for local administrator provisioning and manual acceptance. See the [database architecture](docs/DATABASE_ARCHITECTURE.md) for the implemented tables and planned entity model. See [project status](docs/PROJECT_STATUS.md) and the [development plan](docs/DEVELOPMENT_PLAN.md).
