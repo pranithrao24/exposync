@@ -12,7 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@ActiveProfiles("dev")
+@ActiveProfiles({"dev", "test"})
 class HealthEndpointTests {
 
     @Autowired
@@ -33,5 +33,12 @@ class HealthEndpointTests {
         mvc.perform(get("/api/v1/health").header("Origin", "https://example.com"))
                 .andExpect(status().isForbidden())
                 .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
+    }
+
+    @Test
+    void reportsDatabaseDownInTheIsolatedProfile() throws Exception {
+        mvc.perform(get("/api/v1/health/db"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(content().json("{\"status\":\"DOWN\"}"));
     }
 }

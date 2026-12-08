@@ -26,3 +26,53 @@ Health response from http://localhost:8080/api/v1/health:
 Frontend dependencies include React and React DOM 19.3.1, React Router 8.5.3, Axios 1.22.0, Tailwind CSS and its Vite plugin 4.3.5, and Lucide React 1.89.0. The backend uses Spring Boot 4.2.0 with Web MVC and Validation. The published Maven Central version replaced the unresolved 4.2.0.RELEASE identifier emitted by Initializr.
 
 Mockito emitted a non-blocking warning about dynamically attaching a Java agent. MySQL setup, database migrations, authentication, and portal features are planned for later stages.
+
+## Day 1, Stage 1.4 — PARTIAL
+
+Implementation and isolated verification completed on 8 December 2026. Live MySQL verification is pending. The dedicated ExpoSync schema and credentials were unavailable for this run. No database or account was created or changed.
+
+| Check | Result |
+| --- | --- |
+| Stage 1.3 checkpoint | c069d78 on main, chore: initialize ExpoSync project foundation |
+| Migration | V1__identity_foundation.sql defines users, roles and user_roles and seeds seven role codes |
+| Persistence | Spring Data JPA 4.2.0, Hibernate ORM 7.4.15.Final, MySQL Connector/J 9.7.0 and Flyway core and MySQL support 12.11.0 |
+| Java and Maven | Temurin 21.0.13.1, Maven Wrapper 3.3.4 and Apache Maven 3.10.2 |
+| Backend tests | 9 passed, zero failures, errors or skips. Covers the existing health API, development CORS, isolated readiness, JDBC success and failure behavior, role seeds and Hibernate MySQL mappings. |
+| Backend package | Passed, producing backend/target/exposync-0.1.0.jar |
+| Frontend | npm run lint and npm run build passed |
+| Packaged app | Original health HTTP 200 with development CORS. Database readiness returned HTTP 503 and status DOWN without a database. Temporary process stopped. |
+| Live MySQL | Pending private provisioning and verification. No H2 was used. |
+| Git hygiene | Local environment files, caches, dependencies and build artifacts are ignored. Stage 1.4 remains uncommitted. |
+
+The MySQL profile uses separate application and Flyway credentials, UTC timestamps, Hibernate schema validation and disabled Open Session in View. Connector/J uses the documented MySQL 8.0-compatible 9.7.0 release through the Spring Boot version property. [Connector/J release notes](https://dev.mysql.com/doc/relnotes/connector-j/en/news-9-7-0.html)
+
+The [database architecture](DATABASE_ARCHITECTURE.md) distinguishes the identity migration from planned entities and documents the booking, attendance and assessment lifecycles. The [MySQL setup guide](MYSQL_SETUP.md) contains the private startup and exact live verification commands.
+
+Non-blocking warnings appeared for optional Flyway repository metadata, Mockito dynamic agent loading and explicit dialect selection in the offline mapping test.
+
+## Day 1, Stage 1.5A — SUCCESS
+
+Verified on 8 December 2026. Dot-sourcing the Java 21 helper ran its JDK search loop in the startup script's scope and overwrote the ExpoSync root with C:\Program Files\Java. The helper did not change the current directory.
+
+The startup script now derives its root from its own location, validates the backend and wrapper before prompting, invokes the Java helper in a separate script scope while retaining process-local Java settings, uses the workspace Maven cache, and cleans up the working directory and credential environment on exit. The MySQL profile still uses private password prompts.
+
+Windows PowerShell 5.1 parsed both scripts and ran the credential-free -Check from the workspace root, docs and backend. Each run resolved the same backend and cache and invoked Apache Maven 3.10.2 with Temurin 21.0.13.1. Temporary fixtures verified missing paths stop before prompting and that wrapper success and failure restore the working directory and environment. All 9 offline backend regression tests passed.
+
+The user confirmed manual authentication for both existing ExpoSync accounts. Application startup against live MySQL remains to be verified with private prompts. No passwords were printed, no database or account was changed, and no commit was made.
+
+## Day 1, Stage 1.5E — SUCCESS
+
+Verified on 8 December 2026. Live MySQL integration and the application account privilege check passed.
+
+| Evidence | Result |
+| --- | --- |
+| Running services, checked directly | Frontend HTTP 200. Both /api/v1/health and /api/v1/health/db returned HTTP 200 with status UP. Headless Chrome observed a successful cross-origin health request and displayed Backend connected. Existing servers were left running. |
+| Live MySQL, reported by the user | Both scoped accounts authenticated. A private read-only MySQL session confirmed migration 1, identity foundation, with success = 1, seven stored roles, and zero users. |
+| Migration source and JPA mappings | V1 creates users, roles and user_roles. The JPA table mappings, keys and foreign keys match. The sole seed insert creates seven roles and no default users. This is a statement about migration behavior, independent of the current user count. |
+| Live application account grants | The user confirmed SHOW GRANTS for exposync_app returned only global USAGE and SELECT on exposync_db.*, with no write or DDL privileges. The application and Flyway use separate credentials. |
+| Startup fix | Credential-free startup check resolved the correct workspace, backend and Maven cache, and ran Maven 3.10.2 under Temurin 21.0.13.1. |
+| Backend | 9 tests passed, with zero failures, errors or skips. Executable JAR build passed. |
+| Frontend | Lint and production build passed. |
+| Git | Reviewed tracked files and eligible changes for credential literals and generated paths. Environment files, caches and build artifacts are ignored. Foundation checkpoint message: feat: establish ExpoSync MySQL database foundation. |
+
+The seven seed roles are STUDENT, COLLEGE_ADMIN, FACULTY_COORDINATOR, INDUSTRY_ADMIN, INDUSTRY_SUPERVISOR, INDUSTRY_MENTOR and PLATFORM_ADMIN.

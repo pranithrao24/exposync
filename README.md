@@ -6,7 +6,7 @@ ExpoSync connects students, colleges and industries in Telangana through verifie
 
 ## Technology stack
 
-The foundation uses React, TypeScript, Vite, Tailwind CSS, React Router, Axios and Lucide React. The backend uses Java 21, Spring Boot Web MVC, Bean Validation, REST and Maven Wrapper. Git tracks the workspace. MySQL 8.0, Spring Data JPA, Flyway and Spring Security are planned for later stages.
+The foundation uses React, TypeScript, Vite, Tailwind CSS, React Router, Axios and Lucide React. The backend uses Java 21, Spring Boot Web MVC, Bean Validation, REST and Maven Wrapper. Git tracks the workspace. The MySQL profile uses MySQL 8.0, Spring Data JPA and Flyway. Spring Security is planned for a later stage.
 
 | Directory | Purpose |
 | --- | --- |
@@ -37,7 +37,7 @@ GET http://localhost:8080/api/v1/health returns HTTP 200 with:
 {"status":"UP","application":"ExpoSync","version":"0.1.0"}
 ```
 
-The default development profile allows the health request from http://localhost:5173. Stage 1.3 runs without a database.
+The default development profile allows the health request from http://localhost:5173 and runs without a database. Use the [MySQL setup guide](docs/MYSQL_SETUP.md) to provision the dedicated schema and start the MySQL profile with private password prompts. The database readiness endpoint is GET http://localhost:8080/api/v1/health/db.
 
 ### Frontend
 
@@ -53,4 +53,4 @@ Open http://localhost:5173. The landing page shows the result of a real health r
 
 ## Current implementation
 
-Stage 1.3 provides the workspace, temporary landing page, health API, Java 21 setup script and automated health tests. See [project status](docs/PROJECT_STATUS.md) and the [development plan](docs/DEVELOPMENT_PLAN.md).
+Stage 1.4 adds the identity migration, persistence mappings and database readiness. See the [database architecture](docs/DATABASE_ARCHITECTURE.md) for the implemented tables and planned entity model. See [project status](docs/PROJECT_STATUS.md) and the [development plan](docs/DEVELOPMENT_PLAN.md).

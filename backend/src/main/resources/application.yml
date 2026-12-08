@@ -3,6 +3,16 @@ spring:
     name: ExpoSync
   profiles:
     default: dev
+  jpa:
+    open-in-view: false
 
 server:
   port: 8080
+
+---
+spring:
+  config:
+    activate:
+      on-profile: "!mysql"
+  autoconfigure:
+    exclude: org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration
