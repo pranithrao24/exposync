@@ -1,0 +1,56 @@
+# ExpoSync
+
+**A Digital Platform for Industry–Academia Collaboration and Practical Industrial Exposure.**
+
+ExpoSync connects students, colleges and industries in Telangana through verified industrial visits, practical training, professional shadowing, live industry projects and supervised equipment usage.
+
+## Technology stack
+
+The foundation uses React, TypeScript, Vite, Tailwind CSS, React Router, Axios and Lucide React. The backend uses Java 21, Spring Boot Web MVC, Bean Validation, REST and Maven Wrapper. Git tracks the workspace. MySQL 8.0, Spring Data JPA, Flyway and Spring Security are planned for later stages.
+
+| Directory | Purpose |
+| --- | --- |
+| frontend/ | Vite app and browser API client |
+| backend/ | Spring Boot API, tests and Maven Wrapper |
+| docs/ | Roadmap and stage status |
+| scripts/ | PowerShell development setup |
+| storage/ | Local storage reserved for later stages |
+
+## Local setup
+
+Open two PowerShell terminals. The Java script sets JAVA_HOME and PATH for its current process. Dot-source it before running Maven Wrapper. Pass -JdkPath if your Java 21 JDK is installed elsewhere.
+
+### Backend
+
+```powershell
+Set-Location 'C:\Users\sajeed\OneDrive\Documents\expo'
+. .\scripts\use-java21.ps1
+$env:MAVEN_USER_HOME = Join-Path (Get-Location).Path '.cache\maven'
+$mavenRepo = Join-Path $env:MAVEN_USER_HOME 'repository'
+Set-Location backend
+.\mvnw.cmd "-Dmaven.repo.local=$mavenRepo" spring-boot:run
+```
+
+GET http://localhost:8080/api/v1/health returns HTTP 200 with:
+
+```json
+{"status":"UP","application":"ExpoSync","version":"0.1.0"}
+```
+
+The default development profile allows the health request from http://localhost:5173. Stage 1.3 runs without a database.
+
+### Frontend
+
+```powershell
+Set-Location 'C:\Users\sajeed\OneDrive\Documents\expo'
+$env:npm_config_cache = Join-Path (Get-Location).Path '.cache\npm'
+Set-Location frontend
+npm.cmd ci
+npm.cmd run dev
+```
+
+Open http://localhost:5173. The landing page shows the result of a real health request. The default API base URL is http://localhost:8080/api/v1. To override it, copy .env.example to .env.local and edit VITE_API_URL. Use only public values in Vite environment variables.
+
+## Current implementation
+
+Stage 1.3 provides the workspace, temporary landing page, health API, Java 21 setup script and automated health tests. See [project status](docs/PROJECT_STATUS.md) and the [development plan](docs/DEVELOPMENT_PLAN.md).

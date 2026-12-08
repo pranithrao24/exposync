@@ -1,0 +1,8 @@
+spring:
+  application:
+    name: ExpoSync
+  profiles:
+    default: dev
+
+server:
+  port: 8080

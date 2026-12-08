@@ -1,0 +1,10 @@
+/.cache/
+/frontend/node_modules/
+/frontend/dist/
+/backend/target/
+**/.env
+**/.env.*
+!**/.env.example
+*.log
+/storage/*
+!/storage/.gitkeep
