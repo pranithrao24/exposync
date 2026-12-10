@@ -29,7 +29,7 @@ public class VerificationController {
                 FROM organizations o JOIN account_registrations a ON a.organization_id = o.id
                 JOIN users u ON u.id = a.user_id JOIN user_roles ur ON ur.user_id = u.id
                 JOIN roles r ON r.id = ur.role_id AND r.code IN ('COLLEGE_ADMIN','INDUSTRY_ADMIN')
-                WHERE o.verified_at IS NULL AND u.status = 'PENDING_VERIFICATION'
+                WHERE o.verified_at IS NULL AND u.status = 'PENDING_VERIFICATION' AND u.email_verified_at IS NOT NULL
                 ORDER BY o.id LIMIT 100
                 """).query(Pending.class).list();
     }
@@ -49,8 +49,8 @@ public class VerificationController {
                 UPDATE account_registrations a JOIN users u ON u.id = a.user_id
                 JOIN user_roles ur ON ur.user_id = u.id JOIN roles r ON r.id = ur.role_id
                 SET a.verified_at = UTC_TIMESTAMP(6), a.verified_by = ?,
-                    u.status = 'ACTIVE', u.email_verified_at = UTC_TIMESTAMP(6)
-                WHERE a.organization_id = ? AND a.verified_at IS NULL AND u.status = 'PENDING_VERIFICATION'
+                    u.status = 'ACTIVE'
+                WHERE a.organization_id = ? AND a.verified_at IS NULL AND u.status = 'PENDING_VERIFICATION' AND u.email_verified_at IS NOT NULL
                     AND r.code IN ('COLLEGE_ADMIN','INDUSTRY_ADMIN')
                 """).params(reviewer, id).update();
         if (updated == 0) throw new ResponseStatusException(CONFLICT);
@@ -65,7 +65,7 @@ public class VerificationController {
                 FROM account_registrations a JOIN users u ON u.id = a.user_id
                 JOIN user_roles ur ON ur.user_id = u.id JOIN roles r ON r.id = ur.role_id
                 WHERE a.organization_id = ? AND a.verified_at IS NULL
-                    AND u.status = 'PENDING_VERIFICATION' AND r.code = 'STUDENT'
+                    AND u.status = 'PENDING_VERIFICATION' AND u.email_verified_at IS NOT NULL AND r.code = 'STUDENT'
                 ORDER BY a.user_id LIMIT 100
                 """).param(organization).query(Pending.class).list();
     }
@@ -80,9 +80,9 @@ public class VerificationController {
                 UPDATE account_registrations a JOIN users u ON u.id = a.user_id
                 JOIN user_roles ur ON ur.user_id = u.id JOIN roles r ON r.id = ur.role_id
                 SET a.verified_at = UTC_TIMESTAMP(6), a.verified_by = ?,
-                    u.status = 'ACTIVE', u.email_verified_at = UTC_TIMESTAMP(6)
+                    u.status = 'ACTIVE'
                 WHERE a.user_id = ? AND a.organization_id = ? AND a.verified_at IS NULL
-                    AND u.status = 'PENDING_VERIFICATION' AND r.code = 'STUDENT'
+                    AND u.status = 'PENDING_VERIFICATION' AND u.email_verified_at IS NOT NULL AND r.code = 'STUDENT'
                 """).params(Long.parseLong(principal.getName()), id, organization).update();
         if (updated == 0) throw new ResponseStatusException(NOT_FOUND);
         return ResponseEntity.noContent().build();
@@ -98,7 +98,7 @@ public class VerificationController {
 
     private static void requireConfirmation(Confirmation confirmation) {
         if (confirmation == null || !confirmation.identityAndEmailVerified()) {
-            throw new ResponseStatusException(BAD_REQUEST, "Verify the identity and email before approval");
+            throw new ResponseStatusException(BAD_REQUEST, "Confirm the applicant identity and affiliation before approval");
         }
     }
 

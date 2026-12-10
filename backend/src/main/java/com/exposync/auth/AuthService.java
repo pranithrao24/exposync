@@ -49,12 +49,41 @@ public class AuthService {
         long userId = candidate.orElseThrow().id();
         var account = activeAccount(userId);
         if (account.isEmpty()) return Optional.empty();
+        return Optional.of(createSession(account.get()));
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public Optional<Session> loginWithGoogle(String subject) {
+        if (subject == null || !subject.matches("[A-Za-z0-9._~-]{1,255}")) return Optional.empty();
+        return jdbc.sql("SELECT id FROM users WHERE google_subject = ? AND email_verified_at IS NOT NULL")
+                .param(subject).query(Long.class).optional()
+                .flatMap(this::activeAccount).map(this::createSession);
+    }
+
+    public boolean reauthenticateForGoogleLink(String subject, String sessionId, String password) {
+        if (accessAccount(subject, sessionId).isEmpty()) return false;
+        long userId;
+        try {
+            userId = Long.parseLong(subject);
+        } catch (NumberFormatException invalidSubject) {
+            return false;
+        }
+        String stored = jdbc.sql("""
+                SELECT password_hash FROM users
+                WHERE id = ? AND status = 'ACTIVE' AND google_subject IS NULL
+                """).param(userId).query(String.class).optional().orElse(null);
+        boolean validPassword = IdentityAccounts.validPassword(password);
+        boolean matches = passwords.matches(validPassword ? password : "", stored == null ? dummyHash : stored);
+        return validPassword && stored != null && matches;
+    }
+
+    private Session createSession(Account account) {
         String sessionId = UUID.randomUUID().toString();
         jdbc.sql("""
                 INSERT INTO auth_sessions (id, user_id, expires_at)
                 VALUES (?, ?, DATE_ADD(UTC_TIMESTAMP(6), INTERVAL 7 DAY))
-                """).params(sessionId, userId).update();
-        return Optional.of(issue(account.get(), sessionId, 604800));
+                """).params(sessionId, account.id()).update();
+        return issue(account, sessionId, 604800);
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -99,7 +128,9 @@ public class AuthService {
 
     Optional<Account> activeAccount(long userId) {
         return jdbc.sql("""
-                SELECT u.id, a.organization_id, r.code
+                SELECT u.id, a.organization_id, r.code,
+                       u.google_subject IS NOT NULL AS google_linked,
+                       u.password_hash IS NOT NULL AS password_available
                 FROM users u
                 JOIN user_roles ur ON ur.user_id = u.id
                 JOIN roles r ON r.id = ur.role_id
@@ -112,9 +143,11 @@ public class AuthService {
                               OR (o.kind = 'INDUSTRY' AND r.code IN ('INDUSTRY_ADMIN','INDUSTRY_SUPERVISOR','INDUSTRY_MENTOR')))))
                 ORDER BY r.code
                 """).param(userId).query((row, n) -> new Account(row.getLong("id"),
-                row.getObject("organization_id", Long.class), List.of(RoleCode.valueOf(row.getString("code")))))
+                row.getObject("organization_id", Long.class), List.of(RoleCode.valueOf(row.getString("code"))),
+                row.getBoolean("google_linked"), row.getBoolean("password_available")))
                 .list().stream().reduce((first, next) -> new Account(first.id(), first.organizationId(),
-                        java.util.stream.Stream.concat(first.roles().stream(), next.roles().stream()).toList()));
+                        java.util.stream.Stream.concat(first.roles().stream(), next.roles().stream()).toList(),
+                        first.googleLinked(), first.passwordAvailable()));
     }
 
     private Optional<StoredToken> lockToken(String rawToken) {
@@ -157,7 +190,8 @@ public class AuthService {
         }
     }
 
-    public record Account(long id, Long organizationId, List<RoleCode> roles) {}
+    public record Account(long id, Long organizationId, List<RoleCode> roles,
+                          boolean googleLinked, boolean passwordAvailable) {}
     public record Session(String accessToken, String refreshToken, Account account, long remainingSeconds) {}
     private record Credentials(long id, String hash) {}
     private record StoredToken(String sessionId, long userId, boolean active, boolean used, long remainingSeconds) {}

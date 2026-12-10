@@ -90,6 +90,19 @@ class AuthSecurityTests {
     }
 
     @Test
+    void authenticatedAccountReturnsOnlySafeAuthenticationMetadata() throws Exception {
+        when(auth.accessAccount("10", SESSION)).thenReturn(Optional.of(
+                new AuthService.Account(10, 4L, List.of(RoleCode.STUDENT), true, false)));
+        mvc.perform(get("/api/v1/auth/me")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/auth/me").header("Authorization", bearer()))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(content().json("""
+                        {"id":10,"organizationId":4,"roles":["STUDENT"],"googleLinked":true,"passwordAvailable":false}
+                        """, org.springframework.test.json.JsonCompareMode.STRICT));
+    }
+
+    @Test
     void refreshUsesHttpOnlyCookieAndLogoutRevokesIt() throws Exception {
         when(auth.refresh("previous")).thenReturn(Optional.of(new AuthService.Session("access", "rotated", account(RoleCode.STUDENT), 600)));
         mvc.perform(post("/api/v1/auth/refresh").cookie(new MockCookie("exposync_refresh", "previous")))
@@ -98,6 +111,8 @@ class AuthSecurityTests {
                         .cookie(new MockCookie("exposync_refresh", "previous")))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.accessToken").value("access"))
                 .andExpect(jsonPath("$.refreshToken").doesNotExist())
+                .andExpect(jsonPath("$.account.googleLinked").value(false))
+                .andExpect(jsonPath("$.account.passwordAvailable").value(true))
                 .andExpect(header().string("Set-Cookie", containsString("HttpOnly")))
                 .andExpect(header().string("Set-Cookie", containsString("SameSite=Strict")));
         mvc.perform(post("/api/v1/auth/logout").header("X-ExpoSync-Auth", "1")
@@ -131,7 +146,7 @@ class AuthSecurityTests {
     }
 
     private AuthService.Account account(RoleCode role) {
-        return new AuthService.Account(10, 4L, List.of(role));
+        return new AuthService.Account(10, 4L, List.of(role), false, true);
     }
 
     @TestConfiguration

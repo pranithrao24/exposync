@@ -12,7 +12,13 @@ export const portalRoles: Record<Portal, Role[]> = {
   admin: ['PLATFORM_ADMIN'],
 }
 
-type Account = { id: number; organizationId: number | null; roles: Role[] }
+type Account = {
+  id: number
+  organizationId: number | null
+  roles: Role[]
+  googleLinked: boolean
+  passwordAvailable: boolean
+}
 type Session = { accessToken: string; account: Account }
 export type Snapshot = { loading: boolean; account: Account | null }
 

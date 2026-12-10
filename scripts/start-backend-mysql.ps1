@@ -1,15 +1,23 @@
 [CmdletBinding(DefaultParameterSetName = 'Run')]
 param(
     [Parameter(ParameterSetName = 'Check')][switch]$Check,
-    [Parameter(ParameterSetName = 'ProvisionAdmin')][switch]$ProvisionAdmin
+    [Parameter(ParameterSetName = 'ProvisionAdmin')][switch]$ProvisionAdmin,
+    [Parameter(ParameterSetName = 'Run')]
+    [Parameter(ParameterSetName = 'Gmail')][switch]$Google,
+    [Parameter(ParameterSetName = 'Gmail', Mandatory = $true)][switch]$Gmail,
+    [Parameter(ParameterSetName = 'Gmail')][switch]$AuthorizeLiveEmailVerification
 )
 
 $ErrorActionPreference = 'Stop'
 
+if ($Gmail -and -not $AuthorizeLiveEmailVerification) {
+    throw 'Gmail startup applies pending migrations and enables external delivery. Use -AuthorizeLiveEmailVerification only when both are authorized.'
+}
+
 function Read-PrivatePassword([string]$prompt) {
     $secret = Read-Host -Prompt $prompt -AsSecureString
     try {
-        if ($secret.Length -eq 0) { throw 'A database password is required.' }
+        if ($secret.Length -eq 0) { throw 'A password is required.' }
         $address = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secret)
         try {
             [Runtime.InteropServices.Marshal]::PtrToStringBSTR($address)
@@ -50,6 +58,41 @@ try {
         $startupEnvironment.EXPOSYNC_FLYWAY_USERNAME = 'exposync_migrator'
         $startupEnvironment.EXPOSYNC_DB_PASSWORD = Read-PrivatePassword 'ExpoSync application database password'
         $startupEnvironment.EXPOSYNC_FLYWAY_PASSWORD = Read-PrivatePassword 'ExpoSync Flyway database password'
+
+        if ($Gmail) {
+            $gmailMailbox = (Read-Host -Prompt 'Gmail sender email address').Trim()
+            try {
+                $parsedMailbox = [Net.Mail.MailAddress]::new($gmailMailbox)
+            } catch {
+                throw 'Enter a single Gmail sender email address.'
+            }
+            if ($parsedMailbox.Address -ne $gmailMailbox) {
+                throw 'Enter only the Gmail email address.'
+            }
+
+            $startupEnvironment.EXPOSYNC_SMTP_PASSWORD = (Read-PrivatePassword 'Gmail App Password') -replace '\s', ''
+            if ($startupEnvironment.EXPOSYNC_SMTP_PASSWORD -notmatch '^[A-Za-z0-9]{16}$') {
+                throw 'Enter the 16-character Gmail App Password.'
+            }
+
+            $startupEnvironment.EXPOSYNC_EMAIL_MODE = 'smtp'
+            $startupEnvironment.EXPOSYNC_EMAIL_VERIFY_URL = 'http://localhost:5173/verify-email'
+            $startupEnvironment.EXPOSYNC_SMTP_HOST = 'smtp.gmail.com'
+            $startupEnvironment.EXPOSYNC_SMTP_PORT = '587'
+            $startupEnvironment.EXPOSYNC_SMTP_FROM = $gmailMailbox
+            $startupEnvironment.EXPOSYNC_SMTP_USERNAME = $gmailMailbox
+        }
+
+        if ($Google) {
+            $googleClientId = (Read-Host -Prompt 'Google OAuth client ID').Trim()
+            if ([string]::IsNullOrWhiteSpace($googleClientId)) {
+                throw 'A Google OAuth client ID is required.'
+            }
+            $startupEnvironment.EXPOSYNC_GOOGLE_CLIENT_ID = $googleClientId
+            $startupEnvironment.EXPOSYNC_GOOGLE_CLIENT_SECRET = Read-PrivatePassword 'Google OAuth client secret'
+            $startupEnvironment.EXPOSYNC_GOOGLE_REDIRECT_URI = 'http://localhost:5173/api/v1/login/oauth2/code/google'
+        }
+
         if (-not $ProvisionAdmin -and -not $env:EXPOSYNC_JWT_SECRET) {
             $key = New-Object byte[] 32
             $random = [Security.Cryptography.RandomNumberGenerator]::Create()

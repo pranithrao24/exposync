@@ -7,16 +7,15 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import org.springframework.context.annotation.Profile;
-import org.springframework.core.env.Environment;
-import org.springframework.core.env.Profiles;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.*;
+import org.springframework.core.env.Environment;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
@@ -30,14 +29,19 @@ public class AuthController {
     private final AuthService auth;
     private final IdentityAccounts identity;
     private final JdbcClient jdbc;
-    private final boolean secureCookie;
+    private final AuthCookies cookies;
     private final Map<String, Attempts> attempts = new HashMap<>();
 
     public AuthController(AuthService auth, IdentityAccounts identity, JdbcClient jdbc, Environment environment) {
+        this(auth, identity, jdbc, new AuthCookies(environment));
+    }
+
+    @Autowired
+    public AuthController(AuthService auth, IdentityAccounts identity, JdbcClient jdbc, AuthCookies cookies) {
         this.auth = auth;
         this.identity = identity;
         this.jdbc = jdbc;
-        this.secureCookie = !environment.acceptsProfiles(Profiles.of("dev"));
+        this.cookies = cookies;
     }
 
     @GetMapping("/colleges")
@@ -58,7 +62,7 @@ public class AuthController {
         try {
             identity.register(role, body.email(), body.password(), body.displayName(), body.collegeId(), body.organizationName());
         } catch (DuplicateKeyException duplicate) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Account could not be created");
+            // Existing addresses receive the same public registration response.
         }
         return ResponseEntity.accepted().build();
     }
@@ -77,7 +81,7 @@ public class AuthController {
         requireAuthHeader(request);
         return auth.refresh(token).<ResponseEntity<?>>map(this::sessionResponse)
                 .orElseGet(() -> ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                        .header(HttpHeaders.SET_COOKIE, cookie("", Duration.ZERO).toString())
+                        .header(HttpHeaders.SET_COOKIE, cookies.clearRefresh().toString())
                         .cacheControl(CacheControl.noStore()).build());
     }
 
@@ -85,7 +89,7 @@ public class AuthController {
     ResponseEntity<Void> logout(@CookieValue(name = COOKIE, required = false) String token, HttpServletRequest request) {
         requireAuthHeader(request);
         auth.logout(token);
-        return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, cookie("", Duration.ZERO).toString())
+        return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, cookies.clearRefresh().toString())
                 .cacheControl(CacheControl.noStore()).build();
     }
 
@@ -121,13 +125,9 @@ public class AuthController {
 
     private ResponseEntity<SessionResponse> sessionResponse(AuthService.Session session) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .header(HttpHeaders.SET_COOKIE, cookie(session.refreshToken(), Duration.ofSeconds(session.remainingSeconds())).toString())
+                .header(HttpHeaders.SET_COOKIE, cookies.refresh(session.refreshToken(),
+                        java.time.Duration.ofSeconds(session.remainingSeconds())).toString())
                 .body(new SessionResponse(session.accessToken(), session.account()));
-    }
-
-    private ResponseCookie cookie(String value, Duration maxAge) {
-        return ResponseCookie.from(COOKIE, value).httpOnly(true).secure(secureCookie)
-                .sameSite("Strict").path("/api/v1/auth").maxAge(maxAge).build();
     }
 
     public record CollegeOption(long id, String name) {}

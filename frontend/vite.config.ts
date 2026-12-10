@@ -8,5 +8,10 @@ export default defineConfig({
     host: 'localhost',
     port: 5173,
     strictPort: true,
+    proxy: {
+      '/api/v1': {
+        target: 'http://127.0.0.1:8080',
+      },
+    },
   },
 })

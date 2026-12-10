@@ -12,17 +12,18 @@ import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
-import static org.springframework.http.HttpStatus.CONFLICT;
 
 @Service
 @Profile("mysql")
 public class IdentityAccounts {
     private final JdbcClient jdbc;
     private final PasswordEncoder passwords;
+    private final EmailVerificationService verification;
 
-    public IdentityAccounts(JdbcClient jdbc, PasswordEncoder passwords) {
+    public IdentityAccounts(JdbcClient jdbc, PasswordEncoder passwords, EmailVerificationService verification) {
         this.jdbc = jdbc;
         this.passwords = passwords;
+        this.verification = verification;
     }
 
     static String normalize(String email) {
@@ -50,6 +51,64 @@ public class IdentityAccounts {
         jdbc.sql("""
                 INSERT INTO account_registrations (user_id, organization_id, display_name) VALUES (?, ?, ?)
                 """).params(userId, organizationId, displayName.strip()).update();
+        verification.issueForRegistration(userId, normalize(email));
+    }
+
+    void validateGoogleRegistration(RoleCode role, String displayName, Long collegeId, String organizationName) {
+        if (role != RoleCode.STUDENT && role != RoleCode.COLLEGE_ADMIN && role != RoleCode.INDUSTRY_ADMIN) {
+            throw new ResponseStatusException(BAD_REQUEST, "Invalid registration type");
+        }
+        if (displayName == null || displayName.isBlank() || displayName.length() > 120) {
+            throw new ResponseStatusException(BAD_REQUEST, "Invalid registration details");
+        }
+        switch (role) {
+            case STUDENT -> verifiedCollege(collegeId);
+            case COLLEGE_ADMIN -> validateOrganizationName(organizationName);
+            case INDUSTRY_ADMIN -> validateOrganizationName(organizationName);
+            default -> throw new ResponseStatusException(BAD_REQUEST, "Invalid registration type");
+        }
+    }
+
+    @Transactional
+    void registerGoogle(RoleCode role, GoogleIdentityVerifier.VerifiedIdentity google,
+                        String displayName, Long collegeId, String organizationName) {
+        validateGoogleRegistration(role, displayName, collegeId, organizationName);
+        if (google == null || google.subject() == null
+                || !google.subject().matches("[A-Za-z0-9._~-]{1,255}")
+                || google.email() == null || google.email().isBlank() || google.email().length() > 254) {
+            throw new ResponseStatusException(BAD_REQUEST, "Google identity is invalid");
+        }
+        long organizationId = switch (role) {
+            case STUDENT -> verifiedCollege(collegeId);
+            case COLLEGE_ADMIN -> createOrganization("COLLEGE", organizationName);
+            case INDUSTRY_ADMIN -> createOrganization("INDUSTRY", organizationName);
+            default -> throw new ResponseStatusException(BAD_REQUEST, "Invalid registration type");
+        };
+        jdbc.sql("""
+                INSERT INTO users (email_normalized, password_hash, google_subject, status, email_verified_at)
+                VALUES (?, NULL, ?, 'PENDING_VERIFICATION', UTC_TIMESTAMP(6))
+                """).params(normalize(google.email()), google.subject()).update();
+        long userId = lastInsertedId();
+        if (jdbc.sql("INSERT INTO user_roles (user_id, role_id) SELECT ?, id FROM roles WHERE code = ?")
+                .params(userId, role.name()).update() != 1) {
+            throw new IllegalStateException("The required role is missing");
+        }
+        jdbc.sql("""
+                INSERT INTO account_registrations (user_id, organization_id, display_name) VALUES (?, ?, ?)
+                """).params(userId, organizationId, displayName.strip()).update();
+    }
+
+    @Transactional
+    void linkGoogle(long userId, String googleSubject) {
+        int updated = jdbc.sql("""
+                UPDATE users SET google_subject = ?
+                WHERE id = ? AND status = 'ACTIVE' AND email_verified_at IS NOT NULL
+                    AND password_hash IS NOT NULL AND google_subject IS NULL
+                """).params(googleSubject, userId).update();
+        if (updated != 1) {
+            throw new ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,
+                    "This Google account could not be linked.");
+        }
     }
 
     @Transactional
@@ -62,9 +121,6 @@ public class IdentityAccounts {
         String normalized = normalize(email);
         if (normalized.length() > 254 || normalized.isBlank()) {
             throw new ResponseStatusException(BAD_REQUEST, "Invalid email");
-        }
-        if (jdbc.sql("SELECT COUNT(*) FROM users WHERE email_normalized = ?").param(normalized).query(Long.class).single() > 0) {
-            throw new ResponseStatusException(CONFLICT, "Account could not be created");
         }
         jdbc.sql("""
                 INSERT INTO users (email_normalized, password_hash, status, email_verified_at)
@@ -80,11 +136,15 @@ public class IdentityAccounts {
     }
 
     private long createOrganization(String kind, String name) {
+        validateOrganizationName(name);
+        jdbc.sql("INSERT INTO organizations (kind, name) VALUES (?, ?)").params(kind, name.strip()).update();
+        return lastInsertedId();
+    }
+
+    private static void validateOrganizationName(String name) {
         if (name == null || name.isBlank() || name.length() > 160) {
             throw new ResponseStatusException(BAD_REQUEST, "Organization name is required");
         }
-        jdbc.sql("INSERT INTO organizations (kind, name) VALUES (?, ?)").params(kind, name.strip()).update();
-        return lastInsertedId();
     }
 
     private long verifiedCollege(Long collegeId) {

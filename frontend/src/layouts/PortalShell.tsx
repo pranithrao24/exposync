@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
+import axios from 'axios'
 import { Link, Navigate, useNavigate } from 'react-router'
 import { authorized, homePortal, portalRoles } from '../context/authSession'
 import { useAuth } from '../context/useAuth'
+import { api } from '../services/api'
 import type { Portal } from '../context/authSession'
 
 const titles = { student: 'Student', college: 'College', industry: 'Industry', admin: 'Platform Admin' }
@@ -36,7 +39,7 @@ function VerificationQueue({ scope }: { scope: 'organizations' | 'students' }) {
 
   return <section className="mt-8 rounded-lg border border-slate-200 bg-white p-6">
     <h2 className="text-xl font-semibold">Pending {scope}</h2>
-    <p className="mt-2 text-sm text-slate-600">Confirm the applicant’s identity, affiliation, and email ownership through your institution’s verification process before approval.</p>
+    <p className="mt-2 text-sm text-slate-600">Only applicants who verified their email appear here. Confirm their identity and affiliation before approving.</p>
     {error && <p role="alert" className="mt-3 text-red-700">{error}</p>}
     {!pending && !error && <p role="status" className="mt-4">Loading registrations…</p>}
     {pending?.length === 0 && <p className="mt-4">No registrations awaiting approval.</p>}
@@ -46,12 +49,70 @@ function VerificationQueue({ scope }: { scope: 'organizations' | 'students' }) {
         <p className="break-all text-sm text-slate-600">{row.email} · {row.kind.toLowerCase()}</p>
         {selected === row.id
           ? <div className="mt-3 flex flex-wrap gap-3">
-            <button disabled={busy} onClick={() => void approve(row.id)} className="rounded bg-teal-700 px-3 py-2 text-white">I verified this applicant. Approve</button>
+            <button disabled={busy} onClick={() => void approve(row.id)} className="rounded bg-teal-700 px-3 py-2 text-white">Confirm identity and affiliation</button>
             <button disabled={busy} onClick={() => setSelected(null)} className="rounded border px-3 py-2">Cancel</button>
           </div>
           : <button disabled={busy} onClick={() => setSelected(row.id)} className="mt-2 text-teal-800 underline">Review approval</button>}
       </li>)}
     </ul>
+  </section>
+}
+
+function GoogleAccountLink({ portal }: { portal: Portal }) {
+  const [enabled, setEnabled] = useState(false)
+  const [browserOrigin, setBrowserOrigin] = useState('')
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    const controller = new AbortController()
+    api.get<{ enabled: boolean; browserOrigin: string }>('/auth/google/status', { signal: controller.signal })
+      .then(({ data }) => { setEnabled(data.enabled); setBrowserOrigin(data.browserOrigin) })
+      .catch(() => { if (!controller.signal.aborted) setEnabled(false) })
+    return () => controller.abort()
+  }, [])
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setBusy(true)
+    setError('')
+    try {
+      const result = await authorized<{ authorizationUrl: string }>(
+        'post', '/auth/google/link/start', { password },
+      )
+      const target = new URL(result.authorizationUrl, window.location.origin)
+      if (target.origin !== window.location.origin
+        || target.pathname !== '/api/v1/oauth2/authorization/google'
+        || target.search || target.hash) {
+        throw new Error('Invalid Google authorization destination.')
+      }
+      window.location.assign(target.href)
+    } catch (failure) {
+      const status = axios.isAxiosError(failure) ? failure.response?.status : undefined
+      setError(status === 401 ? 'Password could not be confirmed. Sign in again and retry.'
+        : 'Google account linking could not be started. Try again.')
+      setBusy(false)
+    }
+  }
+
+  return <section className="mt-8 rounded-lg border border-slate-200 bg-white p-6">
+    <h2 className="text-xl font-semibold">Link Google account</h2>
+    <p className="mt-2 text-sm text-slate-600">Confirm your password, then sign in to Google to link that identity to this account.</p>
+    {!enabled && <p className="mt-3 text-sm text-slate-600">Google Sign-In is not configured.</p>}
+    {enabled && browserOrigin !== window.location.origin && <p role="alert" className="mt-3 text-sm text-amber-800">
+      Open the configured app origin to link Google: <a className="underline" href={`${browserOrigin}/portals/${portal}`}>{browserOrigin}</a>.
+    </p>}
+    <form className="mt-4 flex flex-wrap items-end gap-3" onSubmit={event => void submit(event)}>
+      <label className="min-w-64 flex-1">Current password
+        <input className="mt-1 w-full rounded border border-slate-300 px-3 py-2" type="password"
+          autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} required />
+      </label>
+      <button className="rounded bg-teal-700 px-4 py-2 font-semibold text-white disabled:opacity-50"
+        disabled={!enabled || browserOrigin !== window.location.origin || busy}>
+        {busy ? 'Connecting to Google…' : 'Link Google'}
+      </button>
+    </form>
+    {error && <p role="alert" className="mt-3 text-red-700">{error}</p>}
   </section>
 }
 
@@ -99,6 +160,9 @@ export function PortalShell({ portal }: { portal: Portal }) {
     <main className="mx-auto max-w-5xl px-6 py-10">
       <h1 className="text-3xl font-semibold">{titles[portal]} portal</h1>
       <p className="mt-2 text-slate-600">Signed in as {account.roles.map(role => role.toLowerCase().replaceAll('_', ' ')).join(', ')}.</p>
+      {account.googleLinked ? <section className="mt-8 rounded-lg border border-slate-200 bg-white p-6">
+        <h2 className="text-xl font-semibold">Google account connected</h2>
+      </section> : account.googleLinked === false && account.passwordAvailable === true && <GoogleAccountLink portal={portal} />}
       {portal === 'admin' && <VerificationQueue scope="organizations" />}
       {portal === 'college' && <VerificationQueue scope="students" />}
     </main>

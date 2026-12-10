@@ -6,11 +6,16 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
+import org.springframework.context.annotation.Conditional;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestResolver;
+import org.springframework.security.web.context.NullSecurityContextRepository;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -18,9 +23,42 @@ import org.springframework.security.oauth2.server.resource.InvalidBearerTokenExc
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.web.SecurityFilterChain;
+import com.exposync.auth.GoogleOAuthEnabledCondition;
+import com.exposync.auth.GoogleOAuthFailureHandler;
+import com.exposync.auth.GoogleOAuthSuccessHandler;
+import com.exposync.auth.GoogleOidcUserService;
 
 @Configuration
 public class SecurityConfiguration {
+    @Bean
+    @Order(1)
+    @Profile("mysql & !provision-admin")
+    @Conditional(GoogleOAuthEnabledCondition.class)
+    SecurityFilterChain googleOAuthSecurity(HttpSecurity http,
+                                            ClientRegistrationRepository registrations,
+                                            OAuth2AuthorizationRequestResolver authorizationRequestResolver,
+                                            GoogleOidcUserService oidcUserService,
+                                            GoogleOAuthSuccessHandler successHandler,
+                                            GoogleOAuthFailureHandler failureHandler) throws Exception {
+        http.setSharedObject(ClientRegistrationRepository.class, registrations);
+        http.securityMatcher("/api/v1/oauth2/authorization/**", "/api/v1/login/oauth2/code/**")
+                .cors(Customizer.withDefaults())
+                .csrf(AbstractHttpConfigurer::disable)
+                .requestCache(AbstractHttpConfigurer::disable)
+                .sessionManagement(config -> config.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
+                .securityContext(config -> config.securityContextRepository(new NullSecurityContextRepository()))
+                .authorizeHttpRequests(rules -> rules.anyRequest().permitAll())
+                .oauth2Login(login -> login
+                        .authorizationEndpoint(endpoint -> endpoint
+                                .baseUri("/api/v1/oauth2/authorization")
+                                .authorizationRequestResolver(authorizationRequestResolver))
+                        .redirectionEndpoint(endpoint -> endpoint.baseUri("/api/v1/login/oauth2/code/*"))
+                        .userInfoEndpoint(endpoint -> endpoint.oidcUserService(oidcUserService))
+                        .successHandler(successHandler)
+                        .failureHandler(failureHandler));
+        return http.build();
+    }
+
     @Bean
     PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder(12);
@@ -42,9 +80,13 @@ public class SecurityConfiguration {
                 .authorizeHttpRequests(rules -> rules
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/health", "/api/v1/health/db",
-                                "/api/v1/auth/colleges").permitAll()
+                                "/api/v1/auth/colleges", "/api/v1/auth/google/status").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register/*", "/api/v1/auth/login",
-                                "/api/v1/auth/refresh", "/api/v1/auth/logout").permitAll()
+                                "/api/v1/auth/refresh", "/api/v1/auth/logout",
+                                "/api/v1/auth/email/verify", "/api/v1/auth/email/resend",
+                                "/api/v1/auth/google/login/start", "/api/v1/auth/google/register/start").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/google/link/start").authenticated()
+                        .requestMatchers("/api/v1/oauth2/authorization/**", "/api/v1/login/oauth2/code/**").permitAll()
                         .requestMatchers("/api/v1/portals/student").hasRole("STUDENT")
                         .requestMatchers("/api/v1/portals/college").hasAnyRole("COLLEGE_ADMIN", "FACULTY_COORDINATOR")
                         .requestMatchers("/api/v1/portals/industry").hasAnyRole("INDUSTRY_ADMIN", "INDUSTRY_SUPERVISOR", "INDUSTRY_MENTOR")
