@@ -102,6 +102,18 @@ class AuthSecurityTests {
     }
 
     @Test
+    void collegeDashboardRoutesRequireACollegeRole() throws Exception {
+        String path = "/api/v1/college/overview";
+        mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        when(auth.accessAccount("10", SESSION)).thenReturn(Optional.of(account(RoleCode.STUDENT)));
+        mvc.perform(get(path).header("Authorization", bearer())).andExpect(status().isForbidden());
+        when(auth.accessAccount("10", SESSION)).thenReturn(Optional.of(account(RoleCode.COLLEGE_ADMIN)));
+        mvc.perform(get(path).header("Authorization", bearer())).andExpect(status().isNotFound());
+        when(auth.accessAccount("10", SESSION)).thenReturn(Optional.of(account(RoleCode.FACULTY_COORDINATOR)));
+        mvc.perform(get(path).header("Authorization", bearer())).andExpect(status().isNotFound());
+    }
+
+    @Test
     void authenticatedAccountReturnsOnlySafeAuthenticationMetadata() throws Exception {
         when(auth.accessAccount("10", SESSION)).thenReturn(Optional.of(
                 new AuthService.Account(10, 4L, List.of(RoleCode.STUDENT), true, false)));

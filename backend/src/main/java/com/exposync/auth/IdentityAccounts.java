@@ -28,11 +28,11 @@ public class IdentityAccounts {
         this.verification = verification;
     }
 
-    static String normalize(String email) {
+    public static String normalize(String email) {
         return email.strip().toLowerCase(Locale.ROOT);
     }
 
-    static boolean validPassword(String password) {
+    public static boolean validPassword(String password) {
         return password != null && password.length() >= 12
                 && password.getBytes(StandardCharsets.UTF_8).length <= 72;
     }
@@ -59,6 +59,7 @@ public class IdentityAccounts {
         jdbc.sql("""
                 INSERT INTO account_registrations (user_id, organization_id, display_name) VALUES (?, ?, ?)
                 """).params(userId, organizationId, displayName.strip()).update();
+        if (role == RoleCode.STUDENT) storeStudentProfile(organizationId, userId);
         storeEvidence(organizationId, userId, evidence);
         verification.issueForRegistration(userId, normalize(email));
     }
@@ -105,6 +106,7 @@ public class IdentityAccounts {
         jdbc.sql("""
                 INSERT INTO account_registrations (user_id, organization_id, display_name) VALUES (?, ?, ?)
                 """).params(userId, organizationId, displayName.strip()).update();
+        if (role == RoleCode.STUDENT) storeStudentProfile(organizationId, userId);
         storeEvidence(organizationId, userId, evidence);
     }
 
@@ -115,6 +117,13 @@ public class IdentityAccounts {
                     VALUES (?, ?, ?, ?)
                     """).params(organization, user, document.category(), document.content()).update();
         }
+    }
+
+    private void storeStudentProfile(long college, long user) {
+        jdbc.sql("""
+                INSERT INTO college_student_profiles (student_user_id, college_id)
+                VALUES (?, ?)
+                """).params(user, college).update();
     }
 
     @Transactional
@@ -157,7 +166,11 @@ public class IdentityAccounts {
     private long createOrganization(String kind, String name) {
         validateOrganizationName(name);
         jdbc.sql("INSERT INTO organizations (kind, name) VALUES (?, ?)").params(kind, name.strip()).update();
-        return lastInsertedId();
+        long id = lastInsertedId();
+        if ("COLLEGE".equals(kind)) {
+            jdbc.sql("INSERT INTO college_profiles (college_id) VALUES (?)").param(id).update();
+        }
+        return id;
     }
 
     private static void validateOrganizationName(String name) {

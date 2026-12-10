@@ -6,8 +6,8 @@ import { homePortal } from '../../context/authSession'
 import { useAuth } from '../../context/useAuth'
 import { api } from '../../services/api'
 
-const field = 'mt-1 w-full rounded border border-slate-300 bg-white px-3 py-2 text-slate-900'
-const action = 'rounded bg-teal-700 px-4 py-2 font-semibold text-white hover:bg-teal-800 disabled:opacity-50'
+export const field = 'mt-1 w-full rounded border border-slate-300 bg-white px-3 py-2 text-slate-900'
+export const action = 'rounded bg-teal-700 px-4 py-2 font-semibold text-white hover:bg-teal-800 disabled:opacity-50'
 const types = ['student', 'college', 'industry'] as const
 type Kind = typeof types[number]
 type College = { id: number; name: string }

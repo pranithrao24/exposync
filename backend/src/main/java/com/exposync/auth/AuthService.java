@@ -144,10 +144,15 @@ public class AuthService {
                 JOIN roles r ON r.id = ur.role_id
                 LEFT JOIN account_registrations a ON a.user_id = u.id
                 LEFT JOIN organizations o ON o.id = a.organization_id
+                LEFT JOIN college_faculty_coordinators fc
+                    ON fc.user_id = u.id AND fc.college_id = o.id AND fc.is_active = TRUE
+                LEFT JOIN college_departments fd
+                    ON fd.id = fc.department_id AND fd.college_id = o.id AND fd.is_active = TRUE
                 WHERE u.id = ? AND u.status = 'ACTIVE' AND u.email_verified_at IS NOT NULL
                 AND ((r.code = 'PLATFORM_ADMIN' AND a.user_id IS NULL)
                      OR (a.verified_at IS NOT NULL AND o.verified_at IS NOT NULL AND o.suspended_at IS NULL
-                         AND ((o.kind = 'COLLEGE' AND r.code IN ('STUDENT','COLLEGE_ADMIN','FACULTY_COORDINATOR'))
+                         AND ((o.kind = 'COLLEGE' AND (r.code IN ('STUDENT','COLLEGE_ADMIN')
+                                  OR (r.code = 'FACULTY_COORDINATOR' AND fd.id IS NOT NULL)))
                               OR (o.kind = 'INDUSTRY' AND r.code IN ('INDUSTRY_ADMIN','INDUSTRY_SUPERVISOR','INDUSTRY_MENTOR')))))
                 ORDER BY r.code
                 """).param(userId).query((row, n) -> new Account(row.getLong("id"),
@@ -189,7 +194,7 @@ public class AuthService {
         return new Session(accessTokens.issue(account.id(), sessionId, Instant.now()), raw, account, remainingSeconds);
     }
 
-    static String digest(String value) {
+    public static String digest(String value) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
                     .digest(value.getBytes(StandardCharsets.US_ASCII)));

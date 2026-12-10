@@ -84,7 +84,7 @@ public class VerificationMail {
         }
     }
 
-    boolean enabled() {
+    public boolean enabled() {
         return sender != null;
     }
 
@@ -107,6 +107,11 @@ public class VerificationMail {
         if (enabled()) enqueue(() -> send(link));
     }
 
+    @TransactionalEventListener
+    public void afterCommit(Invitation invitation) {
+        if (enabled()) enqueue(() -> send(invitation));
+    }
+
     private void send(Link link) {
         var message = new SimpleMailMessage();
         message.setFrom(from);
@@ -116,6 +121,19 @@ public class VerificationMail {
                 + verificationPage + "#token=" + link.token()
                 + "\n\nThe link expires in " + link.minutes() + " minutes. Account approval is a separate step."
                 + "\nIf you did not request this email, you can ignore it.");
+        sender.send(message);
+    }
+
+    private void send(Invitation invitation) {
+        var message = new SimpleMailMessage();
+        message.setFrom(from);
+        message.setTo(invitation.email());
+        message.setSubject("Accept your ExpoSync faculty coordinator invitation");
+        message.setText("Your college invited you to join ExpoSync as a faculty coordinator.\n\n"
+                + "Choose a password and accept the invitation here:\n\n"
+                + verificationPage.resolve("/faculty-invite") + "#token=" + invitation.token()
+                + "\n\nThe link expires in " + invitation.hours() + " hours and can be used once."
+                + "\nIf you did not expect this invitation, you can ignore this email.");
         sender.send(message);
     }
 
@@ -160,6 +178,13 @@ public class VerificationMail {
         @Override
         public String toString() {
             return "ExpoSync verification email";
+        }
+    }
+
+    public record Invitation(String email, String token, int hours) {
+        @Override
+        public String toString() {
+            return "ExpoSync faculty invitation";
         }
     }
 }

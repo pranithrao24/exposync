@@ -192,3 +192,87 @@ Verified on 10 December 2026. The Platform Admin dashboard can build on the prot
 | Running services | The Vite proxy returned HTTP 200 for app health, database readiness and Google configuration. Google reported enabled. Existing services were left running. No live records or migrations were changed, and no external mail was sent. |
 | Operator-reported live acceptance | V1–V3 migration verification, Gmail delivery and email confirmation, Google account linking, student Google registration, login denial before institutional approval, and Student portal access after the requested approval workflow. The checkpoint has no direct evidence of the exact live approval request, who approved it, when it occurred, or the sign-in exchange that opened the portal. |
 | Remaining live acceptance | After an approved deployment, verify the new portal UI with linked password and Google-only accounts. Live staff sign-ins, Google college and industry registration through approval, a clean linked-password-account Google sign-in, and live negative linking and refresh-replay cases remain outside this checkpoint's directly observed evidence. |
+
+## Stage 2.1 — Platform Admin dashboard
+
+Implemented on 10 December 2026. This stage corresponds to the project plan's estimated move from 24% to 26%. The College dashboard has not started.
+
+| Area | Result |
+| --- | --- |
+| Dashboard | Responsive administration layout, database-backed overview, paginated directories, verification requests, evidence review, user controls, audit logs and account settings. |
+| Database | V4 adds organization rejection and suspension timestamps, private verification image storage and administrative audit events. The disposable V3-to-V4 upgrade preserved previously approved institutions and created no historical evidence or audit records. V1–V3 were left intact. |
+| Backend and API | 73 tests passed on Java 21 and Maven packaged the JAR. Disposable MySQL verified authorization, cross-college isolation, private download scoping, upload validation, search and pagination, approval and rejection, transaction rollback, concurrent approval, institution suspension and reactivation, email token single use, refresh rotation, replay revocation and logout. |
+| Frontend and linking regression | Lint and production build passed. All six isolated Google linking scenarios passed. |
+| Live acceptance | V4 still requires an approved deployment. Existing MySQL records and running services were left untouched, and no external email was sent. Real Gmail and Google flows were not rerun for this stage. |
+
+See [Platform Admin dashboard](PLATFORM_ADMIN.md) for supported endpoints, image evidence limits and manual acceptance. PDF, evidence replacement and applicant resubmission after rejection are outside this stage.
+
+### Stage 2.1 verification follow-up
+
+Verified on 10 December 2026 from the working tree based on authentication checkpoint `464046d`. The dashboard covers the overview, organization and user directories, student directory, evidence review, organization and account decisions, audit logs and account settings. Prompt 018 was unavailable in the ExpoSync workspace and Git history checked, so completeness against its acceptance criteria remains open.
+
+| Check | Result |
+| --- | --- |
+| V3 to V4 upgrade | Passed on a disposable MySQL 8.0 instance with a DML-only runtime account and a separate scoped Flyway account using the documented migration privileges. Flyway recorded V1–V4 successfully. The fixture preserved the legacy organization and role rows, left new review timestamps null, and created no historical evidence or audit entries. V1–V3 match the authentication checkpoint. |
+| Backend and security | All 73 tests passed and Maven packaged the Java 21 backend. The isolated API suite passed authorization, cross-college isolation, upload and download scoping, verification decisions, transaction rollback, suspension, session controls and concurrent administrator protection. |
+| Frontend and browser | Lint and production build passed. Chrome exercised the built dashboard with the isolated API, including sign-in, search, evidence download and review, approval, account changes, audit, responsive navigation and sign-out. Six Google linking fixture scenarios also passed. |
+| Deployment | Pending operator approval. V4 adds columns, an index and two tables without updating existing records. MySQL commits individual DDL statements, so an interrupted migration can leave partial schema changes. Take a verified pre-deployment backup and inspect schema and Flyway history on failure before any retry. The old application lacks organization suspension enforcement, which makes a binary-only rollback unsafe after administrators start using that control. |
+
+The running backend, live schema and live records were untouched. Live Google sign-in and Gmail delivery were outside this follow-up. The only working-tree edits for this follow-up are this entry and the stronger disposable migration checks.
+
+### Stage 2.1 Prompt 021 — final local verification
+
+Verified on 10 December 2026 against the current dirty working tree. All technical checks possible without operator authorization passed. The result is **ready for live test**, not platform-admin prototype complete. The current working tree already contained substantial staged, unstaged and untracked work; those changes were preserved. No Git checkpoint was created.
+
+| Check | Result |
+| --- | --- |
+| Backend | Java 21 `mvnw package` passed all 76 tests (zero failures, errors or skips) and produced the executable JAR. This exceeds the earlier 73-test report because the current working tree includes additional tests. |
+| Frontend | Oxlint and TypeScript/Vite production build passed. Oxlint reports three existing auth-page warnings: one effect/state warning and two fast-refresh warnings. |
+| Disposable MySQL/API | The isolated acceptance harness applied V1–V5 on its own MySQL instance and passed authorization, admin statistics/directories, organization approval/rejection, evidence review/download, account and organization controls, audit checks, session revocation, student/college approval isolation, and concurrent administrator protection. |
+| Backup/restore | The harness created a V4 synthetic dump, restored it into a separate disposable schema, and verified existing fixture rows and Flyway history before continuing through V5. No backup of live data was created. |
+| Browser | Chrome against the built frontend and isolated API passed admin login, overview, organization search, evidence download/review, approval, account suspend/reactivate, audit, Google linked-state display, responsive navigation, sign-out and protected-route rejection. |
+| Existing services/live database | Existing local services remained responsive. No existing backend was stopped, no live record or migration was changed, and no external email or live Google flow was exercised. Live migration history and live admin acceptance remain unverified. |
+
+#### Migration and release gate
+
+V4 was reused, not edited. V5 was already present as untracked working-tree content before this verification and introduces application revisions and evidence media type; the current admin queries depend on its columns. Therefore the current working tree requires both V4 and V5, even though V5's applicant-resubmission behavior is outside the required Stage 2.1 scope. The disposable chain and restore were verified, but the live V4/V5 status is not known. The last report said V4 deployment was pending. Do not start the current admin API on a V4-only live schema.
+
+The live release gate was satisfied: the operator inspected Flyway history, confirmed backup restoration, approved V4/V5 and the service window, and completed the live checklist in [Stage 2.1 acceptance](acceptance/STAGE_2_1_PLATFORM_ADMIN.md). Checkpoint `4c6029e` was created after acceptance. No College dashboard work starts before this stage's acceptance.
+
+Deferred items: advanced PDF inspection, complex evidence versioning, rejected-application resubmission as a required feature, enterprise analytics, production deployment infrastructure, and the future College dashboard and exposure workflows. Basic evidence file validation and human document review are not official-record verification.
+
+### Stage 2.1 live activation — ACCEPTED
+
+Live acceptance completed on 10 December 2026 after explicit operator approval. The operator supplied non-secret Flyway output confirming V1, V2, V3, V4 and V5 all succeeded. The operator also confirmed that the protected live backup restored to a separate disposable schema and that source/restored migration history plus users, organizations and roles counts matched.
+
+| Live check | Result |
+| --- | --- |
+| Backend and database | The existing backend was stopped only after approval and restarted on port 8080 using the existing Java 21 startup script. Backend health and MySQL readiness returned HTTP 200. Frontend and MySQL remained running. |
+| Google OAuth | `GET /api/v1/auth/google/status` returned HTTP 200 with `enabled: true`. This confirms configured availability, not a separate interactive Google sign-in test. |
+| Authorization | Unauthenticated `GET /api/v1/admin/overview` returned HTTP 401. |
+| Admin browser acceptance, operator-confirmed | Existing Platform Admin login succeeded; dashboard statistics reconciled with the college, industry, student and user directories; previously approved organizations remained approved; verification and audit checks passed using designated test records only; navigation and sign-out passed and the signed-out protected route was rejected. |
+| Data and email | No legitimate records were used for decisions. No claim is made that an external email was sent. Gmail and Google configuration remained enabled. |
+
+Local checkpoint `4c6029e` was created after this acceptance from the already-staged Platform Admin implementation. Other pre-existing staged, unstaged and untracked work was preserved and is not included. No push was made.
+
+## Stage 2.2 — College dashboard — complete
+
+Live acceptance completed on 10 December 2026 after explicit approval for the protected backup, backend restart and V6 migration. **Result: `COLLEGE_DASHBOARD_PROTOTYPE_COMPLETE`. Verified project completion is 31%; 69% remains.** The next planned stage is the Industry Dashboard and has not started.
+
+| Area | Result |
+|---|---|
+| Migration and data preservation | Operator-supplied read-only Flyway output confirmed V1–V6 successful. A fresh protected backup restored successfully to a separate disposable database; migration history and representative user, organization, role, registration and approval counts matched. Existing approved organizations and account records were preserved. |
+| Live services | Java 21 backend `/api/v1/health`, frontend API proxy health and MySQL readiness/listener returned healthy results. Google OAuth status remained enabled. Actuator health URLs return 401 without authorization; the application health endpoint is available and returned 200. |
+| College overview | Live College Admin login succeeded. Overview showed 0 departments, 3 registered students, 3 verified students, 0 pending verification requests and 0 active faculty coordinators. No recent college activity was recorded. |
+| Profile and departments | College profile displayed Verified status and kept institution identity read-only. The departments page loaded its empty state. Profile updates and department mutations were not performed against live data; these flows passed isolated acceptance. |
+| Faculty coordinators | The coordinator page loaded with no coordinators or pending invitations. Invitation was not submitted and no email was sent. Department assignment and invitation acceptance passed isolated acceptance. |
+| Students and verification | The directory showed 3 active, approved, unassigned students with search and status/department filters. The verification queue was empty. No live student records or decisions were changed; approval, rejection, history and tenant-isolation flows passed isolated acceptance. |
+| Account and access | Account settings displayed the existing account; Google linking was not connected and no linking action was taken. Navigation across all College sections worked. Sign-out returned to `/login`; the operator confirmed a signed-out request to `/portals/college` redirected to login without displaying College data. |
+| Regression and automated checks | Existing Platform Admin live acceptance was reused from Stage 2.1. Java 21 package passed all 78 backend tests; isolated MySQL/API and Chrome acceptance passed; frontend lint and production build passed. Three existing auth-page lint warnings remain. |
+| Live data and email | No live organization or student decisions, profile edits, department changes or coordinator invitations were made. No real email was sent. |
+
+Two defects found during isolated acceptance were fixed: student approval now accepts the nonzero affected-row result from MySQL's multi-table update, and College Profile/Department row mappings use aliases matching their DTO fields. Chrome acceptance also restores desktop navigation before College Admin checks; mobile navigation remains covered by isolated browser acceptance.
+
+See [College dashboard](COLLEGE_DASHBOARD.md) for functionality and API paths, and [Stage 2.2 acceptance](acceptance/STAGE_2_2_COLLEGE_DASHBOARD.md) for the full criteria and live evidence.
+
+Deferred integrations remain industrial opportunities, participation requests, bookings, attendance, certificates and other exposure workflows. Advanced enterprise analytics and production deployment are also outside this prototype stage. Do not present these as implemented.

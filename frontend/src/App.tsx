@@ -8,6 +8,8 @@ import GoogleCallbackPage from './pages/auth/GoogleCallbackPage'
 import EmailVerificationPage from './pages/auth/EmailVerificationPage'
 import LandingPage from './pages/public/LandingPage'
 import AdminDashboard from './pages/admin/AdminDashboard'
+import FacultyInvitationPage from './pages/auth/FacultyInvitationPage'
+import CollegeDashboard from './pages/college/CollegeDashboard'
 
 export default function App() {
   return (
@@ -19,8 +21,10 @@ export default function App() {
           <Route path="/register" element={<RegistrationPage />} />
           <Route path="/auth/google/callback" element={<GoogleCallbackPage />} />
           <Route path="/verify-email" element={<EmailVerificationPage />} />
+          <Route path="/faculty-invite" element={<FacultyInvitationPage />} />
           <Route path="/portals/admin/*" element={<AdminDashboard />} />
-          {(Object.keys(portalRoles) as Portal[]).filter(portal => portal !== 'admin').map(portal =>
+          <Route path="/portals/college/*" element={<CollegeDashboard />} />
+          {(Object.keys(portalRoles) as Portal[]).filter(portal => portal !== 'admin' && portal !== 'college').map(portal =>
             <Route key={portal} path={`/portals/${portal}`} element={<PortalShell portal={portal} />} />)}
           <Route path="*" element={<main className="p-8"><h1 className="text-2xl">Page unavailable</h1><Link to="/">Return to ExpoSync</Link></main>} />
         </Routes>

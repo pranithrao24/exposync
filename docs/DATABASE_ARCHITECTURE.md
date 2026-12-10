@@ -1,6 +1,6 @@
 # ExpoSync relational database architecture
 
-V1 implements **users**, **roles** and **user_roles**. V2 adds **organizations**, **account_registrations**, **auth_sessions** and **auth_refresh_tokens**. V3 adds **email_verification_tokens**. V4 adds Platform Admin organization status, evidence and audit records. Flyway manages its schema history table. The later planned sections describe the target design. See [Authentication](AUTHENTICATION.md) and [Platform Admin](PLATFORM_ADMIN.md) for implemented workflows.
+V1 implements **users**, **roles** and **user_roles**. V2 adds **organizations**, **account_registrations**, **auth_sessions** and **auth_refresh_tokens**. V3 adds **email_verification_tokens**. V4 adds Platform Admin organization status, evidence and audit records. V5 adds application revisions and evidence media types. V6 adds the College dashboard's profiles, departments, student metadata, faculty coordinator invitations/assignments, student review history and college audit events. Flyway manages its schema history table. V1–V6 have been applied and verified on the live database after a protected backup was restored to a disposable database. See [Authentication](AUTHENTICATION.md), [Platform Admin](PLATFORM_ADMIN.md) and [College dashboard](COLLEGE_DASHBOARD.md) for implemented workflows and migration boundaries.
 
 ## Conventions and ownership
 
@@ -46,25 +46,41 @@ erDiagram
 
 | Entity | Stage 2.1 additions |
 |---|---|
-| organizations | Nullable rejection and suspension timestamps and a kind/verification/status directory index. Existing approved rows retain their original approval. |
-| organization_verification_documents | One private normalized PNG per organization and evidence category. Records uploader, creation time, reviewer, review timestamp, acceptance and reason. Organization and user references use foreign keys. |
+| organizations | Nullable rejection and suspension timestamps and a kind/verification/status directory index (V4); application revision (V5). Existing approved rows retain their original approval. |
+| organization_verification_documents | Private evidence records with media type and application revision (V5). Images are normalized to PNG; supported PDFs are retained after basic structural checks. Records uploader, creation time, reviewer, review timestamp, acceptance and reason. Organization and user references use foreign keys. |
 | admin_audit_events | An application-level append-only log with actor foreign key, target type and ID, event time, outcome, and optional reason. A target index supports history lookup. Application write paths insert events in the same transaction as sensitive actions. |
 
-Platform Admin approval continues to require a pending representative with a verified email. The transaction also requires accepted evidence, verifies the institution and activates the representative. Institution and account suspension revoke affected sessions. The same institution lock serializes review, decisions and sign-in against suspension. The migration creates no historical audit rows or evidence.
+Platform Admin approval continues to require a pending representative with a verified email. The transaction also requires accepted evidence, verifies the institution and activates the representative. Institution and account suspension revoke affected sessions. The same institution lock serializes review, decisions and sign-in against suspension. V4 creates no historical audit rows or evidence. The current admin repository queries V5 columns; a V4-only schema is not sufficient for this working tree.
+
+## Implemented College operations
+
+V6 adds the following college-scoped data:
+
+| Entity | Stage 2.2 additions |
+|---|---|
+| `college_profiles` | One profile per college organization with permitted contact/address/website fields. Organization identity and verification remain Platform Admin-controlled. |
+| `college_departments` | Departments owned by a college, unique by normalized name within that college, with active status and tenant-safe composite key. |
+| `college_student_profiles` | Student roll number and optional department; composite foreign keys bind the profile to the student's registration and a department in that same college. Existing student registrations are backfilled. |
+| `college_faculty_coordinators` | Active coordinator and department assignment, tied to the same college registration and department. |
+| `college_faculty_invitations` | Expiring, single-use invitation token digests, inviter and department. Invitees select their own password; no default credential is stored. |
+| `college_student_verification_reviews` | Append-only approval/rejection outcomes with reviewer, time and required rejection reason. Composite registration keys preserve college scope. |
+| `college_audit_events` | College-scoped events for profile, department, student, coordinator and verification changes. |
+
+V6 adds a unique `(organization_id, user_id)` key to `account_registrations` to support the tenant-safe composite references. It backfills profile rows without changing existing organization identity, verification status, student identity or account registration decisions. College Admin management operations are authorized server-side; Faculty Coordinator access is limited to the active assigned department. The migration and data-preservation behavior passed isolated and live MySQL acceptance after protected backup restoration; V1–V6 are successful in live Flyway history.
 
 ## Planned institutions and onboarding
 
-| Entity | Foreign keys and cardinality | Additional uniqueness, checks or indexes |
+| Planned entity/workflow | Foreign keys and cardinality | Additional uniqueness, checks or indexes |
 |---|---|---|
 | auth_tokens | Many tokens per user. | Unique token digest. Index (user_id, purpose, expires_at). Purpose, expiry and consumption timestamp control single-use verification and reset. Revoked refresh tokens use explicit revocation time. |
 | organizations | One parent per college or industry subtype. | Kind and verification status checks. Index (kind, verification_status). |
 | colleges, industries | Shared PK organization_id referencing organizations. One subtype row per institution of its kind. | Unique appropriate registration identifiers. Enforce subtype and kind consistency at write time. |
-| departments | Many per college. FK college_id. | Unique (college_id, code) and (college_id, id) for tenant-safe FKs. |
+| departments | Implemented as `college_departments` in V6. | V6 uses a unique normalized name and `(college_id, id)` tenant-safe key; a separate human-readable code is not currently implemented. |
 | industry_categories, industry_category_assignments | Categories have a unique code. Join table PK (industry_id, category_id). | Reverse index (category_id, industry_id). An industry can belong to several categories. |
 | organization_memberships | FK user_id, organization_id, role_id and granted_by_user_id. Many roles across institutions per user. | Unique (organization_id, user_id, role_id), index (user_id, state), and expiry/revocation checks. Scoped roles must match institution kind. |
-| students | PK user_id. FK college_id and optional department in that college. | Unique (college_id, student_number), when assigned. Student profile is independent of email verification. |
-| student_verifications | FK student_user_id, college_id, and optional reviewer_membership_id. Many attempts per student. | Index (college_id, state, submitted_at). Student, college and reviewer membership must match. Append decisions with timestamps and reason. |
-| faculty_coordinators, industry_supervisors, industry_mentors | Each uses membership_id as PK and FK as a role-specific extension when metadata is required. | Membership role and institution kind must match. Faculty department is optional and constrained to the same college. |
+| students | Student profile metadata is implemented in `college_student_profiles`, keyed by user_id and bound to the registration and optional department. | V6 supports a unique college roll number. The separate student-verification history design below remains planned; the prototype uses `college_student_verification_reviews`. |
+| student_verifications | Prototype decisions are implemented in `college_student_verification_reviews`; registration state remains on `account_registrations` and `users`. | V6 review rows are append-only and college-scoped with rejection reason. Future membership-based workflow states remain planned. |
+| faculty_coordinators, industry_supervisors, industry_mentors | College coordinator assignment is implemented in `college_faculty_coordinators`; industry supervisor/mentor membership remains planned. | Coordinator user, college and department consistency is enforced with foreign keys. |
 | Organization evidence revisions | Future extension of organization_verification_documents for multiple revisions. | A private storage key, checksum and retention controls may be added for managed object storage. |
 | college_onboarding_requests | FK college_id, requested_by_user_id and optional reviewed_by_user_id. Many requests over time. | Index (college_id, state, submitted_at). A unique generated nullable key limits each college to one open request. |
 

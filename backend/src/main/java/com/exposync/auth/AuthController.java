@@ -18,8 +18,6 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.time.Instant;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -32,7 +30,7 @@ public class AuthController {
     private final IdentityAccounts identity;
     private final JdbcClient jdbc;
     private final AuthCookies cookies;
-    private final Map<String, Attempts> attempts = new HashMap<>();
+    private static final AuthAttemptLimiter ATTEMPTS = new AuthAttemptLimiter();
 
     public AuthController(AuthService auth, IdentityAccounts identity, JdbcClient jdbc, Environment environment) {
         this(auth, identity, jdbc, new AuthCookies(environment));
@@ -129,20 +127,8 @@ public class AuthController {
         }
     }
 
-    private synchronized void recordAttempt(String address) {
-        long now = Instant.now().getEpochSecond();
-        var current = attempts.get(address);
-        if (current == null || current.resetAt() <= now) {
-            if (attempts.size() >= 4096) attempts.values().removeIf(entry -> entry.resetAt() <= now);
-            if (attempts.size() >= 4096 && !attempts.containsKey(address)) {
-                throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS);
-            }
-            attempts.put(address, new Attempts(now + 60, 1));
-        } else if (current.count() >= 10) {
-            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS);
-        } else {
-            attempts.put(address, new Attempts(current.resetAt(), current.count() + 1));
-        }
+    static void recordAttempt(String address) {
+        ATTEMPTS.record(address);
     }
 
     private ResponseEntity<SessionResponse> sessionResponse(AuthService.Session session) {
@@ -159,5 +145,4 @@ public class AuthController {
                         @NotBlank @Size(max = 72) String password,
                         @NotBlank @Size(max = 120) String displayName,
                         Long collegeId, @Size(max = 160) String organizationName) {}
-    private record Attempts(long resetAt, int count) {}
 }
