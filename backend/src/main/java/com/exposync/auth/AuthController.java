@@ -1,5 +1,6 @@
 package com.exposync.auth;
 
+import com.exposync.admin.VerificationEvidence;
 import com.exposync.user.RoleCode;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -14,6 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
@@ -46,7 +48,7 @@ public class AuthController {
 
     @GetMapping("/colleges")
     List<CollegeOption> colleges() {
-        return jdbc.sql("SELECT id, name FROM organizations WHERE kind = 'COLLEGE' AND verified_at IS NOT NULL ORDER BY name, id")
+        return jdbc.sql("SELECT id, name FROM organizations WHERE kind = 'COLLEGE' AND verified_at IS NOT NULL AND suspended_at IS NULL ORDER BY name, id")
                 .query(CollegeOption.class).list();
     }
 
@@ -63,6 +65,26 @@ public class AuthController {
             identity.register(role, body.email(), body.password(), body.displayName(), body.collegeId(), body.organizationName());
         } catch (DuplicateKeyException duplicate) {
             // Existing addresses receive the same public registration response.
+        }
+        return ResponseEntity.accepted().build();
+    }
+
+    @PostMapping(value = "/register/{kind}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    ResponseEntity<Void> registerWithEvidence(@PathVariable String kind, @Valid @RequestPart("registration") Registration body,
+                                              @RequestPart MultipartFile institution,
+                                              @RequestPart(required = false) MultipartFile affiliation,
+                                              @RequestPart MultipartFile representative, HttpServletRequest request) {
+        recordAttempt("register:" + request.getRemoteAddr());
+        var role = switch (kind) {
+            case "college" -> RoleCode.COLLEGE_ADMIN;
+            case "industry" -> RoleCode.INDUSTRY_ADMIN;
+            default -> throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        };
+        var evidence = VerificationEvidence.read(kind, institution, affiliation, representative);
+        try {
+            identity.register(role, body.email(), body.password(), body.displayName(), null, body.organizationName(), evidence);
+        } catch (DuplicateKeyException duplicate) {
+            // The response preserves registration email privacy.
         }
         return ResponseEntity.accepted().build();
     }

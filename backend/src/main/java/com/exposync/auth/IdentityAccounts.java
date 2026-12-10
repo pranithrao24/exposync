@@ -1,6 +1,7 @@
 package com.exposync.auth;
 
 import com.exposync.user.RoleCode;
+import com.exposync.admin.VerificationEvidence.Document;
 import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -10,6 +11,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
+import java.util.List;
 
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 
@@ -38,6 +40,12 @@ public class IdentityAccounts {
     @Transactional
     public void register(RoleCode role, String email, String password, String displayName,
                          Long collegeId, String organizationName) {
+        register(role, email, password, displayName, collegeId, organizationName, List.of());
+    }
+
+    @Transactional
+    public void register(RoleCode role, String email, String password, String displayName,
+                         Long collegeId, String organizationName, List<Document> evidence) {
         if (!validPassword(password) || displayName == null || displayName.isBlank()) {
             throw new ResponseStatusException(BAD_REQUEST, "Invalid registration details");
         }
@@ -51,6 +59,7 @@ public class IdentityAccounts {
         jdbc.sql("""
                 INSERT INTO account_registrations (user_id, organization_id, display_name) VALUES (?, ?, ?)
                 """).params(userId, organizationId, displayName.strip()).update();
+        storeEvidence(organizationId, userId, evidence);
         verification.issueForRegistration(userId, normalize(email));
     }
 
@@ -71,7 +80,7 @@ public class IdentityAccounts {
 
     @Transactional
     void registerGoogle(RoleCode role, GoogleIdentityVerifier.VerifiedIdentity google,
-                        String displayName, Long collegeId, String organizationName) {
+                        String displayName, Long collegeId, String organizationName, List<Document> evidence) {
         validateGoogleRegistration(role, displayName, collegeId, organizationName);
         if (google == null || google.subject() == null
                 || !google.subject().matches("[A-Za-z0-9._~-]{1,255}")
@@ -96,6 +105,16 @@ public class IdentityAccounts {
         jdbc.sql("""
                 INSERT INTO account_registrations (user_id, organization_id, display_name) VALUES (?, ?, ?)
                 """).params(userId, organizationId, displayName.strip()).update();
+        storeEvidence(organizationId, userId, evidence);
+    }
+
+    private void storeEvidence(long organization, long user, List<Document> evidence) {
+        for (var document : evidence) {
+            jdbc.sql("""
+                    INSERT INTO organization_verification_documents (organization_id, uploaded_by, category, content)
+                    VALUES (?, ?, ?, ?)
+                    """).params(organization, user, document.category(), document.content()).update();
+        }
     }
 
     @Transactional
@@ -149,7 +168,7 @@ public class IdentityAccounts {
 
     private long verifiedCollege(Long collegeId) {
         if (collegeId == null) throw new ResponseStatusException(BAD_REQUEST, "Select a verified college");
-        return jdbc.sql("SELECT id FROM organizations WHERE id = ? AND kind = 'COLLEGE' AND verified_at IS NOT NULL")
+        return jdbc.sql("SELECT id FROM organizations WHERE id = ? AND kind = 'COLLEGE' AND verified_at IS NOT NULL AND suspended_at IS NULL")
                 .param(collegeId).query(Long.class).optional()
                 .orElseThrow(() -> new ResponseStatusException(BAD_REQUEST, "Select a verified college"));
     }

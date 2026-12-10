@@ -22,41 +22,6 @@ public class VerificationController {
         this.jdbc = jdbc;
     }
 
-    @GetMapping("/organizations")
-    List<Pending> organizations() {
-        return jdbc.sql("""
-                SELECT o.id, o.name, o.kind, u.email_normalized AS email
-                FROM organizations o JOIN account_registrations a ON a.organization_id = o.id
-                JOIN users u ON u.id = a.user_id JOIN user_roles ur ON ur.user_id = u.id
-                JOIN roles r ON r.id = ur.role_id AND r.code IN ('COLLEGE_ADMIN','INDUSTRY_ADMIN')
-                WHERE o.verified_at IS NULL AND u.status = 'PENDING_VERIFICATION' AND u.email_verified_at IS NOT NULL
-                ORDER BY o.id LIMIT 100
-                """).query(Pending.class).list();
-    }
-
-    @PostMapping("/organizations/{id}/approve")
-    @Transactional
-    public ResponseEntity<Void> approveOrganization(@PathVariable long id, @RequestBody Confirmation confirmation,
-                                                    JwtAuthenticationToken principal) {
-        requireConfirmation(confirmation);
-        long reviewer = Long.parseLong(principal.getName());
-        int updated = jdbc.sql("""
-                UPDATE organizations SET verified_at = UTC_TIMESTAMP(6), verified_by = ?
-                WHERE id = ? AND verified_at IS NULL
-                """).params(reviewer, id).update();
-        if (updated != 1) throw new ResponseStatusException(NOT_FOUND);
-        updated = jdbc.sql("""
-                UPDATE account_registrations a JOIN users u ON u.id = a.user_id
-                JOIN user_roles ur ON ur.user_id = u.id JOIN roles r ON r.id = ur.role_id
-                SET a.verified_at = UTC_TIMESTAMP(6), a.verified_by = ?,
-                    u.status = 'ACTIVE'
-                WHERE a.organization_id = ? AND a.verified_at IS NULL AND u.status = 'PENDING_VERIFICATION' AND u.email_verified_at IS NOT NULL
-                    AND r.code IN ('COLLEGE_ADMIN','INDUSTRY_ADMIN')
-                """).params(reviewer, id).update();
-        if (updated == 0) throw new ResponseStatusException(CONFLICT);
-        return ResponseEntity.noContent().build();
-    }
-
     @GetMapping("/students")
     List<Pending> students(JwtAuthenticationToken principal) {
         long organization = collegeOf(principal);
@@ -91,7 +56,7 @@ public class VerificationController {
     private long collegeOf(JwtAuthenticationToken principal) {
         return jdbc.sql("""
                 SELECT a.organization_id FROM account_registrations a JOIN organizations o ON o.id = a.organization_id
-                WHERE a.user_id = ? AND a.verified_at IS NOT NULL AND o.kind = 'COLLEGE' AND o.verified_at IS NOT NULL
+                WHERE a.user_id = ? AND a.verified_at IS NOT NULL AND o.kind = 'COLLEGE' AND o.verified_at IS NOT NULL AND o.suspended_at IS NULL
                 """).param(Long.parseLong(principal.getName())).query(Long.class).optional()
                 .orElseThrow(() -> new ResponseStatusException(FORBIDDEN));
     }

@@ -47,7 +47,7 @@ public class AuthService {
         if (!passwordValid || stored == null || !matches) return Optional.empty();
 
         long userId = candidate.orElseThrow().id();
-        var account = activeAccount(userId);
+        var account = lockAndLoadAccount(userId);
         if (account.isEmpty()) return Optional.empty();
         return Optional.of(createSession(account.get()));
     }
@@ -57,7 +57,7 @@ public class AuthService {
         if (subject == null || !subject.matches("[A-Za-z0-9._~-]{1,255}")) return Optional.empty();
         return jdbc.sql("SELECT id FROM users WHERE google_subject = ? AND email_verified_at IS NOT NULL")
                 .param(subject).query(Long.class).optional()
-                .flatMap(this::activeAccount).map(this::createSession);
+                .flatMap(this::lockAndLoadAccount).map(this::createSession);
     }
 
     public boolean reauthenticateForGoogleLink(String subject, String sessionId, String password) {
@@ -84,6 +84,14 @@ public class AuthService {
                 VALUES (?, ?, DATE_ADD(UTC_TIMESTAMP(6), INTERVAL 7 DAY))
                 """).params(sessionId, account.id()).update();
         return issue(account, sessionId, 604800);
+    }
+
+    private Optional<Account> lockAndLoadAccount(long userId) {
+        jdbc.sql("SELECT organization_id FROM account_registrations WHERE user_id=?").param(userId)
+                .query(Long.class).optional().ifPresent(id -> jdbc.sql("SELECT id FROM organizations WHERE id=? FOR UPDATE")
+                        .param(id).query(Long.class).single());
+        jdbc.sql("SELECT id FROM users WHERE id=? FOR UPDATE").param(userId).query(Long.class).optional();
+        return activeAccount(userId);
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -138,7 +146,7 @@ public class AuthService {
                 LEFT JOIN organizations o ON o.id = a.organization_id
                 WHERE u.id = ? AND u.status = 'ACTIVE' AND u.email_verified_at IS NOT NULL
                 AND ((r.code = 'PLATFORM_ADMIN' AND a.user_id IS NULL)
-                     OR (a.verified_at IS NOT NULL AND o.verified_at IS NOT NULL
+                     OR (a.verified_at IS NOT NULL AND o.verified_at IS NOT NULL AND o.suspended_at IS NULL
                          AND ((o.kind = 'COLLEGE' AND r.code IN ('STUDENT','COLLEGE_ADMIN','FACULTY_COORDINATOR'))
                               OR (o.kind = 'INDUSTRY' AND r.code IN ('INDUSTRY_ADMIN','INDUSTRY_SUPERVISOR','INDUSTRY_MENTOR')))))
                 ORDER BY r.code

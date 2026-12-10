@@ -37,6 +37,21 @@ async function beginGoogleFlow(path: string, body?: object) {
   window.location.assign(target.href)
 }
 
+function withEvidence(details: object, fields: FormData, kind: Kind) {
+  if (kind === 'student') return details
+  const evidence = new FormData()
+  evidence.append('registration', new Blob([JSON.stringify(details)], { type: 'application/json' }))
+  const documents = kind === 'college' ? ['institution', 'affiliation', 'representative'] : ['institution', 'representative']
+  for (const name of documents) {
+    const file = fields.get(name)
+    if (!(file instanceof File) || file.size === 0 || file.size > 2 * 1024 * 1024) {
+      throw new Error('Select an image up to 2 MB for every required document.')
+    }
+    evidence.append(name, file)
+  }
+  return evidence
+}
+
 function GoogleAvailabilityMessage({ availability }: { availability: GoogleAvailability }) {
   if (availability.loading) return <p className="mt-3 text-sm text-slate-600">Checking Google Sign-In availability…</p>
   if (!availability.status?.enabled) return <p className="mt-3 text-sm text-slate-600">Google Sign-In is not configured.</p>
@@ -144,15 +159,16 @@ export function RegistrationPage() {
       setGoogleBusy(true)
       setError('')
       try {
-        await beginGoogleFlow('/auth/google/register/start', {
+        await beginGoogleFlow('/auth/google/register/start', withEvidence({
           kind,
           displayName: data.get('displayName'),
           ...(kind === 'student' ? { collegeId: Number(data.get('collegeId')) }
             : { organizationName: data.get('organizationName') }),
-        })
+        }, data, kind))
       } catch (failure) {
         const status = axios.isAxiosError(failure) ? failure.response?.status : undefined
-        setError(status === 400 ? 'Check the registration details and try again.'
+        setError(!axios.isAxiosError(failure) && failure instanceof Error ? failure.message
+          : status === 400 || status === 413 ? 'Check the registration details and document files.'
           : 'Google registration could not be started. Try again.')
         setGoogleBusy(false)
       }
@@ -166,16 +182,17 @@ export function RegistrationPage() {
     setBusy(true)
     setError('')
     try {
-      await api.post(`/auth/register/${kind}`, {
+      await api.post(`/auth/register/${kind}`, withEvidence({
         email: data.get('email'), password, displayName: data.get('displayName'),
         ...(kind === 'student' ? { collegeId: Number(data.get('collegeId')) }
           : { organizationName: data.get('organizationName') }),
-      })
+      }, data, kind))
       setDone(true)
     } catch (failure) {
       const status = axios.isAxiosError(failure) ? failure.response?.status : undefined
-      setError(status === 409 ? 'The account could not be created. If you already registered, contact your verifier.'
-        : status === 400 ? 'Check the registration details and try again.' : 'Registration is unavailable. Try again.')
+      setError(!axios.isAxiosError(failure) && failure instanceof Error ? failure.message
+        : status === 409 ? 'The account could not be created. If you already registered, contact your verifier.'
+        : status === 400 || status === 413 ? 'Check the registration details and document files.' : 'Registration is unavailable. Try again.')
     } finally {
       setBusy(false)
     }
@@ -201,6 +218,19 @@ export function RegistrationPage() {
             </select>
             {collegeState === 'error' && <span role="alert">Could not load colleges.</span>}
           </label> : <label className="block">Organization name<input className={field} name="organizationName" autoComplete="organization" maxLength={160} required /></label>}
+          {kind !== 'student' && <fieldset className="space-y-3 rounded-lg border border-slate-200 p-4">
+            <legend className="px-1 font-semibold">Verification documents</legend>
+            <p className="text-sm text-slate-600">Upload clear PNG or JPEG images, up to 2 MB each. Only authorized reviewers can access them.</p>
+            <label className="block">{kind === 'college' ? 'Institutional recognition' : 'Business registration'}
+              <input key={kind} className={field} name="institution" type="file" accept="image/png,image/jpeg" required />
+            </label>
+            {kind === 'college' && <label className="block">Institutional affiliation
+              <input className={field} name="affiliation" type="file" accept="image/png,image/jpeg" required />
+            </label>}
+            <label className="block">Representative authorization
+              <input className={field} name="representative" type="file" accept="image/png,image/jpeg" required />
+            </label>
+          </fieldset>}
           {error && <p role="alert" className="text-red-700">{error}</p>}
           {method === 'password'
             ? <div className="flex flex-wrap gap-3">

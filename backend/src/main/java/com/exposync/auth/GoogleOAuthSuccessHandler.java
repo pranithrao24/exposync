@@ -87,7 +87,7 @@ public class GoogleOAuthSuccessHandler implements AuthenticationSuccessHandler {
                           GoogleIdentityVerifier.VerifiedIdentity google) throws IOException {
         try {
             identity.registerGoogle(intent.role(), google, intent.displayName(),
-                    intent.collegeId(), intent.organizationName());
+                    intent.collegeId(), intent.organizationName(), intent.evidence());
             redirect(response, "registration-pending", null);
         } catch (DuplicateKeyException | ResponseStatusException rejected) {
             redirect(response, "error", "registration");

@@ -84,11 +84,11 @@ export async function logout() {
   setSession(null)
 }
 
-export async function authorized<T>(method: 'get' | 'post', url: string, data?: unknown): Promise<T> {
+export async function authorized<T>(method: 'get' | 'post', url: string, data?: unknown, responseType?: 'blob'): Promise<T> {
   const original = session
   if (!original) throw new Error('Sign in required')
   const request = (accessToken: string) => api.request<T>({
-    method, url, data, headers: { Authorization: `Bearer ${accessToken}` },
+    method, url, data, responseType, headers: { Authorization: `Bearer ${accessToken}` },
   })
   try {
     return (await request(original.accessToken)).data

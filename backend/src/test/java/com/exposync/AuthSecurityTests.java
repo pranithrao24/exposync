@@ -90,6 +90,18 @@ class AuthSecurityTests {
     }
 
     @Test
+    void administrativeDataAndActionsRequirePlatformAdmin() throws Exception {
+        when(auth.accessAccount("10", SESSION)).thenReturn(Optional.of(account(RoleCode.COLLEGE_ADMIN)));
+        for (String path : List.of("/admin/overview", "/admin/users/1", "/admin/audit", "/admin/organizations/1/documents/2")) {
+            mvc.perform(get("/api/v1" + path)).andExpect(status().isUnauthorized());
+            mvc.perform(get("/api/v1" + path).header("Authorization", bearer())).andExpect(status().isForbidden());
+        }
+        mvc.perform(post("/api/v1/admin/organizations/1/decision").header("Authorization", bearer())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"action\":\"APPROVE\",\"reason\":\"Fixture\"}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void authenticatedAccountReturnsOnlySafeAuthenticationMetadata() throws Exception {
         when(auth.accessAccount("10", SESSION)).thenReturn(Optional.of(
                 new AuthService.Account(10, 4L, List.of(RoleCode.STUDENT), true, false)));

@@ -1,6 +1,6 @@
 # ExpoSync relational database architecture
 
-V1 implements **users**, **roles** and **user_roles**. Stage 1.6 V2 adds the minimal **organizations**, **account_registrations**, **auth_sessions** and **auth_refresh_tokens** needed for registration, verification and sessions. Flyway manages its schema history table. The institutional and domain tables below describe the target design. See [Stage 1.6 authentication](AUTHENTICATION.md) for the implemented subset and verification rules.
+V1 implements **users**, **roles** and **user_roles**. V2 adds **organizations**, **account_registrations**, **auth_sessions** and **auth_refresh_tokens**. V3 adds **email_verification_tokens**. V4 adds Platform Admin organization status, evidence and audit records. Flyway manages its schema history table. The later planned sections describe the target design. See [Authentication](AUTHENTICATION.md) and [Platform Admin](PLATFORM_ADMIN.md) for implemented workflows.
 
 ## Conventions and ownership
 
@@ -42,6 +42,16 @@ erDiagram
     }
 ~~~
 
+## Implemented platform administration
+
+| Entity | Stage 2.1 additions |
+|---|---|
+| organizations | Nullable rejection and suspension timestamps and a kind/verification/status directory index. Existing approved rows retain their original approval. |
+| organization_verification_documents | One private normalized PNG per organization and evidence category. Records uploader, creation time, reviewer, review timestamp, acceptance and reason. Organization and user references use foreign keys. |
+| admin_audit_events | An application-level append-only log with actor foreign key, target type and ID, event time, outcome, and optional reason. A target index supports history lookup. Application write paths insert events in the same transaction as sensitive actions. |
+
+Platform Admin approval continues to require a pending representative with a verified email. The transaction also requires accepted evidence, verifies the institution and activates the representative. Institution and account suspension revoke affected sessions. The same institution lock serializes review, decisions and sign-in against suspension. The migration creates no historical audit rows or evidence.
+
 ## Planned institutions and onboarding
 
 | Entity | Foreign keys and cardinality | Additional uniqueness, checks or indexes |
@@ -55,7 +65,7 @@ erDiagram
 | students | PK user_id. FK college_id and optional department in that college. | Unique (college_id, student_number), when assigned. Student profile is independent of email verification. |
 | student_verifications | FK student_user_id, college_id, and optional reviewer_membership_id. Many attempts per student. | Index (college_id, state, submitted_at). Student, college and reviewer membership must match. Append decisions with timestamps and reason. |
 | faculty_coordinators, industry_supervisors, industry_mentors | Each uses membership_id as PK and FK as a role-specific extension when metadata is required. | Membership role and institution kind must match. Faculty department is optional and constrained to the same college. |
-| organization_verification_documents | FK organization_id, uploaded_by_user_id and optional reviewed_by_user_id. Many document revisions per organization. | Unique (organization_id, document_type, revision), index (organization_id, review_status). Keep private storage key, checksum, and retention metadata. |
+| Organization evidence revisions | Future extension of organization_verification_documents for multiple revisions. | A private storage key, checksum and retention controls may be added for managed object storage. |
 | college_onboarding_requests | FK college_id, requested_by_user_id and optional reviewed_by_user_id. Many requests over time. | Index (college_id, state, submitted_at). A unique generated nullable key limits each college to one open request. |
 
 ~~~mermaid

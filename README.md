@@ -49,8 +49,8 @@ npm.cmd ci
 npm.cmd run dev
 ```
 
-Open http://localhost:5173. The landing page shows the result of a real health request. The default API base URL is http://localhost:8080/api/v1. To override it, copy .env.example to .env.local and edit VITE_API_URL. Use only public values in Vite environment variables.
+Open http://localhost:5173. The landing page shows the result of a real health request. The default API base path is `/api/v1`, which Vite proxies to `http://127.0.0.1:8080`. To override it, copy .env.example to .env.local and edit VITE_API_URL. Use only public values in Vite environment variables.
 
 ## Current implementation
 
-Stage 1.6 adds authentication, scoped verification and four protected portal shells. See the [authentication guide](docs/AUTHENTICATION.md) for local administrator provisioning and manual acceptance. See the [database architecture](docs/DATABASE_ARCHITECTURE.md) for the implemented tables and planned entity model. See [project status](docs/PROJECT_STATUS.md) and the [development plan](docs/DEVELOPMENT_PLAN.md).
+ExpoSync has four protected portals and supports password sign-in, email verification and Google Sign-In. The [Platform Admin dashboard](docs/PLATFORM_ADMIN.md) manages organization verification, users and administrative audit history. See the [authentication guide](docs/AUTHENTICATION.md) for local administrator provisioning, the [database architecture](docs/DATABASE_ARCHITECTURE.md) for the entity model, and [project status](docs/PROJECT_STATUS.md) for verified checkpoints.

@@ -1,5 +1,6 @@
 package com.exposync.auth;
 
+import com.exposync.admin.VerificationEvidence;
 import com.exposync.user.RoleCode;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -8,9 +9,11 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
@@ -52,7 +55,7 @@ public class GoogleOAuthController {
         return startResponse();
     }
 
-    @PostMapping("/register/start")
+    @PostMapping(value = "/register/start", consumes = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<AuthorizationStart> registerStart(@Valid @RequestBody RegistrationStart body,
                                                        HttpServletRequest request) {
         requireEnabled();
@@ -66,6 +69,25 @@ public class GoogleOAuthController {
         identity.validateGoogleRegistration(role, body.displayName(), body.collegeId(), body.organizationName());
         flow.beginRegistration(request, role, body.displayName().strip(), body.collegeId(),
                 body.organizationName() == null ? null : body.organizationName().strip());
+        return startResponse();
+    }
+
+    @PostMapping(value = "/register/start", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    ResponseEntity<AuthorizationStart> registerWithEvidence(@Valid @RequestPart("registration") RegistrationStart body,
+                                                            @RequestPart MultipartFile institution,
+                                                            @RequestPart(required = false) MultipartFile affiliation,
+                                                            @RequestPart MultipartFile representative,
+                                                            HttpServletRequest request) {
+        requireEnabled();
+        recordAttempt(request);
+        var role = switch (body.kind()) {
+            case "college" -> RoleCode.COLLEGE_ADMIN;
+            case "industry" -> RoleCode.INDUSTRY_ADMIN;
+            default -> throw new ResponseStatusException(BAD_REQUEST);
+        };
+        identity.validateGoogleRegistration(role, body.displayName(), null, body.organizationName());
+        flow.beginRegistration(request, role, body.displayName().strip(), null, body.organizationName().strip(),
+                VerificationEvidence.read(body.kind(), institution, affiliation, representative));
         return startResponse();
     }
 

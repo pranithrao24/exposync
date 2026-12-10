@@ -5,6 +5,10 @@ spring:
     default: dev
   jpa:
     open-in-view: false
+  servlet:
+    multipart:
+      max-file-size: 2MB
+      max-request-size: 7MB
 
 server:
   port: 8080

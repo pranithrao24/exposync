@@ -1,6 +1,7 @@
 package com.exposync.auth;
 
 import com.exposync.user.RoleCode;
+import com.exposync.admin.VerificationEvidence;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.mock.env.MockEnvironment;
@@ -54,6 +55,20 @@ class GoogleOAuthSuccessHandlerTests {
         assertThat(response.getHeader("Set-Cookie")).contains("exposync_refresh=fixture-refresh", "HttpOnly", "SameSite=Lax");
         assertThat(response.getContentAsString()).isEmpty();
         verifyNoInteractions(accounts);
+    }
+
+    @Test
+    void organizationRegistrationCarriesEvidenceThroughSingleUseCallback() throws Exception {
+        var evidence = List.of(new VerificationEvidence.Document("BUSINESS_REGISTRATION", new byte[]{1}));
+        flow.beginRegistration(request, RoleCode.INDUSTRY_ADMIN, "Fixture Reader", null, "Fixture Industry", evidence);
+        var response = callback();
+        assertThat(response.getRedirectedUrl()).isEqualTo(CALLBACK + "registration-pending");
+        assertThat(response.getHeader("Set-Cookie")).isNull();
+        verify(accounts).registerGoogle(RoleCode.INDUSTRY_ADMIN,
+                new GoogleIdentityVerifier.VerifiedIdentity(SUBJECT, "reader@example.test", "Fixture Reader"),
+                "Fixture Reader", null, "Fixture Industry", evidence);
+        assertThat(callback().getRedirectedUrl()).isEqualTo(CALLBACK + "error&reason=expired");
+        verifyNoInteractions(auth);
     }
 
     @Test

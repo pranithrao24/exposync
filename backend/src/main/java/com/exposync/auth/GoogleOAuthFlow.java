@@ -1,12 +1,14 @@
 package com.exposync.auth;
 
 import com.exposync.user.RoleCode;
+import com.exposync.admin.VerificationEvidence.Document;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 
 @Component
 public final class GoogleOAuthFlow {
@@ -14,17 +16,22 @@ public final class GoogleOAuthFlow {
     private static final Duration MAX_AGE = Duration.ofMinutes(10);
 
     public void beginLogin(HttpServletRequest request) {
-        begin(request, new Intent(Type.LOGIN, Instant.now(), null, null, null, null, null, null));
+        begin(request, new Intent(Type.LOGIN, Instant.now(), null, null, null, null, null, null, List.of()));
     }
 
     public void beginRegistration(HttpServletRequest request, RoleCode role, String displayName,
                                   Long collegeId, String organizationName) {
+        beginRegistration(request, role, displayName, collegeId, organizationName, List.of());
+    }
+
+    void beginRegistration(HttpServletRequest request, RoleCode role, String displayName,
+                           Long collegeId, String organizationName, List<Document> evidence) {
         begin(request, new Intent(Type.REGISTRATION, Instant.now(), role, displayName,
-                collegeId, organizationName, null, null));
+                collegeId, organizationName, null, null, List.copyOf(evidence)));
     }
 
     public void beginLink(HttpServletRequest request, String userId, String sessionId) {
-        begin(request, new Intent(Type.LINK, Instant.now(), null, null, null, null, userId, sessionId));
+        begin(request, new Intent(Type.LINK, Instant.now(), null, null, null, null, userId, sessionId, List.of()));
     }
 
     public Intent consume(HttpServletRequest request) {
@@ -56,5 +63,5 @@ public final class GoogleOAuthFlow {
     }
 
     public record Intent(Type type, Instant createdAt, RoleCode role, String displayName,
-                         Long collegeId, String organizationName, String userId, String sessionId) {}
+                         Long collegeId, String organizationName, String userId, String sessionId, List<Document> evidence) {}
 }

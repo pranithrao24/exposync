@@ -90,7 +90,7 @@ public class SecurityConfiguration {
                         .requestMatchers("/api/v1/portals/student").hasRole("STUDENT")
                         .requestMatchers("/api/v1/portals/college").hasAnyRole("COLLEGE_ADMIN", "FACULTY_COORDINATOR")
                         .requestMatchers("/api/v1/portals/industry").hasAnyRole("INDUSTRY_ADMIN", "INDUSTRY_SUPERVISOR", "INDUSTRY_MENTOR")
-                        .requestMatchers("/api/v1/portals/admin", "/api/v1/verification/organizations/**").hasRole("PLATFORM_ADMIN")
+                        .requestMatchers("/api/v1/portals/admin", "/api/v1/admin/**", "/api/v1/verification/organizations/**").hasRole("PLATFORM_ADMIN")
                         .requestMatchers("/api/v1/verification/students/**").hasAnyRole("COLLEGE_ADMIN", "FACULTY_COORDINATOR")
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/me").authenticated()
                         .anyRequest().denyAll());

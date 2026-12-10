@@ -116,6 +116,15 @@ function GoogleAccountLink({ portal }: { portal: Portal }) {
   </section>
 }
 
+export function GoogleConnection({ portal, googleLinked, passwordAvailable }: {
+  portal: Portal; googleLinked: boolean; passwordAvailable: boolean
+}) {
+  if (googleLinked) return <section className="mt-8 rounded-lg border border-slate-200 bg-white p-6">
+    <h2 className="text-xl font-semibold">Google account connected</h2>
+  </section>
+  return googleLinked === false && passwordAvailable === true ? <GoogleAccountLink portal={portal} /> : null
+}
+
 export function PortalShell({ portal }: { portal: Portal }) {
   const { account, loading, logout } = useAuth()
   const navigate = useNavigate()
@@ -160,10 +169,7 @@ export function PortalShell({ portal }: { portal: Portal }) {
     <main className="mx-auto max-w-5xl px-6 py-10">
       <h1 className="text-3xl font-semibold">{titles[portal]} portal</h1>
       <p className="mt-2 text-slate-600">Signed in as {account.roles.map(role => role.toLowerCase().replaceAll('_', ' ')).join(', ')}.</p>
-      {account.googleLinked ? <section className="mt-8 rounded-lg border border-slate-200 bg-white p-6">
-        <h2 className="text-xl font-semibold">Google account connected</h2>
-      </section> : account.googleLinked === false && account.passwordAvailable === true && <GoogleAccountLink portal={portal} />}
-      {portal === 'admin' && <VerificationQueue scope="organizations" />}
+      <GoogleConnection portal={portal} googleLinked={account.googleLinked} passwordAvailable={account.passwordAvailable} />
       {portal === 'college' && <VerificationQueue scope="students" />}
     </main>
   </div>
