@@ -103,7 +103,8 @@ class AuthSecurityTests {
 
     @Test
     void studentDashboardRoutesRequireStudentRole() throws Exception {
-        for (String path : List.of("/api/v1/student/overview", "/api/v1/student/profile")) {
+        for (String path : List.of("/api/v1/student/overview", "/api/v1/student/profile",
+                "/api/v1/student/opportunities", "/api/v1/student/opportunities/1")) {
             mvc.perform(get(path)).andExpect(status().isUnauthorized());
             for (RoleCode role : List.of(RoleCode.COLLEGE_ADMIN, RoleCode.FACULTY_COORDINATOR,
                     RoleCode.INDUSTRY_ADMIN, RoleCode.INDUSTRY_SUPERVISOR, RoleCode.INDUSTRY_MENTOR,
@@ -118,25 +119,29 @@ class AuthSecurityTests {
 
     @Test
     void collegeDashboardRoutesRequireACollegeRole() throws Exception {
-        String path = "/api/v1/college/overview";
-        mvc.perform(get(path)).andExpect(status().isUnauthorized());
-        when(auth.accessAccount("10", SESSION)).thenReturn(Optional.of(account(RoleCode.STUDENT)));
-        mvc.perform(get(path).header("Authorization", bearer())).andExpect(status().isForbidden());
-        when(auth.accessAccount("10", SESSION)).thenReturn(Optional.of(account(RoleCode.COLLEGE_ADMIN)));
-        mvc.perform(get(path).header("Authorization", bearer())).andExpect(status().isNotFound());
-        when(auth.accessAccount("10", SESSION)).thenReturn(Optional.of(account(RoleCode.FACULTY_COORDINATOR)));
-        mvc.perform(get(path).header("Authorization", bearer())).andExpect(status().isNotFound());
+        for (String path : List.of("/api/v1/college/overview", "/api/v1/college/opportunities",
+                "/api/v1/college/opportunities/1")) {
+            mvc.perform(get(path)).andExpect(status().isUnauthorized());
+            when(auth.accessAccount("10", SESSION)).thenReturn(Optional.of(account(RoleCode.STUDENT)));
+            mvc.perform(get(path).header("Authorization", bearer())).andExpect(status().isForbidden());
+            when(auth.accessAccount("10", SESSION)).thenReturn(Optional.of(account(RoleCode.COLLEGE_ADMIN)));
+            mvc.perform(get(path).header("Authorization", bearer())).andExpect(status().isNotFound());
+            when(auth.accessAccount("10", SESSION)).thenReturn(Optional.of(account(RoleCode.FACULTY_COORDINATOR)));
+            mvc.perform(get(path).header("Authorization", bearer())).andExpect(status().isNotFound());
+        }
     }
 
     @Test
     void industryDashboardRoutesRequireAnIndustryRole() throws Exception {
-        String path = "/api/v1/industry/overview";
-        mvc.perform(get(path)).andExpect(status().isUnauthorized());
-        when(auth.accessAccount("10", SESSION)).thenReturn(Optional.of(account(RoleCode.STUDENT)));
-        mvc.perform(get(path).header("Authorization", bearer())).andExpect(status().isForbidden());
-        for (RoleCode role : List.of(RoleCode.INDUSTRY_ADMIN, RoleCode.INDUSTRY_SUPERVISOR, RoleCode.INDUSTRY_MENTOR)) {
-            when(auth.accessAccount("10", SESSION)).thenReturn(Optional.of(account(role)));
-            mvc.perform(get(path).header("Authorization", bearer())).andExpect(status().isNotFound());
+        for (String path : List.of("/api/v1/industry/overview", "/api/v1/industry/opportunities",
+                "/api/v1/industry/sessions")) {
+            mvc.perform(get(path)).andExpect(status().isUnauthorized());
+            when(auth.accessAccount("10", SESSION)).thenReturn(Optional.of(account(RoleCode.STUDENT)));
+            mvc.perform(get(path).header("Authorization", bearer())).andExpect(status().isForbidden());
+            for (RoleCode role : List.of(RoleCode.INDUSTRY_ADMIN, RoleCode.INDUSTRY_SUPERVISOR, RoleCode.INDUSTRY_MENTOR)) {
+                when(auth.accessAccount("10", SESSION)).thenReturn(Optional.of(account(role)));
+                mvc.perform(get(path).header("Authorization", bearer())).andExpect(status().isNotFound());
+            }
         }
     }
 
