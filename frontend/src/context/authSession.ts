@@ -84,7 +84,7 @@ export async function logout() {
   setSession(null)
 }
 
-export async function authorized<T>(method: 'get' | 'post' | 'put' | 'patch', url: string, data?: unknown, responseType?: 'blob'): Promise<T> {
+export async function authorized<T>(method: 'get' | 'post' | 'put' | 'patch' | 'delete', url: string, data?: unknown, responseType?: 'blob'): Promise<T> {
   const original = session
   if (!original) throw new Error('Sign in required')
   const request = (accessToken: string) => api.request<T>({

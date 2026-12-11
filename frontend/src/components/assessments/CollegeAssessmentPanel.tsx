@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
-import { ArrowLeft, ShieldAlert } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import type { FormEvent } from 'react'
+import { ArrowLeft, CheckCircle2, RotateCcw, ShieldAlert, XCircle } from 'lucide-react'
 import {
   Filters,
   Loading,
@@ -7,24 +8,40 @@ import {
   SelectFilter,
   Status,
   Table,
+  button,
   field,
   panel,
   secondary,
 } from '../../pages/admin/AdminComponents'
-import { dateTime } from '../../pages/admin/adminData'
+import { dateTime, humanize } from '../../pages/admin/adminData'
 import {
   fetchCollegeDepartmentsForAssessments,
+  getCollegeAssessment,
+  getCollegeSessionAssessmentSummary,
   listCollegeAssessmentMonitoring,
+  listCollegeBookingAssessments,
+  reviewCollegeAssessment,
 } from '../../services/assessmentService'
-import { ASSESSMENT_STATUSES } from '../../types/assessment'
+import { formatApiError } from '../../services/serviceHelpers'
+import {
+  ASSESSMENT_REVIEW_DECISIONS,
+  ASSESSMENT_STATUSES,
+  canReviewCollegeAssessment,
+  validateCollegeReviewInput,
+} from '../../types/assessment'
 import type {
   AssessmentFilterParams,
-  AssessmentPage,
+  AssessmentReviewDecision,
   AssessmentServiceResult,
-  CollegeAssessmentMonitorRecord,
+  CollegeAssessmentRecord,
+  CollegeAssessmentResponse,
+  SessionAssessmentSummary,
 } from '../../types/assessment'
+import type { Booking } from '../../types/booking'
 import { EXPOSURE_TYPES, exposureTypeLabel } from '../../types/opportunity'
 import type { CollegeDepartmentOption } from '../../types/request'
+
+const COLLEGE_VISIBLE_STATUSES = ASSESSMENT_STATUSES.filter(status => status !== 'DRAFT')
 
 const DEFAULT_FILTERS: AssessmentFilterParams = {
   search: '',
@@ -32,6 +49,7 @@ const DEFAULT_FILTERS: AssessmentFilterParams = {
   status: '',
   departmentId: '',
   opportunityId: '',
+  sessionId: '',
   page: 0,
   size: 15,
 }
@@ -48,23 +66,34 @@ function PendingNotice({ message }: { message: string }) {
   )
 }
 
-function useCollegeAssessments(filters: AssessmentFilterParams, revision: number) {
+function useCollegeAssessments(
+  filters: AssessmentFilterParams,
+  bookingId: number | null,
+  revision: number,
+) {
   const [data, setData] = useState<{
-    records: AssessmentServiceResult<AssessmentPage<CollegeAssessmentMonitorRecord>>
+    response: AssessmentServiceResult<CollegeAssessmentResponse>
     departments: CollegeDepartmentOption[]
+    sessionSummary: SessionAssessmentSummary | null
   } | undefined>(undefined)
   const [failed, setFailed] = useState(false)
   const [retryCount, setRetryCount] = useState(0)
 
   useEffect(() => {
     let active = true
+    const sessionNum = !bookingId && filters.sessionId.trim() ? Number(filters.sessionId.trim()) : null
     Promise.all([
-      listCollegeAssessmentMonitoring(filters),
+      bookingId !== null
+        ? listCollegeBookingAssessments(bookingId, filters)
+        : listCollegeAssessmentMonitoring(filters),
       fetchCollegeDepartmentsForAssessments().catch(() => [] as CollegeDepartmentOption[]),
+      sessionNum
+        ? getCollegeSessionAssessmentSummary(sessionNum).catch(() => null)
+        : Promise.resolve(null),
     ])
-      .then(([records, departments]) => {
+      .then(([response, departments, sessionSummary]) => {
         if (!active) return
-        setData({ records, departments })
+        setData({ response, departments, sessionSummary })
         setFailed(false)
       })
       .catch(() => {
@@ -72,7 +101,7 @@ function useCollegeAssessments(filters: AssessmentFilterParams, revision: number
         setFailed(true)
       })
     return () => { active = false }
-  }, [filters, revision, retryCount])
+  }, [filters, bookingId, revision, retryCount])
 
   return {
     data,
@@ -85,25 +114,188 @@ function useCollegeAssessments(filters: AssessmentFilterParams, revision: number
   }
 }
 
-export default function CollegeAssessmentPanel({ collegeAdmin }: { collegeAdmin: boolean }) {
-  const [filters, setFilters] = useState<AssessmentFilterParams>(DEFAULT_FILTERS)
-  const [revision] = useState(0)
-  const [selected, setSelected] = useState<CollegeAssessmentMonitorRecord | null>(null)
+function CollegeReviewModal({
+  decision,
+  studentName,
+  busy,
+  error,
+  onConfirm,
+  onCancel,
+}: {
+  decision: AssessmentReviewDecision
+  studentName: string
+  busy: boolean
+  error: string
+  onConfirm: (rationale: string) => void
+  onCancel: () => void
+}) {
+  const dialogRef = useRef<HTMLDialogElement>(null)
+  const [rationale, setRationale] = useState('')
+  const [touched, setTouched] = useState(false)
 
-  const state = useCollegeAssessments(filters, revision)
-  const serviceResponse = state.data?.records
+  useEffect(() => {
+    dialogRef.current?.showModal()
+  }, [])
+
+  const errors = validateCollegeReviewInput(decision, rationale)
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setTouched(true)
+    if (errors.rationale) return
+    onConfirm(rationale)
+  }
+
+  return (
+    <dialog
+      ref={dialogRef}
+      aria-labelledby="college-review-dialog-title"
+      onCancel={event => {
+        event.preventDefault()
+        if (!busy) onCancel()
+      }}
+      className="m-auto w-full max-w-lg rounded-xl border border-slate-200 p-6 text-slate-900 shadow-2xl"
+    >
+      <h2 id="college-review-dialog-title" className="text-lg font-bold">
+        {decision === 'APPROVED'
+          ? 'Approve industry evaluation'
+          : decision === 'RETURNED'
+            ? 'Return assessment for revision'
+            : 'Reject assessment'}
+      </h2>
+      <p className="mt-1 text-sm text-slate-600">
+        {studentName} · Decision: <span className="font-semibold">{humanize(decision)}</span>
+      </p>
+
+      <form className="mt-4 space-y-4" onSubmit={handleSubmit} noValidate>
+        <label className="block text-sm font-medium">
+          Review rationale (5–1000 characters)
+          <textarea
+            rows={4}
+            maxLength={1000}
+            className={field + ' mt-1'}
+            value={rationale}
+            onChange={event => setRationale(event.target.value)}
+            onBlur={() => setTouched(true)}
+            disabled={busy}
+            placeholder="Record institutional verification basis or required revisions"
+          />
+          {touched && errors.rationale && (
+            <span role="alert" className="mt-1 block text-xs text-rose-800">{errors.rationale}</span>
+          )}
+        </label>
+
+        {error && <p role="alert" className="text-sm text-rose-800">{error}</p>}
+
+        <div className="flex justify-end gap-2">
+          <button type="button" className={secondary} disabled={busy} onClick={onCancel}>
+            Cancel
+          </button>
+          <button type="submit" className={button} disabled={busy}>
+            {busy ? 'Submitting review…' : `Confirm ${humanize(decision).toLowerCase()}`}
+          </button>
+        </div>
+      </form>
+    </dialog>
+  )
+}
+
+export default function CollegeAssessmentPanel({
+  collegeAdmin,
+  selectedBookingContext = null,
+  onClearBookingContext,
+}: {
+  collegeAdmin: boolean
+  selectedBookingContext?: Booking | null
+  onClearBookingContext?: () => void
+}) {
+  const [filters, setFilters] = useState<AssessmentFilterParams>(DEFAULT_FILTERS)
+  const [revision, setRevision] = useState(0)
+  const [selected, setSelected] = useState<CollegeAssessmentRecord | null>(null)
+  const [detailWarning, setDetailWarning] = useState('')
+  const [reviewDecision, setReviewDecision] = useState<AssessmentReviewDecision | null>(null)
+  const [reviewBusy, setReviewBusy] = useState(false)
+  const [reviewError, setReviewError] = useState('')
+  const [notice, setNotice] = useState('')
+
+  const mountedRef = useRef(true)
+  const detailSeqRef = useRef(0)
+  const reviewLockRef = useRef(false)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
+
+  const bookingFilterId = selectedBookingContext ? selectedBookingContext.id : null
+  const state = useCollegeAssessments(filters, bookingFilterId, revision)
+  const serviceResponse = state.data?.response
   const departments = state.data?.departments ?? []
+  const sessionSummary = state.data?.sessionSummary ?? null
   const apiUnavailable = serviceResponse?.status === 'unavailable'
-  const pageData = serviceResponse?.status === 'available' ? serviceResponse.data : null
+  const summary = serviceResponse?.status === 'available' ? serviceResponse.data.summary : null
+  const pageData = serviceResponse?.status === 'available' ? serviceResponse.data.records : null
   const records = pageData?.items ?? []
 
+  async function openDetail(item: CollegeAssessmentRecord) {
+    setSelected(item)
+    setDetailWarning('')
+    setNotice('')
+    const seq = ++detailSeqRef.current
+    try {
+      const fresh = await getCollegeAssessment(item.id)
+      if (!mountedRef.current || detailSeqRef.current !== seq) return
+      setSelected(fresh)
+    } catch (failure) {
+      if (!mountedRef.current || detailSeqRef.current !== seq) return
+      setDetailWarning(formatApiError(failure, 'Loaded cached assessment summary.'))
+    }
+  }
+
+  async function handleConfirmReview(rationale: string) {
+    if (!selected || !reviewDecision || reviewBusy || reviewLockRef.current) return
+    reviewLockRef.current = true
+    setReviewBusy(true)
+    setReviewError('')
+    try {
+      const updated = await reviewCollegeAssessment(selected.id, reviewDecision, rationale)
+      if (!mountedRef.current) return
+      setSelected(updated)
+      setReviewDecision(null)
+      setNotice(`College review decision (${humanize(updated.status)}) recorded for ${updated.studentName}.`)
+      setRevision(value => value + 1)
+    } catch (failure) {
+      if (mountedRef.current) {
+        setReviewError(formatApiError(failure, 'Could not submit college assessment review.'))
+      }
+    } finally {
+      reviewLockRef.current = false
+      if (mountedRef.current) {
+        setReviewBusy(false)
+      }
+    }
+  }
+
   if (selected) {
+    const canReview = canReviewCollegeAssessment(selected.status) && !apiUnavailable
     return (
-      <div className="space-y-5">
-        <button type="button" className={secondary} onClick={() => setSelected(null)}>
+      <div className="space-y-6">
+        <button
+          type="button"
+          className={secondary}
+          onClick={() => {
+            detailSeqRef.current += 1
+            setSelected(null)
+          }}
+        >
           <ArrowLeft size={16} aria-hidden="true" />
-          Back to assessment monitoring
+          Back to college assessments
         </button>
+
+        {detailWarning && <PendingNotice message={detailWarning} />}
+        {notice && <p role="status" className="text-sm font-medium text-teal-800">{notice}</p>}
 
         <section className={panel + ' p-6'}>
           <div className="flex flex-wrap items-start justify-between gap-4">
@@ -112,70 +304,227 @@ export default function CollegeAssessmentPanel({ collegeAdmin }: { collegeAdmin:
                 <span className="inline-block rounded-full bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-900">
                   {exposureTypeLabel(selected.exposureType)}
                 </span>
-                <Status value={selected.assessmentStatus} />
+                <Status value={selected.status} />
+                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
+                  Version {selected.version}
+                </span>
               </div>
-              <h3 className="mt-3 text-xl font-bold">{selected.assessmentTitle}</h3>
+              <h3 className="mt-3 text-xl font-bold">{selected.studentName}</h3>
               <p className="mt-1 text-sm text-slate-600">
-                {selected.studentName} · {selected.departmentName ?? 'Unassigned department'}
+                {selected.departmentName ?? 'Unassigned department'}
                 {selected.rollNumber ? ` · Roll ${selected.rollNumber}` : ''}
+                {` · Ref ${selected.bookingReference}`}
               </p>
             </div>
+
             <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm">
-              <p className="text-xs text-slate-500">Published score</p>
-              <p className="mt-1 text-lg font-bold">
-                {selected.resultsPublished && selected.awardedMarks !== null
-                  ? `${selected.awardedMarks} / ${selected.maxMarks}`
-                  : 'Unpublished'}
+              <p className="text-xs text-slate-500">Industry score & grade</p>
+              <p className="mt-1 text-lg font-bold text-slate-900">
+                {selected.totalScore !== null
+                  ? `${selected.totalScore}/${selected.maxTotalScore}`
+                  : '—'}
+                {selected.overallPercentage !== null ? ` (${selected.overallPercentage.toFixed(1)}%)` : ''}
               </p>
+              {selected.grade && (
+                <p className="text-xs font-semibold text-teal-800">{humanize(selected.grade)}</p>
+              )}
             </div>
           </div>
 
-          <dl className="mt-5 grid gap-4 border-t border-slate-100 pt-4 text-sm sm:grid-cols-3">
+          <dl className="mt-5 grid gap-4 border-t border-slate-100 pt-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
             <div>
-              <dt className="text-slate-500">Opportunity & industry</dt>
-              <dd className="mt-1 font-medium">
-                {selected.opportunityTitle} ({selected.industryName ?? 'Industry'})
-              </dd>
+              <dt className="text-slate-500">Opportunity</dt>
+              <dd className="mt-1 font-medium">{selected.opportunityTitle}</dd>
             </div>
             <div>
-              <dt className="text-slate-500">Assessor / mentor</dt>
-              <dd className="mt-1 font-medium">{selected.mentorName ?? '—'}</dd>
+              <dt className="text-slate-500">Host industry</dt>
+              <dd className="mt-1 font-medium">{selected.industryName ?? `Industry #${selected.industryId}`}</dd>
             </div>
             <div>
-              <dt className="text-slate-500">Evaluated at</dt>
+              <dt className="text-slate-500">Evaluator</dt>
+              <dd className="mt-1 font-medium">{selected.evaluatorName}</dd>
+            </div>
+            <div>
+              <dt className="text-slate-500">Submitted / Finalized</dt>
               <dd className="mt-1 font-medium">
-                {selected.evaluatedAt ? dateTime(selected.evaluatedAt) : '—'}
+                {selected.finalizedAt
+                  ? `Published ${dateTime(selected.finalizedAt)}`
+                  : selected.submittedAt
+                    ? `Submitted ${dateTime(selected.submittedAt)}`
+                    : '—'}
               </dd>
             </div>
           </dl>
 
-          {selected.resultsPublished && selected.mentorFeedback && (
+          {selected.mentorFeedback && (
             <div className="mt-4 border-t border-slate-100 pt-4 text-sm">
-              <p className="font-semibold text-slate-800">Authorized mentor feedback</p>
+              <h4 className="font-semibold text-slate-800">Mentor feedback</h4>
               <p className="mt-1 whitespace-pre-line text-slate-700">{selected.mentorFeedback}</p>
             </div>
           )}
+
+          {selected.improvementRecommendations && (
+            <div className="mt-4 border-t border-slate-100 pt-4 text-sm">
+              <h4 className="font-semibold text-slate-800">Improvement recommendations</h4>
+              <p className="mt-1 whitespace-pre-line text-slate-700">{selected.improvementRecommendations}</p>
+            </div>
+          )}
+
+          {selected.collegeReview && (
+            <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-semibold text-slate-900">
+                  College review decision: {humanize(selected.collegeReview.decision)}
+                </p>
+                <span className="text-xs text-slate-500">
+                  {selected.collegeReview.reviewerName} · {dateTime(selected.collegeReview.reviewedAt)}
+                </span>
+              </div>
+              <p className="mt-1 text-slate-700">{selected.collegeReview.rationale}</p>
+            </div>
+          )}
+
+          {canReview && (
+            <div className="mt-5 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
+              {ASSESSMENT_REVIEW_DECISIONS.map(decision => (
+                <button
+                  key={decision}
+                  type="button"
+                  className={decision === 'APPROVED' ? button : secondary}
+                  onClick={() => {
+                    setReviewError('')
+                    setReviewDecision(decision)
+                  }}
+                >
+                  {decision === 'APPROVED' && <CheckCircle2 size={15} aria-hidden="true" />}
+                  {decision === 'RETURNED' && <RotateCcw size={15} aria-hidden="true" />}
+                  {decision === 'REJECTED' && <XCircle size={15} aria-hidden="true" />}
+                  {decision === 'APPROVED'
+                    ? 'Approve assessment'
+                    : decision === 'RETURNED'
+                      ? 'Return for revision'
+                      : 'Reject assessment'}
+                </button>
+              ))}
+            </div>
+          )}
         </section>
+
+        <section className="space-y-3">
+          <h4 className="text-base font-semibold">Evaluation criteria</h4>
+          <Table headers={['Criterion', 'Score', 'Comments']} empty="No criterion scores recorded.">
+            {!!selected.criterionScores.length && selected.criterionScores.map(item => (
+              <tr key={item.criterionCode}>
+                <td className="font-medium">{item.criterionLabel}</td>
+                <td className="font-semibold tabular-nums">{item.score} / {item.maxScore}</td>
+                <td>{item.comment ?? '—'}</td>
+              </tr>
+            ))}
+          </Table>
+        </section>
+
+        <section className="space-y-3">
+          <h4 className="text-base font-semibold">Skill ratings</h4>
+          <Table headers={['Skill', 'Category', 'Rating', 'Comments']} empty="No skill ratings recorded.">
+            {!!selected.skillRatings.length && selected.skillRatings.map(skill => (
+              <tr key={skill.id}>
+                <td>
+                  <p className="font-medium">{skill.skillName}</p>
+                  <p className="font-mono text-xs text-slate-500">{skill.skillCode}</p>
+                </td>
+                <td>{skill.category ?? 'General'}</td>
+                <td className="font-semibold tabular-nums">{skill.rating} / 5</td>
+                <td>{skill.comment ?? '—'}</td>
+              </tr>
+            ))}
+          </Table>
+        </section>
+
+        {reviewDecision && (
+          <CollegeReviewModal
+            decision={reviewDecision}
+            studentName={selected.studentName}
+            busy={reviewBusy}
+            error={reviewError}
+            onConfirm={rationale => void handleConfirmReview(rationale)}
+            onCancel={() => setReviewDecision(null)}
+          />
+        )}
       </div>
     )
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <section className={panel + ' p-4 text-sm text-slate-700'}>
-        <p className="font-semibold text-slate-900">Read-only assessment & performance monitoring</p>
+        <p className="font-semibold text-slate-900">College assessment review & monitoring</p>
         <p className="mt-1">
           {collegeAdmin
-            ? 'Review student assessment completion and published outcomes across your college.'
-            : 'Review student assessment completion and published outcomes within your assigned department.'}{' '}
-          Industry marks and evaluations cannot be modified from this view.
+            ? 'Review submitted industry evaluations across all college departments, approve verified scoring, or return evaluations for revision.'
+            : 'Review submitted industry evaluations strictly within your assigned academic department.'}{' '}
+          Unpublished industry drafts and internal industry notes remain hidden.
         </p>
       </section>
 
+      {selectedBookingContext && (
+        <section className={panel + ' flex flex-wrap items-center justify-between gap-3 p-4 text-sm'}>
+          <div>
+            <span className="font-semibold text-slate-900">
+              Booking assessment scope: {selectedBookingContext.bookingReference}
+            </span>{' '}
+            · {selectedBookingContext.opportunityTitle}
+          </div>
+          {onClearBookingContext && (
+            <button
+              type="button"
+              className={secondary}
+              onClick={() => {
+                onClearBookingContext()
+                setFilters(DEFAULT_FILTERS)
+              }}
+            >
+              Show all college assessments
+            </button>
+          )}
+        </section>
+      )}
+
       {serviceResponse?.status === 'unavailable' && <PendingNotice message={serviceResponse.reason} />}
 
+      {summary && (
+        <section className="grid gap-4 sm:grid-cols-3 lg:grid-cols-6">
+          {[
+            { label: 'Total', value: summary.totalAssessments },
+            { label: 'Awaiting review', value: summary.awaitingReviewCount },
+            { label: 'Approved', value: summary.approvedCount },
+            { label: 'Returned', value: summary.returnedCount },
+            { label: 'Rejected', value: summary.rejectedCount },
+            { label: 'Published', value: summary.publishedCount },
+          ].map(card => (
+            <div key={card.label} className={panel + ' p-4'}>
+              <p className="text-xs font-medium text-slate-600">{card.label}</p>
+              <p className="mt-1 text-2xl font-bold tabular-nums text-slate-900">{card.value.toLocaleString()}</p>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {sessionSummary && (
+        <section className={panel + ' flex flex-wrap items-center justify-between gap-3 p-4 text-sm'}>
+          <div>
+            <p className="font-semibold text-slate-900">Session #{sessionSummary.sessionId} summary</p>
+            <p className="mt-0.5 text-xs text-slate-600">
+              {sessionSummary.eligibleVerifiedCount} verified participants · {sessionSummary.publishedCount} published
+              {sessionSummary.averagePublishedScore !== null
+                ? ` · Avg published score ${sessionSummary.averagePublishedScore.toFixed(2)} / 5`
+                : ''}
+            </p>
+          </div>
+        </section>
+      )}
+
       <Filters onSearch={value => setFilters(prev => ({ ...prev, search: value, page: 0 }))}>
-        {collegeAdmin && (
+        {!selectedBookingContext && collegeAdmin && (
           <label className="text-sm font-medium">
             Department
             <select
@@ -190,19 +539,41 @@ export default function CollegeAssessmentPanel({ collegeAdmin }: { collegeAdmin:
             </select>
           </label>
         )}
+        {!selectedBookingContext && (
+          <>
+            <SelectFilter
+              label="Exposure type"
+              value={filters.exposureType}
+              options={EXPOSURE_TYPES.map(item => item.value)}
+              onChange={value => setFilters(prev => ({ ...prev, exposureType: value, page: 0 }))}
+            />
+            <label className="text-sm font-medium">
+              Session ID
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={18}
+                className={field + ' mt-1 w-28'}
+                placeholder="Any"
+                value={filters.sessionId}
+                onChange={event =>
+                  setFilters(prev => ({
+                    ...prev,
+                    sessionId: event.target.value.replace(/\D/g, ''),
+                    page: 0,
+                  }))
+                }
+              />
+            </label>
+          </>
+        )}
         <SelectFilter
-          label="Exposure type"
-          value={filters.exposureType}
-          options={EXPOSURE_TYPES.map(item => item.value)}
-          onChange={value => setFilters(prev => ({ ...prev, exposureType: value, page: 0 }))}
-        />
-        <SelectFilter
-          label="Assessment status"
+          label="Status"
           value={filters.status}
-          options={ASSESSMENT_STATUSES}
+          options={COLLEGE_VISIBLE_STATUSES}
           onChange={value => setFilters(prev => ({ ...prev, status: value, page: 0 }))}
         />
-        {(filters.search || filters.departmentId || filters.exposureType || filters.status) && (
+        {(filters.search || filters.departmentId || filters.exposureType || filters.sessionId || filters.status) && (
           <button type="button" className={secondary} onClick={() => setFilters(DEFAULT_FILTERS)}>
             Reset filters
           </button>
@@ -214,16 +585,16 @@ export default function CollegeAssessmentPanel({ collegeAdmin }: { collegeAdmin:
           headers={[
             'Student',
             'Department',
-            'Assessment & opportunity',
-            'Mentor',
-            'Published score',
+            'Opportunity & industry',
+            'Exposure type',
+            'Score & grade',
             'Status',
             'Actions',
           ]}
           empty={
             apiUnavailable
-              ? 'No college assessment records can be loaded yet. Assessment completion and published student outcomes will appear here once Developer 1 completes the Assessment APIs.'
-              : 'No student assessment records match these filters.'
+              ? 'College assessment monitoring is currently unavailable on this backend.'
+              : 'No assessments match these filters.'
           }
         >
           {!!records.length && records.map(item => (
@@ -234,19 +605,20 @@ export default function CollegeAssessmentPanel({ collegeAdmin }: { collegeAdmin:
               </td>
               <td>{item.departmentName ?? 'Unassigned'}</td>
               <td className="min-w-44">
-                <p className="font-medium">{item.assessmentTitle}</p>
-                <p className="text-xs text-slate-500">{item.opportunityTitle}</p>
+                <p className="font-medium">{item.opportunityTitle}</p>
+                <p className="text-xs text-slate-500">{item.industryName ?? `Industry #${item.industryId}`}</p>
               </td>
-              <td>{item.mentorName ?? '—'}</td>
+              <td>{exposureTypeLabel(item.exposureType)}</td>
               <td>
-                {item.resultsPublished && item.awardedMarks !== null
-                  ? `${item.awardedMarks}/${item.maxMarks}${item.grade ? ` (${item.grade})` : ''}`
-                  : 'Unpublished'}
+                <p className="font-semibold tabular-nums">
+                  {item.totalScore !== null ? `${item.totalScore}/${item.maxTotalScore}` : '—'}
+                </p>
+                {item.grade && <p className="text-xs text-slate-600">{humanize(item.grade)}</p>}
               </td>
-              <td><Status value={item.assessmentStatus} /></td>
+              <td><Status value={item.status} /></td>
               <td>
-                <button type="button" className={secondary} onClick={() => setSelected(item)}>
-                  View
+                <button type="button" className={secondary} onClick={() => void openDetail(item)}>
+                  {canReviewCollegeAssessment(item.status) ? 'Review' : 'Details'}
                 </button>
               </td>
             </tr>

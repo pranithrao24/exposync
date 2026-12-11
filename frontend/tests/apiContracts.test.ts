@@ -25,6 +25,18 @@ registerHooks({
   },
 })
 
+const {
+  ASSESSMENT_CRITERIA,
+  ASSESSMENT_REVIEW_DECISIONS,
+  ASSESSMENT_STATUSES,
+  canEditAssessmentDraft,
+  canPublishAssessment,
+  canReviewCollegeAssessment,
+  canReviseAssessment,
+  canSubmitAssessment,
+  validateAssessmentEvaluationInputs,
+  validateCollegeReviewInput,
+} = await import('../src/types/assessment.ts')
 const { buildApiQuery } = await import('../src/services/serviceHelpers.ts')
 const {
   ATTENDANCE_STATUSES,
@@ -489,13 +501,98 @@ test('Razorpay script loader handles failures and checkout prevents simultaneous
   }
 })
 
-test('confirmed backend paths exist in bookingService, requestService, paymentService, opportunityService, and attendanceService', () => {
+test('assessment lifecycle transitions, role publication gates, rubric/skill validation, and college review align with V12', () => {
+  assert.deepEqual(ASSESSMENT_STATUSES, [
+    'DRAFT',
+    'SUBMITTED',
+    'COLLEGE_REVIEW',
+    'APPROVED',
+    'RETURNED',
+    'REJECTED',
+    'PUBLISHED',
+  ])
+  assert.equal(ASSESSMENT_CRITERIA.length, 6)
+  assert.deepEqual(ASSESSMENT_REVIEW_DECISIONS, ['APPROVED', 'RETURNED', 'REJECTED'])
+
+  assert.equal(canEditAssessmentDraft('DRAFT'), true)
+  assert.equal(canEditAssessmentDraft('SUBMITTED'), false)
+  assert.equal(canEditAssessmentDraft('PUBLISHED'), false)
+  assert.equal(canSubmitAssessment('DRAFT'), true)
+  assert.equal(canSubmitAssessment('APPROVED'), false)
+  assert.equal(canReviseAssessment('RETURNED'), true)
+  assert.equal(canReviseAssessment('REJECTED'), false)
+  assert.equal(canReviewCollegeAssessment('SUBMITTED'), true)
+  assert.equal(canReviewCollegeAssessment('COLLEGE_REVIEW'), true)
+  assert.equal(canReviewCollegeAssessment('DRAFT'), false)
+
+  // Publication requires INDUSTRY_ADMIN (hasPublishRole), APPROVED status, and FINALIZED attendance
+  assert.equal(canPublishAssessment('APPROVED', 'FINALIZED', true), true)
+  assert.equal(canPublishAssessment('APPROVED', 'OPEN', true), false)
+  assert.equal(canPublishAssessment('SUBMITTED', 'FINALIZED', true), false)
+  assert.equal(canPublishAssessment('APPROVED', 'FINALIZED', false), false)
+
+  const partialDraftErrors = validateAssessmentEvaluationInputs(
+    {
+      criterionScores: [{ criterionCode: 'TECHNICAL_UNDERSTANDING', score: 4 }],
+      skillRatings: [],
+      mentorFeedback: null,
+      improvementRecommendations: null,
+      internalNotes: null,
+    },
+    { strictForSubmit: false },
+  )
+  assert.deepEqual(partialDraftErrors, {})
+
+  const shortDraftFeedbackErrors = validateAssessmentEvaluationInputs(
+    {
+      criterionScores: [],
+      skillRatings: [],
+      mentorFeedback: 'ok',
+      improvementRecommendations: null,
+      internalNotes: null,
+    },
+    { strictForSubmit: false },
+  )
+  assert.ok(shortDraftFeedbackErrors.mentorFeedback)
+
+  const submitErrors = validateAssessmentEvaluationInputs(
+    {
+      criterionScores: [{ criterionCode: 'TECHNICAL_UNDERSTANDING', score: 6 }],
+      skillRatings: [],
+      mentorFeedback: 'Short',
+      improvementRecommendations: null,
+      internalNotes: null,
+    },
+    { strictForSubmit: true },
+  )
+  assert.ok(submitErrors.criteria)
+  assert.ok(submitErrors.skills)
+  assert.ok(submitErrors.mentorFeedback)
+
+  const validSubmitErrors = validateAssessmentEvaluationInputs(
+    {
+      criterionScores: ASSESSMENT_CRITERIA.map(c => ({ criterionCode: c.code, score: 5 })),
+      skillRatings: [{ skillName: 'PLC Troubleshooting', rating: 5 }],
+      mentorFeedback: 'Demonstrated safe equipment setup and clear technical understanding.',
+      improvementRecommendations: 'Document calibration tolerances.',
+      internalNotes: 'Recommended for advanced batch.',
+    },
+    { strictForSubmit: true },
+  )
+  assert.deepEqual(validSubmitErrors, {})
+
+  assert.ok(validateCollegeReviewInput('APPROVED', 'ok').rationale)
+  assert.deepEqual(validateCollegeReviewInput('RETURNED', 'Add clearer safety feedback.'), {})
+})
+
+test('confirmed backend paths exist in bookingService, requestService, paymentService, opportunityService, attendanceService, and assessmentService', () => {
   const servicesDir = resolve(dirname(fileURLToPath(import.meta.url)), '../src/services')
   const bookingSrc = readFileSync(resolve(servicesDir, 'bookingService.ts'), 'utf8')
   const requestSrc = readFileSync(resolve(servicesDir, 'requestService.ts'), 'utf8')
   const opportunitySrc = readFileSync(resolve(servicesDir, 'opportunityService.ts'), 'utf8')
   const paymentSrc = readFileSync(resolve(servicesDir, 'paymentService.ts'), 'utf8')
   const attendanceSrc = readFileSync(resolve(servicesDir, 'attendanceService.ts'), 'utf8')
+  const assessmentSrc = readFileSync(resolve(servicesDir, 'assessmentService.ts'), 'utf8')
 
   assert.match(requestSrc, /\/student\/participation-requests/)
   assert.match(requestSrc, /\/withdraw/)
@@ -539,4 +636,25 @@ test('confirmed backend paths exist in bookingService, requestService, paymentSe
   assert.match(attendanceSrc, /\/industry\/sessions\/\$\{sessionId\}\/attendance\/verify-qr/)
   assert.match(attendanceSrc, /\/industry\/attendance\/\$\{participantId\}\/manual/)
   assert.match(attendanceSrc, /\/industry\/attendance\/\$\{participantId\}\/correction-decision/)
+
+  // 21 V12 assessment endpoints (Industry 13 + College 5 + Student 3)
+  assert.match(assessmentSrc, /\/student\/assessments\$\{query\}/)
+  assert.match(assessmentSrc, /\/student\/assessments\/\$\{assessmentId\}/)
+  assert.match(assessmentSrc, /\/student\/skills/)
+  assert.match(assessmentSrc, /\/industry\/assessments\/candidates\$\{query\}/)
+  assert.match(assessmentSrc, /\/industry\/sessions\/\$\{filters\.sessionId\.trim\(\)\}\/assessments\/candidates/)
+  assert.match(assessmentSrc, /\/industry\/sessions\/\$\{sessionId\}\/mentors/)
+  assert.match(assessmentSrc, /\/industry\/sessions\/\$\{sessionId\}\/mentors\/\$\{mentorUserId\}/)
+  assert.match(assessmentSrc, /\/industry\/assessments\$\{query\}/)
+  assert.match(assessmentSrc, /\/industry\/assessments\/\$\{assessmentId\}/)
+  assert.match(assessmentSrc, /\/industry\/sessions\/\$\{sessionId\}\/assessments\/summary/)
+  assert.match(assessmentSrc, /'\/industry\/assessments'/)
+  assert.match(assessmentSrc, /\/industry\/assessments\/\$\{assessmentId\}\/submit/)
+  assert.match(assessmentSrc, /\/industry\/assessments\/\$\{assessmentId\}\/revise/)
+  assert.match(assessmentSrc, /\/industry\/assessments\/\$\{assessmentId\}\/publish/)
+  assert.match(assessmentSrc, /\/college\/assessments\$\{query\}/)
+  assert.match(assessmentSrc, /\/college\/assessments\/\$\{assessmentId\}/)
+  assert.match(assessmentSrc, /\/college\/bookings\/\$\{bookingId\}\/assessments\$\{query\}/)
+  assert.match(assessmentSrc, /\/college\/sessions\/\$\{sessionId\}\/assessments\/summary/)
+  assert.match(assessmentSrc, /\/college\/assessments\/\$\{assessmentId\}\/review/)
 })

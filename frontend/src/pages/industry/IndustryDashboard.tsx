@@ -420,6 +420,7 @@ function IndustryDashboardContent({ account }: { account: NonNullable<ReturnType
           canManageAssessments={canManageAssessments}
           canEvaluate
           canPublish={industryAdmin}
+          canLoadStaffDirectory={industryAdmin}
         />
       )
       break

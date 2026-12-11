@@ -32,7 +32,7 @@ export function Table({ headers, children, empty }: { headers: string[]; childre
 }
 
 export function Status({ value }: { value: string }) {
-  const colors = ['ACTIVE', 'VERIFIED', 'ACCEPTED', 'SUCCESS', 'SUCCEEDED', 'CONFIRMED', 'COMPLETED', 'FINALIZED', 'OPEN', 'CHECKED_OUT'].includes(value)
+  const colors = ['ACTIVE', 'VERIFIED', 'ACCEPTED', 'SUCCESS', 'SUCCEEDED', 'CONFIRMED', 'COMPLETED', 'FINALIZED', 'OPEN', 'CHECKED_OUT', 'PUBLISHED'].includes(value)
     ? 'bg-emerald-50 text-emerald-800'
     : ['SUSPENDED', 'REJECTED', 'DISABLED', 'ABSENT', 'CANCELLED', 'REVOKED', 'FAILED'].includes(value)
       ? 'bg-rose-50 text-rose-800'
