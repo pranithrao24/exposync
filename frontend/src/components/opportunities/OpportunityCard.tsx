@@ -9,11 +9,13 @@ export default function OpportunityCard({
   audience,
   onSelect,
   onRequestParticipation,
+  onCreateCollegeBooking,
 }: {
   opportunity: Opportunity
   audience: 'student' | 'college'
   onSelect: (opportunity: Opportunity) => void
   onRequestParticipation?: (opportunity: Opportunity, session: OpportunitySession | null, sessions: OpportunitySession[]) => void
+  onCreateCollegeBooking?: (opportunity: Opportunity, session: OpportunitySession | null, sessions: OpportunitySession[]) => void
 }) {
   const sessionCount = opportunity.availableSessionsCount ?? opportunity.sessionCount
   const sessionText = sessionCount > 0
@@ -74,19 +76,25 @@ export default function OpportunityCard({
         <button
           type="button"
           className={secondary}
-          disabled={audience === 'college' || !onRequestParticipation}
+          disabled={
+            audience === 'student'
+              ? !onRequestParticipation
+              : !onCreateCollegeBooking
+          }
           onClick={() => {
             if (audience === 'student' && onRequestParticipation) {
               onRequestParticipation(opportunity, null, [])
+            } else if (audience === 'college' && onCreateCollegeBooking) {
+              onCreateCollegeBooking(opportunity, null, [])
             }
           }}
           title={
             audience === 'student'
               ? 'Open participation request form for this opportunity.'
-              : 'Bookings require the College Booking API.'
+              : 'Open college booking form for this opportunity.'
           }
         >
-          {audience === 'student' ? 'Request participation' : 'Book (pending API)'}
+          {audience === 'student' ? 'Request participation' : 'Create booking'}
         </button>
       </div>
     </article>

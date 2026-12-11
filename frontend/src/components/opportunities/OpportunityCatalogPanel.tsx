@@ -79,9 +79,11 @@ function useDiscoveryDirectory(
 export default function OpportunityCatalogPanel({
   audience,
   onRequestParticipation,
+  onCreateCollegeBooking,
 }: {
   audience: 'student' | 'college'
   onRequestParticipation?: (opportunity: Opportunity, session: OpportunitySession | null, sessions: OpportunitySession[]) => void
+  onCreateCollegeBooking?: (opportunity: Opportunity, session: OpportunitySession | null, sessions: OpportunitySession[]) => void
 }) {
   const [filters, setFilters] = useState<OpportunityDiscoveryFilters>(DEFAULT_FILTERS)
   const [selectedOpportunity, setSelectedOpportunity] = useState<Opportunity | null>(null)
@@ -94,6 +96,7 @@ export default function OpportunityCatalogPanel({
         opportunity={selectedOpportunity}
         onBack={() => setSelectedOpportunity(null)}
         onRequestParticipation={onRequestParticipation}
+        onCreateCollegeBooking={onCreateCollegeBooking}
       />
     )
   }
@@ -256,6 +259,7 @@ export default function OpportunityCatalogPanel({
                   audience={audience}
                   onSelect={setSelectedOpportunity}
                   onRequestParticipation={onRequestParticipation}
+                  onCreateCollegeBooking={onCreateCollegeBooking}
                 />
               ))}
             </div>

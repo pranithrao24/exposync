@@ -6,7 +6,9 @@ import {
   PanelLeftClose, QrCode, Settings, ShieldAlert, User, X,
 } from 'lucide-react'
 import { Link, NavLink, Navigate, useLocation, useNavigate } from 'react-router'
+import StudentBookingPanel from '../../components/bookings/StudentBookingPanel'
 import OpportunityCatalogPanel from '../../components/opportunities/OpportunityCatalogPanel'
+import PaymentSummaryPanel from '../../components/payments/PaymentSummaryPanel'
 import StudentParticipationPanel from '../../components/requests/StudentParticipationPanel'
 import { homePortal, portalRoles } from '../../context/authSession'
 import { useAuth } from '../../context/useAuth'
@@ -17,6 +19,7 @@ import {
   resolveCollegeName,
   verifyStudentPortalAccess,
 } from '../../services/studentService'
+import type { Booking } from '../../types/booking'
 import type { Opportunity, OpportunitySession } from '../../types/opportunity'
 import type {
   ServiceResult,
@@ -650,6 +653,8 @@ function StudentDashboardContent({ account }: { account: AuthAccount }) {
     session: OpportunitySession | null
     sessions: OpportunitySession[]
   } | null>(null)
+  const [bookingsSubTab, setBookingsSubTab] = useState<'requests' | 'bookings' | 'payments'>('requests')
+  const [selectedPaymentBooking, setSelectedPaymentBooking] = useState<Booking | null>(null)
   const dashboardState = useStudentDashboardData(account.organizationId)
 
   const section = sections.find(item =>
@@ -684,6 +689,7 @@ function StudentDashboardContent({ account }: { account: AuthAccount }) {
           audience="student"
           onRequestParticipation={(opportunity, session, sessions) => {
             setParticipationSelection({ opportunity, session, sessions })
+            setBookingsSubTab('requests')
             navigate(`${root}/bookings`)
           }}
         />
@@ -691,15 +697,69 @@ function StudentDashboardContent({ account }: { account: AuthAccount }) {
       break
     case 'bookings':
       content = (
-        <StudentParticipationPanel
-          accountId={account.id}
-          collegeName={dashboardState.data?.collegeName ?? null}
-          selectedOpportunity={participationSelection?.opportunity ?? null}
-          selectedSession={participationSelection?.session ?? null}
-          availableSessions={participationSelection?.sessions ?? []}
-          onClearSelection={() => setParticipationSelection(null)}
-          onBrowseOpportunities={() => navigate(`${root}/opportunities`)}
-        />
+        <div className="space-y-6">
+          <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-4" role="tablist" aria-label="Requests and bookings sections">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={bookingsSubTab === 'requests'}
+              className={bookingsSubTab === 'requests' ? button : secondary}
+              onClick={() => setBookingsSubTab('requests')}
+            >
+              Participation Requests
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={bookingsSubTab === 'bookings'}
+              className={bookingsSubTab === 'bookings' ? button : secondary}
+              onClick={() => setBookingsSubTab('bookings')}
+            >
+              Bookings
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={bookingsSubTab === 'payments'}
+              className={bookingsSubTab === 'payments' ? button : secondary}
+              onClick={() => setBookingsSubTab('payments')}
+            >
+              Payments
+            </button>
+          </div>
+
+          {bookingsSubTab === 'requests' && (
+            <StudentParticipationPanel
+              accountId={account.id}
+              collegeName={dashboardState.data?.collegeName ?? null}
+              selectedOpportunity={participationSelection?.opportunity ?? null}
+              selectedSession={participationSelection?.session ?? null}
+              availableSessions={participationSelection?.sessions ?? []}
+              onClearSelection={() => setParticipationSelection(null)}
+              onBrowseOpportunities={() => navigate(`${root}/opportunities`)}
+            />
+          )}
+
+          {bookingsSubTab === 'bookings' && (
+            <StudentBookingPanel
+              onOpenRequestTab={() => setBookingsSubTab('requests')}
+              onBrowseOpportunities={() => navigate(`${root}/opportunities`)}
+              onViewPayment={booking => {
+                setSelectedPaymentBooking(booking)
+                setBookingsSubTab('payments')
+              }}
+            />
+          )}
+
+          {bookingsSubTab === 'payments' && (
+            <PaymentSummaryPanel
+              mode="student"
+              canSettlePayments={false}
+              selectedBooking={selectedPaymentBooking}
+              onClearBooking={() => setSelectedPaymentBooking(null)}
+            />
+          )}
+        </div>
       )
       break
     case 'settings':

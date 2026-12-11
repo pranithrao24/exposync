@@ -2,10 +2,11 @@ import axios from 'axios'
 import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import {
-  Building2, BriefcaseBusiness, ChevronDown, ChevronRight, Inbox, LayoutDashboard, LogOut, Menu,
-  PanelLeftClose, Settings, Users, X,
+  Building2, BriefcaseBusiness, CalendarCheck, ChevronDown, ChevronRight, Inbox, LayoutDashboard, LogOut,
+  Menu, PanelLeftClose, Settings, Users, X,
 } from 'lucide-react'
 import { Link, NavLink, Navigate, useLocation, useNavigate } from 'react-router'
+import IndustryBookingPanel from '../../components/bookings/IndustryBookingPanel'
 import RequestReviewPanel from '../../components/requests/RequestReviewPanel'
 import { authorized, homePortal, portalRoles } from '../../context/authSession'
 import { useAuth } from '../../context/useAuth'
@@ -58,6 +59,7 @@ const sections = [
   { key: '', title: 'Overview', icon: LayoutDashboard },
   { key: 'profile', title: 'Industry Profile', icon: Building2 },
   { key: 'opportunities', title: 'Opportunities', icon: BriefcaseBusiness },
+  { key: 'bookings', title: 'Bookings', icon: CalendarCheck },
   { key: 'requests', title: 'Requests', icon: Inbox, adminOnly: true },
   { key: 'staff', title: 'Supervisors & Mentors', icon: Users, adminOnly: true },
   { key: 'settings', title: 'Account Settings', icon: Settings },
@@ -355,6 +357,7 @@ function IndustryDashboardContent({ account }: { account: NonNullable<ReturnType
   switch (section.key) {
     case 'profile': content = <ProfilePanel revision={revision} saved={() => setRevision(value => value + 1)} editable={industryAdmin} />; break
     case 'opportunities': content = <IndustryOpportunitiesPanel editable={industryAdmin} />; break
+    case 'bookings': content = <IndustryBookingPanel canManage={industryAdmin} />; break
     case 'requests': content = <RequestReviewPanel portal="industry" canApprove={industryAdmin} />; break
     case 'staff': content = <StaffPanel />; break
     case 'settings': content = <AccountSettings overview={overviewResult.data} account={account} />; break

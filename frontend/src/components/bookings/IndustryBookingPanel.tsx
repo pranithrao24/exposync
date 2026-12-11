@@ -1,0 +1,280 @@
+import { useEffect, useState } from 'react'
+import { ArrowLeft, CheckCircle2, ShieldAlert, XCircle } from 'lucide-react'
+import {
+  ActionDialog,
+  Filters,
+  Loading,
+  Pagination,
+  SelectFilter,
+  Status,
+  Table,
+  button,
+  panel,
+  secondary,
+} from '../../pages/admin/AdminComponents'
+import type { Action } from '../../pages/admin/AdminComponents'
+import { dateTime } from '../../pages/admin/adminData'
+import {
+  cancelBooking,
+  confirmIndustryBooking,
+  listIndustryBookings,
+} from '../../services/bookingService'
+import { BOOKING_STATUSES, PAYMENT_STATUSES } from '../../types/booking'
+import type {
+  Booking,
+  BookingFilterParams,
+  BookingPage,
+  BookingServiceResult,
+} from '../../types/booking'
+import { EXPOSURE_TYPES, exposureTypeLabel } from '../../types/opportunity'
+import BookingConfirmationView from './BookingConfirmationView'
+
+const DEFAULT_FILTERS: BookingFilterParams = {
+  search: '',
+  exposureType: '',
+  bookingStatus: '',
+  paymentStatus: '',
+  page: 0,
+  size: 10,
+}
+
+function PendingNotice({ message }: { message: string }) {
+  return (
+    <div
+      role="status"
+      className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
+    >
+      <ShieldAlert size={18} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
+      <p>{message}</p>
+    </div>
+  )
+}
+
+function useIndustryBookings(filters: BookingFilterParams, revision: number) {
+  const [data, setData] = useState<BookingServiceResult<BookingPage> | undefined>(undefined)
+  const [failed, setFailed] = useState(false)
+  const [retryCount, setRetryCount] = useState(0)
+
+  useEffect(() => {
+    let active = true
+    listIndustryBookings(filters)
+      .then(response => {
+        if (!active) return
+        setData(response)
+        setFailed(false)
+      })
+      .catch(() => {
+        if (!active) return
+        setFailed(true)
+      })
+    return () => {
+      active = false
+    }
+  }, [filters, revision, retryCount])
+
+  return {
+    data,
+    failed,
+    retry: () => {
+      setData(undefined)
+      setFailed(false)
+      setRetryCount(count => count + 1)
+    },
+  }
+}
+
+export default function IndustryBookingPanel({ canManage }: { canManage: boolean }) {
+  const [filters, setFilters] = useState<BookingFilterParams>(DEFAULT_FILTERS)
+  const [revision, setRevision] = useState(0)
+  const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null)
+  const [dialogAction, setDialogAction] = useState<Action | null>(null)
+  const [notice, setNotice] = useState('')
+
+  const state = useIndustryBookings(filters, revision)
+  const serviceResponse = state.data
+  const apiUnavailable = serviceResponse?.status === 'unavailable'
+  const pageData = serviceResponse?.status === 'available' ? serviceResponse.data : null
+  const bookings = pageData?.items ?? []
+
+  if (selectedBooking) {
+    const canConfirm = canManage && selectedBooking.bookingStatus === 'REQUESTED' && !apiUnavailable
+    const canCancel =
+      canManage
+      && ['REQUESTED', 'APPROVED', 'CONFIRMED'].includes(selectedBooking.bookingStatus)
+      && !apiUnavailable
+
+    return (
+      <div className="space-y-5">
+        <button type="button" className={secondary} onClick={() => setSelectedBooking(null)}>
+          <ArrowLeft size={16} aria-hidden="true" />
+          Back to incoming bookings
+        </button>
+
+        {!canManage && (
+          <PendingNotice message="Only Industry Administrators can confirm or cancel incoming college bookings." />
+        )}
+
+        <section className={panel + ' flex flex-wrap items-center justify-between gap-4 p-5'}>
+          <div className="text-sm">
+            <p className="font-semibold text-slate-900">Session capacity & status</p>
+            <p className="mt-1 text-slate-600">
+              {selectedBooking.sessionCapacity !== null && selectedBooking.sessionBookedCount !== null
+                ? `${selectedBooking.sessionBookedCount}/${selectedBooking.sessionCapacity} seats booked`
+                : `${selectedBooking.participantCount} participants in this booking`}
+            </p>
+          </div>
+          {canManage && (
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                className={button}
+                disabled={!canConfirm}
+                onClick={() =>
+                  setDialogAction({
+                    title: 'Confirm incoming booking',
+                    description: `Confirm booking ${selectedBooking.bookingReference} from ${
+                      selectedBooking.collegeName ?? `College #${selectedBooking.collegeId}`
+                    }.`,
+                    run: async remarks => {
+                      const result = await confirmIndustryBooking(selectedBooking.id, remarks)
+                      if (result.status === 'unavailable') throw new Error(result.reason)
+                    },
+                  })
+                }
+              >
+                <CheckCircle2 size={16} aria-hidden="true" />
+                Confirm booking
+              </button>
+              <button
+                type="button"
+                className={secondary}
+                disabled={!canCancel}
+                onClick={() =>
+                  setDialogAction({
+                    title: 'Cancel booking',
+                    description: `Cancel booking ${selectedBooking.bookingReference} and release allocated session seats.`,
+                    run: async reason => {
+                      const result = await cancelBooking('industry', selectedBooking.id, reason)
+                      if (result.status === 'unavailable') throw new Error(result.reason)
+                    },
+                  })
+                }
+              >
+                <XCircle size={16} aria-hidden="true" />
+                Cancel booking
+              </button>
+            </div>
+          )}
+        </section>
+
+        <BookingConfirmationView booking={selectedBooking} />
+
+        {dialogAction && (
+          <ActionDialog
+            action={dialogAction}
+            close={() => setDialogAction(null)}
+            completed={() => {
+              setDialogAction(null)
+              setSelectedBooking(null)
+              setNotice('Booking decision saved.')
+              setRevision(value => value + 1)
+            }}
+          />
+        )}
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-5">
+      {!canManage && (
+        <PendingNotice message="Your role has read-only access to incoming bookings. Confirmation and cancellation are restricted to Industry Administrators." />
+      )}
+
+      {notice && <p role="status" className="text-sm font-medium text-teal-800">{notice}</p>}
+
+      {serviceResponse?.status === 'unavailable' && <PendingNotice message={serviceResponse.reason} />}
+
+      <Filters onSearch={value => setFilters(prev => ({ ...prev, search: value, page: 0 }))}>
+        <SelectFilter
+          label="Exposure type"
+          value={filters.exposureType}
+          options={EXPOSURE_TYPES.map(item => item.value)}
+          onChange={value => setFilters(prev => ({ ...prev, exposureType: value, page: 0 }))}
+        />
+        <SelectFilter
+          label="Booking status"
+          value={filters.bookingStatus}
+          options={BOOKING_STATUSES}
+          onChange={value => setFilters(prev => ({ ...prev, bookingStatus: value, page: 0 }))}
+        />
+        <SelectFilter
+          label="Payment status"
+          value={filters.paymentStatus}
+          options={PAYMENT_STATUSES}
+          onChange={value => setFilters(prev => ({ ...prev, paymentStatus: value, page: 0 }))}
+        />
+        {(filters.search || filters.exposureType || filters.bookingStatus || filters.paymentStatus) && (
+          <button type="button" className={secondary} onClick={() => setFilters(DEFAULT_FILTERS)}>
+            Reset filters
+          </button>
+        )}
+      </Filters>
+
+      <Loading result={state}>
+        <Table
+          headers={[
+            'Booking ref',
+            'College & participants',
+            'Opportunity',
+            'Exposure type',
+            'Session & capacity',
+            'Booking status',
+            'Payment',
+            'Actions',
+          ]}
+          empty={
+            apiUnavailable
+              ? 'No incoming bookings can be loaded yet. College-submitted bookings will appear here once Developer 1 completes the Industry Booking APIs.'
+              : 'No incoming bookings match these filters.'
+          }
+        >
+          {!!bookings.length && bookings.map(item => (
+            <tr key={item.id} className="hover:bg-slate-50">
+              <td className="font-mono text-xs font-semibold">{item.bookingReference}</td>
+              <td className="min-w-44">
+                <p className="font-semibold text-slate-900">{item.collegeName ?? `College #${item.collegeId}`}</p>
+                <p className="text-xs text-slate-500">
+                  {item.participantCount} students{item.departmentName ? ` · ${item.departmentName}` : ''}
+                </p>
+              </td>
+              <td>{item.opportunityTitle}</td>
+              <td>{exposureTypeLabel(item.exposureType)}</td>
+              <td className="whitespace-nowrap">
+                <p>{item.sessionStartAt ? dateTime(item.sessionStartAt) : item.sessionTitle ?? 'Pending'}</p>
+                {item.sessionCapacity !== null && item.sessionBookedCount !== null && (
+                  <p className="text-xs text-slate-500">
+                    {item.sessionBookedCount}/{item.sessionCapacity} seats
+                  </p>
+                )}
+              </td>
+              <td><Status value={item.bookingStatus} /></td>
+              <td><Status value={item.paymentStatus} /></td>
+              <td>
+                <button type="button" className={secondary} onClick={() => setSelectedBooking(item)}>
+                  View
+                </button>
+              </td>
+            </tr>
+          ))}
+        </Table>
+        {pageData && (
+          <Pagination
+            data={pageData}
+            onPage={nextPage => setFilters(prev => ({ ...prev, page: nextPage }))}
+          />
+        )}
+      </Loading>
+    </div>
+  )
+}

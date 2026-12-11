@@ -2,13 +2,15 @@ import axios from 'axios'
 import { useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import {
-  ArrowUpRight, BriefcaseBusiness, Building2, ChevronDown, ChevronRight, ClipboardCheck, ClipboardList,
-  FilePlus2, GraduationCap, LayoutDashboard, LogOut, Menu, PanelLeftClose, Settings, Users, X,
+  ArrowUpRight, BriefcaseBusiness, Building2, CalendarCheck, ChevronDown, ChevronRight, ClipboardCheck,
+  ClipboardList, FilePlus2, GraduationCap, LayoutDashboard, LogOut, Menu, PanelLeftClose, Settings, Users, X,
 } from 'lucide-react'
 import { Link, NavLink, Navigate, useLocation, useNavigate } from 'react-router'
+import CollegeBookingPanel from '../../components/bookings/CollegeBookingPanel'
 import OpportunityCatalogPanel from '../../components/opportunities/OpportunityCatalogPanel'
 import CollegeCustomRequestsPanel from '../../components/requests/CollegeCustomRequestsPanel'
 import RequestReviewPanel from '../../components/requests/RequestReviewPanel'
+import type { Opportunity, OpportunitySession } from '../../types/opportunity'
 import { authorized, homePortal, portalRoles } from '../../context/authSession'
 import { useAuth } from '../../context/useAuth'
 import { GoogleConnection } from '../../layouts/PortalShell'
@@ -74,6 +76,7 @@ const allSections = [
   { key: 'students', title: 'Students', icon: GraduationCap },
   { key: 'verification', title: 'Student Verification', icon: ClipboardCheck },
   { key: 'opportunities', title: 'Opportunities', icon: BriefcaseBusiness },
+  { key: 'bookings', title: 'Bookings', icon: CalendarCheck },
   { key: 'custom-requests', title: 'Custom Requests', icon: FilePlus2 },
   { key: 'participation-requests', title: 'Participation Requests', icon: ClipboardList },
   { key: 'settings', title: 'Account Settings', icon: Settings },
@@ -668,6 +671,11 @@ function CollegeDashboardContent({ account }: { account: NonNullable<ReturnType<
   const [logoutError, setLogoutError] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
   const [revision, setRevision] = useState(0)
+  const [bookingSelection, setBookingSelection] = useState<{
+    opportunity: Opportunity
+    session: OpportunitySession | null
+    sessions: OpportunitySession[]
+  } | null>(null)
   const overviewResult = useAdminData<Overview>('/college/overview', revision)
   const collegeAdmin = account.roles.includes('COLLEGE_ADMIN')
   const sections = allSections.filter(section => !section.adminOnly || collegeAdmin)
@@ -696,7 +704,30 @@ function CollegeDashboardContent({ account }: { account: NonNullable<ReturnType<
     case 'coordinators': content = <CoordinatorPanel />; break
     case 'students': content = <StudentsPanel collegeAdmin={collegeAdmin} />; break
     case 'verification': content = <VerificationPanel />; break
-    case 'opportunities': content = <OpportunityCatalogPanel audience="college" />; break
+    case 'opportunities':
+      content = (
+        <OpportunityCatalogPanel
+          audience="college"
+          onCreateCollegeBooking={(opportunity, session, sessions) => {
+            setBookingSelection({ opportunity, session, sessions })
+            navigate(`${root}/bookings`)
+          }}
+        />
+      )
+      break
+    case 'bookings':
+      content = (
+        <CollegeBookingPanel
+          canManageBookings
+          canSettlePayments={collegeAdmin}
+          selectedOpportunity={bookingSelection?.opportunity ?? null}
+          selectedSession={bookingSelection?.session ?? null}
+          availableSessions={bookingSelection?.sessions ?? []}
+          onClearSelection={() => setBookingSelection(null)}
+          onBrowseOpportunities={() => navigate(`${root}/opportunities`)}
+        />
+      )
+      break
     case 'custom-requests': content = <CollegeCustomRequestsPanel canSubmit={collegeAdmin} />; break
     case 'participation-requests': content = <RequestReviewPanel portal="college" canApprove />; break
     case 'settings': content = <AccountSettings overview={overviewResult.data} account={account} />; break

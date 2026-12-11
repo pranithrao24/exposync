@@ -14,11 +14,13 @@ export default function OpportunityDetailView({
   opportunity,
   onBack,
   onRequestParticipation,
+  onCreateCollegeBooking,
 }: {
   audience: 'student' | 'college'
   opportunity: Opportunity
   onBack: () => void
   onRequestParticipation?: (opportunity: Opportunity, session: OpportunitySession | null, sessions: OpportunitySession[]) => void
+  onCreateCollegeBooking?: (opportunity: Opportunity, session: OpportunitySession | null, sessions: OpportunitySession[]) => void
 }) {
   const [result, setResult] = useState<ServiceResult<OpportunityDetails> | undefined>(undefined)
   const [failed, setFailed] = useState(false)
@@ -46,6 +48,7 @@ export default function OpportunityDetailView({
   const details = result?.status === 'available' ? result.data : null
   const item = details?.opportunity ?? opportunity
   const sessions = details?.sessions ?? []
+  const collegeBookingReady = audience === 'college' && Boolean(onCreateCollegeBooking)
   const collegeBookingDisabled = result?.status !== 'available' || busy
   const studentRequestReady = audience === 'student' && Boolean(onRequestParticipation)
 
@@ -54,6 +57,10 @@ export default function OpportunityDetailView({
       if (onRequestParticipation) {
         onRequestParticipation(item, session, sessions)
       }
+      return
+    }
+    if (onCreateCollegeBooking) {
+      onCreateCollegeBooking(item, session, sessions)
       return
     }
     setBusy(true)
@@ -136,7 +143,7 @@ export default function OpportunityDetailView({
           <button
             type="button"
             className={button}
-            disabled={audience === 'student' ? !studentRequestReady : collegeBookingDisabled}
+            disabled={audience === 'student' ? !studentRequestReady : (!collegeBookingReady && collegeBookingDisabled)}
             onClick={() => void handleAction(null)}
           >
             <CalendarCheck size={16} aria-hidden="true" />
@@ -145,7 +152,9 @@ export default function OpportunityDetailView({
           <span className="text-xs text-slate-600">
             {audience === 'student'
               ? 'Opens the participation request form (submission awaits the Participation Request API).'
-              : 'College bookings are disabled until the College Booking API is available.'}
+              : collegeBookingReady
+                ? 'Opens the college booking form (submission awaits the College Booking API).'
+                : 'College bookings are disabled until the College Booking API is available.'}
           </span>
         </div>
         {actionMessage && <p role="status" className="mt-3 text-sm text-amber-900">{actionMessage}</p>}
@@ -206,7 +215,9 @@ export default function OpportunityDetailView({
                       type="button"
                       className={secondary}
                       disabled={
-                        (audience === 'student' ? !studentRequestReady : collegeBookingDisabled)
+                        (audience === 'student'
+                          ? !studentRequestReady
+                          : (!collegeBookingReady && collegeBookingDisabled))
                         || remaining === 0
                         || session.state !== 'OPEN'
                       }
