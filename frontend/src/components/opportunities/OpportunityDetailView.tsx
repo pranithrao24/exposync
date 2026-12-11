@@ -5,19 +5,20 @@ import { dateTime, humanize } from '../../pages/admin/adminData'
 import {
   createCollegeBookingDraft,
   getPublishedOpportunityDetails,
-  requestStudentParticipation,
 } from '../../services/opportunityService'
 import { exposureTypeLabel } from '../../types/opportunity'
-import type { Opportunity, OpportunityDetails, ServiceResult } from '../../types/opportunity'
+import type { Opportunity, OpportunityDetails, OpportunitySession, ServiceResult } from '../../types/opportunity'
 
 export default function OpportunityDetailView({
   audience,
   opportunity,
   onBack,
+  onRequestParticipation,
 }: {
   audience: 'student' | 'college'
   opportunity: Opportunity
   onBack: () => void
+  onRequestParticipation?: (opportunity: Opportunity, session: OpportunitySession | null, sessions: OpportunitySession[]) => void
 }) {
   const [result, setResult] = useState<ServiceResult<OpportunityDetails> | undefined>(undefined)
   const [failed, setFailed] = useState(false)
@@ -45,15 +46,20 @@ export default function OpportunityDetailView({
   const details = result?.status === 'available' ? result.data : null
   const item = details?.opportunity ?? opportunity
   const sessions = details?.sessions ?? []
-  const actionsDisabled = result?.status !== 'available' || busy
+  const collegeBookingDisabled = result?.status !== 'available' || busy
+  const studentRequestReady = audience === 'student' && Boolean(onRequestParticipation)
 
-  async function handleAction(sessionId: number | null) {
+  async function handleAction(session: OpportunitySession | null) {
+    if (audience === 'student') {
+      if (onRequestParticipation) {
+        onRequestParticipation(item, session, sessions)
+      }
+      return
+    }
     setBusy(true)
     setActionMessage('')
     try {
-      const response = audience === 'student'
-        ? await requestStudentParticipation(item.id, sessionId)
-        : await createCollegeBookingDraft(item.id, sessionId)
+      const response = await createCollegeBookingDraft(item.id, session?.id ?? null)
       if (response.status === 'unavailable') {
         setActionMessage(response.reason)
       }
@@ -130,7 +136,7 @@ export default function OpportunityDetailView({
           <button
             type="button"
             className={button}
-            disabled={actionsDisabled}
+            disabled={audience === 'student' ? !studentRequestReady : collegeBookingDisabled}
             onClick={() => void handleAction(null)}
           >
             <CalendarCheck size={16} aria-hidden="true" />
@@ -138,7 +144,7 @@ export default function OpportunityDetailView({
           </button>
           <span className="text-xs text-slate-600">
             {audience === 'student'
-              ? 'Participation requests are disabled until the Student Participation API is available.'
+              ? 'Opens the participation request form (submission awaits the Participation Request API).'
               : 'College bookings are disabled until the College Booking API is available.'}
           </span>
         </div>
@@ -199,8 +205,12 @@ export default function OpportunityDetailView({
                     <button
                       type="button"
                       className={secondary}
-                      disabled={actionsDisabled || remaining === 0 || session.state !== 'OPEN'}
-                      onClick={() => void handleAction(session.id)}
+                      disabled={
+                        (audience === 'student' ? !studentRequestReady : collegeBookingDisabled)
+                        || remaining === 0
+                        || session.state !== 'OPEN'
+                      }
+                      onClick={() => void handleAction(session)}
                     >
                       {audience === 'student' ? 'Request seat' : 'Book session'}
                     </button>

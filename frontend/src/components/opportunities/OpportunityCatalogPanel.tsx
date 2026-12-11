@@ -16,6 +16,7 @@ import type {
   Opportunity,
   OpportunityDiscoveryFilters,
   OpportunityPage,
+  OpportunitySession,
   PricingType,
   ServiceResult,
 } from '../../types/opportunity'
@@ -75,7 +76,13 @@ function useDiscoveryDirectory(
   }
 }
 
-export default function OpportunityCatalogPanel({ audience }: { audience: 'student' | 'college' }) {
+export default function OpportunityCatalogPanel({
+  audience,
+  onRequestParticipation,
+}: {
+  audience: 'student' | 'college'
+  onRequestParticipation?: (opportunity: Opportunity, session: OpportunitySession | null, sessions: OpportunitySession[]) => void
+}) {
   const [filters, setFilters] = useState<OpportunityDiscoveryFilters>(DEFAULT_FILTERS)
   const [selectedOpportunity, setSelectedOpportunity] = useState<Opportunity | null>(null)
   const directoryResult = useDiscoveryDirectory(audience, filters)
@@ -86,6 +93,7 @@ export default function OpportunityCatalogPanel({ audience }: { audience: 'stude
         audience={audience}
         opportunity={selectedOpportunity}
         onBack={() => setSelectedOpportunity(null)}
+        onRequestParticipation={onRequestParticipation}
       />
     )
   }
@@ -247,6 +255,7 @@ export default function OpportunityCatalogPanel({ audience }: { audience: 'stude
                   opportunity={item}
                   audience={audience}
                   onSelect={setSelectedOpportunity}
+                  onRequestParticipation={onRequestParticipation}
                 />
               ))}
             </div>

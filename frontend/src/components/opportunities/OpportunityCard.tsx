@@ -2,16 +2,18 @@ import { Building2, Calendar, MapPin, Tag } from 'lucide-react'
 import { Status, panel, secondary } from '../../pages/admin/AdminComponents'
 import { dateTime, humanize } from '../../pages/admin/adminData'
 import { exposureTypeLabel } from '../../types/opportunity'
-import type { Opportunity } from '../../types/opportunity'
+import type { Opportunity, OpportunitySession } from '../../types/opportunity'
 
 export default function OpportunityCard({
   opportunity,
   audience,
   onSelect,
+  onRequestParticipation,
 }: {
   opportunity: Opportunity
   audience: 'student' | 'college'
   onSelect: (opportunity: Opportunity) => void
+  onRequestParticipation?: (opportunity: Opportunity, session: OpportunitySession | null, sessions: OpportunitySession[]) => void
 }) {
   const sessionCount = opportunity.availableSessionsCount ?? opportunity.sessionCount
   const sessionText = sessionCount > 0
@@ -72,14 +74,19 @@ export default function OpportunityCard({
         <button
           type="button"
           className={secondary}
-          disabled
+          disabled={audience === 'college' || !onRequestParticipation}
+          onClick={() => {
+            if (audience === 'student' && onRequestParticipation) {
+              onRequestParticipation(opportunity, null, [])
+            }
+          }}
           title={
             audience === 'student'
-              ? 'Participation requests require the Student Participation API.'
+              ? 'Open participation request form for this opportunity.'
               : 'Bookings require the College Booking API.'
           }
         >
-          {audience === 'student' ? 'Request (pending API)' : 'Book (pending API)'}
+          {audience === 'student' ? 'Request participation' : 'Book (pending API)'}
         </button>
       </div>
     </article>

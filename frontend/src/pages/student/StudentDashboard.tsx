@@ -7,6 +7,7 @@ import {
 } from 'lucide-react'
 import { Link, NavLink, Navigate, useLocation, useNavigate } from 'react-router'
 import OpportunityCatalogPanel from '../../components/opportunities/OpportunityCatalogPanel'
+import StudentParticipationPanel from '../../components/requests/StudentParticipationPanel'
 import { homePortal, portalRoles } from '../../context/authSession'
 import { useAuth } from '../../context/useAuth'
 import { GoogleConnection } from '../../layouts/PortalShell'
@@ -16,6 +17,7 @@ import {
   resolveCollegeName,
   verifyStudentPortalAccess,
 } from '../../services/studentService'
+import type { Opportunity, OpportunitySession } from '../../types/opportunity'
 import type {
   ServiceResult,
   StudentModuleKey,
@@ -471,22 +473,9 @@ type ModuleSpec = {
 }
 
 const moduleSpecs: Record<
-  Exclude<StudentModuleKey, '' | 'profile' | 'opportunities' | 'settings'>,
+  Exclude<StudentModuleKey, '' | 'profile' | 'opportunities' | 'bookings' | 'settings'>,
   ModuleSpec
 > = {
-  bookings: {
-    heading: 'Participation requests & college bookings',
-    summary:
-      'Track your submitted participation requests alongside official bookings created and managed by your college.',
-    dependency: 'Pending Participation Request & College Booking endpoints from Developer 1.',
-    capabilities: [
-      'Review participation request states (requested, nominated, declined)',
-      'View confirmed college-managed bookings, schedules and seat allocations',
-      'Monitor reschedule updates and safety consent requirements',
-    ],
-    tableHeaders: ['Program', 'Request / Booking', 'Session date', 'Payment / Fee', 'Status'],
-    emptyMessage: 'No participation requests or confirmed bookings found.',
-  },
   attendance: {
     heading: 'QR attendance & manual corrections',
     summary:
@@ -656,6 +645,11 @@ function StudentDashboardContent({ account }: { account: AuthAccount }) {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [logoutError, setLogoutError] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
+  const [participationSelection, setParticipationSelection] = useState<{
+    opportunity: Opportunity
+    session: OpportunitySession | null
+    sessions: OpportunitySession[]
+  } | null>(null)
   const dashboardState = useStudentDashboardData(account.organizationId)
 
   const section = sections.find(item =>
@@ -685,7 +679,28 @@ function StudentDashboardContent({ account }: { account: AuthAccount }) {
       content = <ProfilePanel account={account} result={dashboardState} />
       break
     case 'opportunities':
-      content = <OpportunityCatalogPanel audience="student" />
+      content = (
+        <OpportunityCatalogPanel
+          audience="student"
+          onRequestParticipation={(opportunity, session, sessions) => {
+            setParticipationSelection({ opportunity, session, sessions })
+            navigate(`${root}/bookings`)
+          }}
+        />
+      )
+      break
+    case 'bookings':
+      content = (
+        <StudentParticipationPanel
+          accountId={account.id}
+          collegeName={dashboardState.data?.collegeName ?? null}
+          selectedOpportunity={participationSelection?.opportunity ?? null}
+          selectedSession={participationSelection?.session ?? null}
+          availableSessions={participationSelection?.sessions ?? []}
+          onClearSelection={() => setParticipationSelection(null)}
+          onBrowseOpportunities={() => navigate(`${root}/opportunities`)}
+        />
+      )
       break
     case 'settings':
       content = <AccountSettingsPanel account={account} collegeName={dashboardState.data?.collegeName ?? null} />

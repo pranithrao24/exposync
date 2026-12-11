@@ -2,11 +2,13 @@ import axios from 'axios'
 import { useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import {
-  ArrowUpRight, BriefcaseBusiness, Building2, ChevronDown, ChevronRight, ClipboardCheck, GraduationCap,
-  LayoutDashboard, LogOut, Menu, PanelLeftClose, Settings, Users, X,
+  ArrowUpRight, BriefcaseBusiness, Building2, ChevronDown, ChevronRight, ClipboardCheck, ClipboardList,
+  FilePlus2, GraduationCap, LayoutDashboard, LogOut, Menu, PanelLeftClose, Settings, Users, X,
 } from 'lucide-react'
 import { Link, NavLink, Navigate, useLocation, useNavigate } from 'react-router'
 import OpportunityCatalogPanel from '../../components/opportunities/OpportunityCatalogPanel'
+import CollegeCustomRequestsPanel from '../../components/requests/CollegeCustomRequestsPanel'
+import RequestReviewPanel from '../../components/requests/RequestReviewPanel'
 import { authorized, homePortal, portalRoles } from '../../context/authSession'
 import { useAuth } from '../../context/useAuth'
 import { GoogleConnection } from '../../layouts/PortalShell'
@@ -72,6 +74,8 @@ const allSections = [
   { key: 'students', title: 'Students', icon: GraduationCap },
   { key: 'verification', title: 'Student Verification', icon: ClipboardCheck },
   { key: 'opportunities', title: 'Opportunities', icon: BriefcaseBusiness },
+  { key: 'custom-requests', title: 'Custom Requests', icon: FilePlus2 },
+  { key: 'participation-requests', title: 'Participation Requests', icon: ClipboardList },
   { key: 'settings', title: 'Account Settings', icon: Settings },
 ]
 
@@ -693,6 +697,8 @@ function CollegeDashboardContent({ account }: { account: NonNullable<ReturnType<
     case 'students': content = <StudentsPanel collegeAdmin={collegeAdmin} />; break
     case 'verification': content = <VerificationPanel />; break
     case 'opportunities': content = <OpportunityCatalogPanel audience="college" />; break
+    case 'custom-requests': content = <CollegeCustomRequestsPanel canSubmit={collegeAdmin} />; break
+    case 'participation-requests': content = <RequestReviewPanel portal="college" canApprove />; break
     case 'settings': content = <AccountSettings overview={overviewResult.data} account={account} />; break
     default: content = <OverviewPanel overview={overviewResult.data} failed={overviewResult.failed} retry={overviewResult.retry} />
   }
