@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
-import { ArrowLeft, CheckCircle2, ShieldAlert, XCircle } from 'lucide-react'
+import { lazy, useEffect, useState } from 'react'
+import { ArrowLeft, CheckCircle2, CreditCard, ShieldAlert, XCircle } from 'lucide-react'
+import { RouteLoadGuard } from '../RouteLoadGuard'
 import {
   ActionDialog,
   Filters,
@@ -31,6 +32,8 @@ import type {
 } from '../../types/booking'
 import { EXPOSURE_TYPES, exposureTypeLabel } from '../../types/opportunity'
 import BookingConfirmationView from './BookingConfirmationView'
+
+const PaymentSummaryPanel = lazy(() => import('../payments/PaymentSummaryPanel'))
 
 const DEFAULT_FILTERS: BookingFilterParams = {
   search: '',
@@ -94,8 +97,10 @@ export default function IndustryBookingPanel({
   onOpenAttendance?: (booking: Booking) => void
 }) {
   const [filters, setFilters] = useState<BookingFilterParams>(DEFAULT_FILTERS)
+  const [tab, setTab] = useState<'bookings' | 'payments'>('bookings')
   const [revision, setRevision] = useState(0)
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null)
+  const [paymentBooking, setPaymentBooking] = useState<Booking | null>(null)
   const [dialogAction, setDialogAction] = useState<Action | null>(null)
   const [notice, setNotice] = useState('')
 
@@ -137,10 +142,26 @@ export default function IndustryBookingPanel({
 
     return (
       <div className="space-y-5">
-        <button type="button" className={secondary} onClick={() => setSelectedBooking(null)}>
-          <ArrowLeft size={16} aria-hidden="true" />
-          Back to incoming bookings
-        </button>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <button type="button" className={secondary} onClick={() => setSelectedBooking(null)}>
+            <ArrowLeft size={16} aria-hidden="true" />
+            Back to incoming bookings
+          </button>
+          {selectedBooking.pricingType === 'PAID' && (
+            <button
+              type="button"
+              className={secondary}
+              onClick={() => {
+                setPaymentBooking(selectedBooking)
+                setSelectedBooking(null)
+                setTab('payments')
+              }}
+            >
+              <CreditCard size={16} aria-hidden="true" />
+              Payment details
+            </button>
+          )}
+        </div>
 
         {!canManage && (
           <PendingNotice message="Only Industry Administrators can confirm or cancel incoming college bookings." />
@@ -256,13 +277,46 @@ export default function IndustryBookingPanel({
 
   return (
     <div className="space-y-5">
-      {!canManage && (
+      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-4" role="tablist" aria-label="Industry booking sections">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'bookings'}
+          className={tab === 'bookings' ? button : secondary}
+          onClick={() => setTab('bookings')}
+        >
+          Incoming Bookings
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'payments'}
+          className={tab === 'payments' ? button : secondary}
+          onClick={() => setTab('payments')}
+        >
+          <CreditCard size={16} aria-hidden="true" />
+          Payments (Read-only)
+        </button>
+      </div>
+
+      {!canManage && tab === 'bookings' && (
         <PendingNotice message="Your role has read-only access to incoming bookings. Confirmation and cancellation are restricted to Industry Administrators." />
       )}
 
-      {notice && <p role="status" className="text-sm font-medium text-teal-800">{notice}</p>}
+      {tab === 'payments' ? (
+        <RouteLoadGuard compact label="Loading payment summary…">
+          <PaymentSummaryPanel
+            mode="industry"
+            canSettlePayments={false}
+            selectedBooking={paymentBooking}
+            onClearBooking={() => setPaymentBooking(null)}
+          />
+        </RouteLoadGuard>
+      ) : (
+        <>
+          {notice && <p role="status" className="text-sm font-medium text-teal-800">{notice}</p>}
 
-      {serviceResponse?.status === 'unavailable' && <PendingNotice message={serviceResponse.reason} />}
+          {serviceResponse?.status === 'unavailable' && <PendingNotice message={serviceResponse.reason} />}
 
       <Filters onSearch={value => setFilters(prev => ({ ...prev, search: value, page: 0 }))}>
         <SelectFilter
@@ -344,6 +398,8 @@ export default function IndustryBookingPanel({
           />
         )}
       </Loading>
+        </>
+      )}
     </div>
   )
 }

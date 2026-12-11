@@ -11,7 +11,10 @@ import type {
 import { buildApiQuery, isServiceUnavailableError } from './serviceHelpers'
 
 /**
- * Confirmed backend API: GET /api/v1/{student|college|industry}/payments (PaymentControllers).
+ * Confirmed backend APIs:
+ * - GET /api/v1/student/payments (StudentPaymentController.java)
+ * - GET /api/v1/college/payments (CollegePaymentController.java)
+ * - GET /api/v1/industry/payments (IndustryPaymentController.java)
  */
 export async function listSimulatedPayments(
   portal: 'student' | 'college' | 'industry',
@@ -35,6 +38,18 @@ export async function listSimulatedPayments(
     }
     throw failure
   }
+}
+
+/**
+ * Confirmed backend APIs:
+ * - GET /api/v1/college/payments/{id} (CollegePaymentController.java)
+ * - GET /api/v1/industry/payments/{id} (IndustryPaymentController.java)
+ */
+export async function getPaymentRecord(
+  portal: 'college' | 'industry',
+  paymentId: number,
+): Promise<PaymentRecord> {
+  return authorized<PaymentRecord>('get', `/${portal}/payments/${paymentId}`)
 }
 
 /**

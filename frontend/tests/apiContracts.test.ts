@@ -41,7 +41,20 @@ const {
   calculateEstimatedTotal,
   validateCollegeBookingForm,
 } = await import('../src/types/booking.ts')
-const { canInitiateSimulatedPayment } = await import('../src/types/payment.ts')
+const {
+  buildRazorpayCheckoutOptions,
+  canInitiateSimulatedPayment,
+  canResumeInitiatedCheckout,
+  canRetryPayment,
+  mapRazorpayCallbackToVerifyInput,
+  validateOrderForTestCheckout,
+} = await import('../src/types/payment.ts')
+const {
+  isCheckoutOpen,
+  loadRazorpayCheckoutScript,
+  openRazorpayTestCheckout,
+  resetCheckoutLock,
+} = await import('../src/utils/razorpayCheckout.ts')
 const {
   DEFAULT_PARTICIPATION_FORM,
   PARTICIPATION_STATUSES,
@@ -290,6 +303,192 @@ test('QR validation, expiry checks, error mapping, and client-side QR encoding w
   assert.equal(mapQrHttpErrorToResult(forbiddenErr).code, 'UNAUTHORIZED')
 })
 
+test('Razorpay Test Checkout validation, options, callback mapping, resume, and retry rules align with backend', () => {
+  const sampleInitiated = {
+    id: 71,
+    paymentReference: 'PAY-1001',
+    bookingId: 41,
+    bookingReference: 'EXP-41',
+    opportunityTitle: 'Robotics Lab Exposure',
+    industryName: 'Host Robotics',
+    participantCount: 4,
+    perParticipantFee: 500,
+    totalAmount: 2000,
+    amountMinor: 200000,
+    currency: 'inr',
+    bookingStatus: 'APPROVED' as const,
+    paymentStatus: 'INITIATED' as const,
+    providerKeyId: 'rzp_test_syntheticKey123',
+    providerOrderId: 'order_synthetic_71',
+    transactionReference: null,
+    attemptNumber: 1,
+    failureReason: null,
+    initiatedByName: 'College Admin',
+    createdAt: '2026-12-11T10:00:00Z',
+    settledAt: null,
+  }
+
+  assert.equal(validateOrderForTestCheckout(sampleInitiated), null)
+  assert.match(
+    validateOrderForTestCheckout({ ...sampleInitiated, providerKeyId: 'rzp_live_forbidden' }) ?? '',
+    /Test Mode/i,
+  )
+  assert.match(
+    validateOrderForTestCheckout({ ...sampleInitiated, providerOrderId: 'PENDING-PAY-1001' }) ?? '',
+    /order ID/i,
+  )
+  assert.match(
+    validateOrderForTestCheckout({ ...sampleInitiated, paymentStatus: 'SUCCEEDED' }) ?? '',
+    /INITIATED/i,
+  )
+
+  const options = buildRazorpayCheckoutOptions(sampleInitiated, {
+    onSuccess: () => {},
+    onDismiss: () => {},
+  })
+  assert.equal(options.key, 'rzp_test_syntheticKey123')
+  assert.equal(options.amount, 200000)
+  assert.equal(options.currency, 'INR')
+  assert.equal(options.order_id, 'order_synthetic_71')
+  assert.equal(options.notes?.bookingReference, 'EXP-41')
+
+  assert.deepEqual(
+    mapRazorpayCallbackToVerifyInput({
+      razorpay_order_id: 'order_synthetic_71',
+      razorpay_payment_id: 'pay_synthetic_71',
+      razorpay_signature: 'sig_synthetic_abc',
+    }),
+    {
+      providerOrderId: 'order_synthetic_71',
+      providerPaymentId: 'pay_synthetic_71',
+      providerSignature: 'sig_synthetic_abc',
+    },
+  )
+  assert.equal(
+    mapRazorpayCallbackToVerifyInput({
+      razorpay_order_id: 'order_synthetic_71',
+      razorpay_payment_id: ' ',
+      razorpay_signature: 'sig_synthetic_abc',
+    }),
+    null,
+  )
+
+  assert.equal(canResumeInitiatedCheckout(sampleInitiated, 'APPROVED', true), true)
+  assert.equal(canResumeInitiatedCheckout(sampleInitiated, 'APPROVED', false), false)
+  assert.equal(canResumeInitiatedCheckout(sampleInitiated, 'CANCELLED', true), false)
+
+  const sampleFailed = { ...sampleInitiated, paymentStatus: 'FAILED' as const }
+  assert.equal(canRetryPayment(sampleFailed, true), true)
+  assert.equal(canRetryPayment(sampleFailed, false), false)
+  assert.equal(canRetryPayment({ ...sampleFailed, reconciliationRequired: true }, true), false)
+  assert.equal(canRetryPayment({ ...sampleFailed, bookingStatus: 'CONFIRMED' }, true), false)
+})
+
+test('Razorpay script loader handles failures and checkout prevents simultaneous instances across dismiss/success', async () => {
+  const prevWindow = globalThis.window
+  const prevDocument = globalThis.document
+  resetCheckoutLock()
+
+  try {
+    const scriptListeners: Record<string, (() => void)[]> = {}
+    const fakeScript = {
+      src: '',
+      async: false,
+      parentNode: { removeChild: () => {} },
+      addEventListener(event: string, fn: () => void) {
+        scriptListeners[event] = scriptListeners[event] ?? []
+        scriptListeners[event].push(fn)
+      },
+      removeEventListener(event: string, fn: () => void) {
+        scriptListeners[event] = (scriptListeners[event] ?? []).filter(item => item !== fn)
+      },
+    }
+    const fakeScripts: { src: string }[] = []
+
+    const fakeWindow: Record<string, unknown> = {
+      setTimeout: globalThis.setTimeout,
+      clearTimeout: globalThis.clearTimeout,
+    }
+    Object.assign(globalThis, {
+      window: fakeWindow,
+      document: {
+        scripts: fakeScripts,
+        head: {
+          appendChild(node: { src: string }) {
+            fakeScripts.push(node)
+          },
+        },
+        createElement() {
+          return fakeScript
+        },
+      },
+    })
+
+    // 1. Script failure clears promise cleanly
+    const failedLoad = loadRazorpayCheckoutScript(500)
+    assert.equal(fakeScripts.length, 1)
+    scriptListeners.error?.forEach(fn => fn())
+    await assert.rejects(failedLoad, /Could not load official Razorpay Checkout script/)
+
+    // 2. Subsequent load sets mock window.Razorpay and prevents simultaneous modal instances
+    let lastOptions: { handler: (p: unknown) => void; modal?: { ondismiss?: () => void } } | null = null
+    fakeWindow.Razorpay = class MockRazorpay {
+      constructor(opts: { handler: (p: unknown) => void; modal?: { ondismiss?: () => void } }) {
+        lastOptions = opts
+      }
+      on() {}
+      open() {}
+    }
+
+    const orderRecord = {
+      id: 72,
+      paymentReference: 'PAY-1002',
+      bookingId: 42,
+      bookingReference: 'EXP-42',
+      opportunityTitle: 'AI-Free Automation Tour',
+      industryName: 'Plant',
+      participantCount: 2,
+      perParticipantFee: 250,
+      totalAmount: 500,
+      amountMinor: 50000,
+      currency: 'INR',
+      bookingStatus: 'APPROVED' as const,
+      paymentStatus: 'INITIATED' as const,
+      providerKeyId: 'rzp_test_syntheticKey123',
+      providerOrderId: 'order_synthetic_72',
+      transactionReference: null,
+      failureReason: null,
+      initiatedByName: 'Admin',
+      createdAt: '2026-12-11T10:00:00Z',
+      settledAt: null,
+    }
+
+    let dismissedCount = 0
+    await openRazorpayTestCheckout(orderRecord, {
+      onSuccess: () => {},
+      onFailed: () => {},
+      onDismiss: () => {
+        dismissedCount += 1
+      },
+    })
+    assert.equal(isCheckoutOpen(), true)
+    await assert.rejects(
+      openRazorpayTestCheckout(orderRecord, {
+        onSuccess: () => {},
+        onFailed: () => {},
+        onDismiss: () => {},
+      }),
+      /already active/i,
+    )
+    lastOptions?.modal?.ondismiss?.()
+    assert.equal(dismissedCount, 1)
+    assert.equal(isCheckoutOpen(), false)
+  } finally {
+    resetCheckoutLock()
+    Object.assign(globalThis, { window: prevWindow, document: prevDocument })
+  }
+})
+
 test('confirmed backend paths exist in bookingService, requestService, paymentService, opportunityService, and attendanceService', () => {
   const servicesDir = resolve(dirname(fileURLToPath(import.meta.url)), '../src/services')
   const bookingSrc = readFileSync(resolve(servicesDir, 'bookingService.ts'), 'utf8')
@@ -315,7 +514,11 @@ test('confirmed backend paths exist in bookingService, requestService, paymentSe
 
   assert.match(paymentSrc, /\/college\/bookings\/\$\{bookingId\}\/payments\/initiate/)
   assert.match(paymentSrc, /\/college\/payments\/\$\{paymentId\}\/verify/)
+  assert.match(paymentSrc, /\/college\/payments\/\$\{paymentId\}\/fail/)
   assert.match(paymentSrc, /\/college\/payments\/\$\{paymentId\}\/retry/)
+  assert.match(paymentSrc, /\/\$\{portal\}\/payments\/\$\{paymentId\}/)
+  assert.match(paymentSrc, /\/\$\{portal\}\/bookings\/\$\{bookingId\}\/payment/)
+  assert.doesNotMatch(paymentSrc, /\/payments\/webhooks\/razorpay/)
 
   // 19 V11 attendance endpoints + industry options endpoints
   assert.match(attendanceSrc, /\/student\/attendance\$\{query\}/)
