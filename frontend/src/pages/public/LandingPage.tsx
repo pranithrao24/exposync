@@ -36,6 +36,9 @@ export default function LandingPage() {
         <nav aria-label="Account" className="mt-8 flex flex-wrap gap-5">
           <Link to="/login" className="rounded bg-teal-300 px-4 py-2 font-semibold text-slate-950">Sign in</Link>
           <Link to="/register" className="rounded border border-slate-500 px-4 py-2">Create an account</Link>
+          <Link to="/verify-certificate" className="rounded border border-slate-600 px-4 py-2 text-slate-200 hover:border-teal-300 hover:text-white">
+            Verify certificate
+          </Link>
         </nav>
       </section>
     </main>

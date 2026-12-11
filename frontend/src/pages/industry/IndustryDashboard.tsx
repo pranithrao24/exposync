@@ -2,13 +2,14 @@ import axios from 'axios'
 import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import {
-  Building2, BriefcaseBusiness, CalendarCheck, ChevronDown, ChevronRight, ClipboardCheck, FolderKanban,
-  Inbox, LayoutDashboard, LogOut, Menu, PanelLeftClose, QrCode, Settings, Users, X,
+  Award, Building2, BriefcaseBusiness, CalendarCheck, ChevronDown, ChevronRight, ClipboardCheck,
+  FolderKanban, Inbox, LayoutDashboard, LogOut, Menu, PanelLeftClose, QrCode, Settings, Users, X,
 } from 'lucide-react'
 import { Link, NavLink, Navigate, useLocation, useNavigate } from 'react-router'
 import IndustryAssessmentPanel from '../../components/assessments/IndustryAssessmentPanel'
 import IndustryAttendancePanel from '../../components/attendance/IndustryAttendancePanel'
 import IndustryBookingPanel from '../../components/bookings/IndustryBookingPanel'
+import IndustryCertificatePanel from '../../components/certificates/IndustryCertificatePanel'
 import IndustryProjectPanel from '../../components/projects/IndustryProjectPanel'
 import RequestReviewPanel from '../../components/requests/RequestReviewPanel'
 import type { Booking } from '../../types/booking'
@@ -67,6 +68,7 @@ const sections = [
   { key: 'attendance', title: 'Attendance', icon: QrCode },
   { key: 'projects', title: 'Projects', icon: FolderKanban },
   { key: 'assessments', title: 'Assessments', icon: ClipboardCheck },
+  { key: 'certificates', title: 'Certificates', icon: Award },
   { key: 'requests', title: 'Requests', icon: Inbox, adminOnly: true },
   { key: 'staff', title: 'Supervisors & Mentors', icon: Users, adminOnly: true },
   { key: 'settings', title: 'Account Settings', icon: Settings },
@@ -405,6 +407,14 @@ function IndustryDashboardContent({ account }: { account: NonNullable<ReturnType
           canManageAssessments={canManageAssessments}
           canEvaluate
           canPublish={industryAdmin}
+        />
+      )
+      break
+    case 'certificates':
+      content = (
+        <IndustryCertificatePanel
+          canIssue={industryAdmin}
+          canRevoke={industryAdmin}
         />
       )
       break

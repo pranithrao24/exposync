@@ -9,7 +9,9 @@ import { Link, NavLink, Navigate, useLocation, useNavigate } from 'react-router'
 import StudentAssessmentPanel from '../../components/assessments/StudentAssessmentPanel'
 import StudentAttendancePanel from '../../components/attendance/StudentAttendancePanel'
 import StudentBookingPanel from '../../components/bookings/StudentBookingPanel'
+import StudentCertificatePanel from '../../components/certificates/StudentCertificatePanel'
 import OpportunityCatalogPanel from '../../components/opportunities/OpportunityCatalogPanel'
+import StudentPassportPanel from '../../components/passport/StudentPassportPanel'
 import PaymentSummaryPanel from '../../components/payments/PaymentSummaryPanel'
 import StudentProjectPanel from '../../components/projects/StudentProjectPanel'
 import StudentParticipationPanel from '../../components/requests/StudentParticipationPanel'
@@ -480,35 +482,21 @@ type ModuleSpec = {
 }
 
 const moduleSpecs: Record<
-  Exclude<StudentModuleKey, '' | 'profile' | 'opportunities' | 'bookings' | 'attendance' | 'projects' | 'assessments' | 'settings'>,
+  Exclude<
+    StudentModuleKey,
+    | ''
+    | 'profile'
+    | 'opportunities'
+    | 'bookings'
+    | 'attendance'
+    | 'projects'
+    | 'assessments'
+    | 'certificates'
+    | 'passport'
+    | 'settings'
+  >,
   ModuleSpec
 > = {
-  certificates: {
-    heading: 'Exposure certificates',
-    summary:
-      'Access digitally generated and uploaded completion certificates tied to verified bookings and approved assessments.',
-    dependency: 'Pending Certificate issuance & download endpoints from Developer 1.',
-    capabilities: [
-      'View issued certificates with unique public serial numbers',
-      'Download verified PDF or image certificate files',
-      'Check certificate validity and revocation state',
-    ],
-    tableHeaders: ['Certificate', 'Exposure / Program', 'Source', 'Issued', 'Status'],
-    emptyMessage: 'No certificates have been issued to your account yet.',
-  },
-  passport: {
-    heading: 'Verified exposure passport',
-    summary:
-      'Your cumulative record of verified industrial exposure, approved skill assessments and earned certificates with revocable public sharing.',
-    dependency: 'Pending Exposure Passport & Public Verification Link endpoints from Developer 1.',
-    capabilities: [
-      'Review verified activity records backed by attendance, assessments and certificates',
-      'Generate, copy or revoke student-controlled public passport verification links',
-      'Control minimal disclosure preferences for external recruiters and reviewers',
-    ],
-    tableHeaders: ['Record type', 'Program / Industry', 'Verified evidence', 'Date', 'State'],
-    emptyMessage: 'No verified exposure passport records are available yet.',
-  },
   messages: {
     heading: 'Messages & exposure threads',
     summary:
@@ -749,6 +737,23 @@ function StudentDashboardContent({ account }: { account: AuthAccount }) {
       break
     case 'assessments':
       content = <StudentAssessmentPanel />
+      break
+    case 'certificates':
+      content = (
+        <StudentCertificatePanel
+          onOpenPassport={() => navigate(`${root}/passport`)}
+        />
+      )
+      break
+    case 'passport':
+      content = (
+        <StudentPassportPanel
+          onOpenCertificates={() => navigate(`${root}/certificates`)}
+          onOpenAttendance={() => navigate(`${root}/attendance`)}
+          onOpenProjects={() => navigate(`${root}/projects`)}
+          onOpenAssessments={() => navigate(`${root}/assessments`)}
+        />
+      )
       break
     case 'settings':
       content = <AccountSettingsPanel account={account} collegeName={dashboardState.data?.collegeName ?? null} />

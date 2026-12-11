@@ -2,14 +2,15 @@ import axios from 'axios'
 import { useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import {
-  ArrowUpRight, Award, BriefcaseBusiness, Building2, CalendarCheck, ChevronDown, ChevronRight,
-  ClipboardCheck, ClipboardList, FilePlus2, FolderKanban, GraduationCap, LayoutDashboard, LogOut, Menu,
-  PanelLeftClose, QrCode, Settings, Users, X,
+  ArrowUpRight, Award, BadgeCheck, BriefcaseBusiness, Building2, CalendarCheck, ChevronDown,
+  ChevronRight, ClipboardCheck, ClipboardList, FilePlus2, FolderKanban, GraduationCap, LayoutDashboard,
+  LogOut, Menu, PanelLeftClose, QrCode, Settings, Users, X,
 } from 'lucide-react'
 import { Link, NavLink, Navigate, useLocation, useNavigate } from 'react-router'
 import CollegeAssessmentPanel from '../../components/assessments/CollegeAssessmentPanel'
 import CollegeAttendancePanel from '../../components/attendance/CollegeAttendancePanel'
 import CollegeBookingPanel from '../../components/bookings/CollegeBookingPanel'
+import CollegeCertificatePanel from '../../components/certificates/CollegeCertificatePanel'
 import OpportunityCatalogPanel from '../../components/opportunities/OpportunityCatalogPanel'
 import CollegeProjectPanel from '../../components/projects/CollegeProjectPanel'
 import CollegeCustomRequestsPanel from '../../components/requests/CollegeCustomRequestsPanel'
@@ -85,6 +86,7 @@ const allSections = [
   { key: 'attendance', title: 'Attendance', icon: QrCode },
   { key: 'projects', title: 'Projects', icon: FolderKanban },
   { key: 'assessments', title: 'Assessments', icon: Award },
+  { key: 'certificates', title: 'Certificates', icon: BadgeCheck },
   { key: 'custom-requests', title: 'Custom Requests', icon: FilePlus2 },
   { key: 'participation-requests', title: 'Participation Requests', icon: ClipboardList },
   { key: 'settings', title: 'Account Settings', icon: Settings },
@@ -755,6 +757,9 @@ function CollegeDashboardContent({ account }: { account: NonNullable<ReturnType<
       break
     case 'assessments':
       content = <CollegeAssessmentPanel collegeAdmin={collegeAdmin} />
+      break
+    case 'certificates':
+      content = <CollegeCertificatePanel collegeAdmin={collegeAdmin} />
       break
     case 'custom-requests': content = <CollegeCustomRequestsPanel canSubmit={collegeAdmin} />; break
     case 'participation-requests': content = <RequestReviewPanel portal="college" canApprove />; break

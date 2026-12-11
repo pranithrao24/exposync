@@ -1,0 +1,766 @@
+import { useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
+import { Award, CheckCircle2, RefreshCw, ShieldAlert } from 'lucide-react'
+import {
+  ActionDialog,
+  Filters,
+  Loading,
+  Pagination,
+  SelectFilter,
+  Status,
+  Table,
+  button,
+  field,
+  panel,
+  secondary,
+} from '../../pages/admin/AdminComponents'
+import type { Action } from '../../pages/admin/AdminComponents'
+import { dateTime } from '../../pages/admin/adminData'
+import {
+  downloadCertificateFile,
+  issueIndustryCertificate,
+  listEligibleCertificateRecipients,
+  listIndustryCertificates,
+  reissueIndustryCertificate,
+  revokeIndustryCertificate,
+} from '../../services/certificateService'
+import {
+  CERTIFICATE_FILE_ACCEPT,
+  CERTIFICATE_SOURCES,
+  CERTIFICATE_STATUSES,
+  DEFAULT_CERTIFICATE_ISSUE_FORM,
+  certificateSourceLabel,
+  validateCertificateIssueForm,
+} from '../../types/certificate'
+import type {
+  CertificateEligibilityRecipient,
+  CertificateFilterParams,
+  CertificateIssueFormValues,
+  CertificatePage,
+  CertificateRecord,
+  CertificateServiceResult,
+  CertificateSource,
+} from '../../types/certificate'
+import { EXPOSURE_TYPES, exposureTypeLabel } from '../../types/opportunity'
+import CertificateDetailView from './CertificateDetailView'
+import CertificateVerificationPanel from './CertificateVerificationPanel'
+
+type IndustryCertTab = 'directory' | 'issue' | 'verify'
+
+const DEFAULT_FILTERS: CertificateFilterParams = {
+  search: '',
+  exposureType: '',
+  status: '',
+  departmentId: '',
+  opportunityId: '',
+  sessionId: '',
+  page: 0,
+  size: 10,
+}
+
+function PendingNotice({ message }: { message: string }) {
+  return (
+    <div
+      role="status"
+      className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
+    >
+      <ShieldAlert size={18} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
+      <p>{message}</p>
+    </div>
+  )
+}
+
+function ConfirmDialog({
+  title,
+  description,
+  confirmLabel,
+  busy,
+  onClose,
+  onConfirm,
+}: {
+  title: string
+  description: string
+  confirmLabel: string
+  busy: boolean
+  onClose: () => void
+  onConfirm: () => Promise<void>
+}) {
+  return (
+    <dialog
+      open
+      aria-labelledby="confirm-cert-title"
+      className="fixed inset-0 z-50 m-auto w-[calc(100%-2rem)] max-w-lg rounded-xl border border-slate-200 bg-white p-6 shadow-xl backdrop:bg-slate-950/50"
+    >
+      <h2 id="confirm-cert-title" className="text-lg font-semibold text-slate-900">
+        {title}
+      </h2>
+      <p className="mt-2 text-sm text-slate-600">{description}</p>
+      <div className="mt-5 flex justify-end gap-2">
+        <button type="button" className={secondary} disabled={busy} onClick={onClose}>
+          Cancel
+        </button>
+        <button
+          type="button"
+          className={button}
+          disabled={busy}
+          onClick={() => void onConfirm()}
+        >
+          {confirmLabel}
+        </button>
+      </div>
+    </dialog>
+  )
+}
+
+function useIndustryCertificatesData(filters: CertificateFilterParams, revision: number) {
+  const [data, setData] = useState<{
+    issued: CertificateServiceResult<CertificatePage<CertificateRecord>>
+    eligible: CertificateServiceResult<CertificatePage<CertificateEligibilityRecipient>>
+  } | undefined>(undefined)
+  const [failed, setFailed] = useState(false)
+  const [retryCount, setRetryCount] = useState(0)
+
+  useEffect(() => {
+    let active = true
+    Promise.all([
+      listIndustryCertificates(filters),
+      listEligibleCertificateRecipients({
+        search: filters.search,
+        opportunityId: filters.opportunityId,
+        sessionId: filters.sessionId,
+        page: filters.page,
+        size: filters.size,
+      }),
+    ])
+      .then(([issued, eligible]) => {
+        if (!active) return
+        setData({ issued, eligible })
+        setFailed(false)
+      })
+      .catch(() => {
+        if (!active) return
+        setFailed(true)
+      })
+    return () => { active = false }
+  }, [filters, revision, retryCount])
+
+  return {
+    data,
+    failed,
+    retry: () => {
+      setData(undefined)
+      setFailed(false)
+      setRetryCount(count => count + 1)
+    },
+  }
+}
+
+export default function IndustryCertificatePanel({
+  canIssue,
+  canRevoke,
+}: {
+  canIssue: boolean
+  canRevoke: boolean
+}) {
+  const [subTab, setSubTab] = useState<IndustryCertTab>('directory')
+  const [filters, setFilters] = useState<CertificateFilterParams>(DEFAULT_FILTERS)
+  const [revision, setRevision] = useState(0)
+  const [selectedCertificate, setSelectedCertificate] = useState<CertificateRecord | null>(null)
+  const [verifySeed, setVerifySeed] = useState('')
+  const [actionMessage, setActionMessage] = useState('')
+
+  const [formValues, setFormValues] = useState<CertificateIssueFormValues>(DEFAULT_CERTIFICATE_ISSUE_FORM)
+  const [touched, setTouched] = useState<Record<string, boolean>>({})
+  const [showErrors, setShowErrors] = useState(false)
+  const [confirmIssueOpen, setConfirmIssueOpen] = useState(false)
+  const [issueBusy, setIssueBusy] = useState(false)
+
+  const [reissueTarget, setReissueTarget] = useState<CertificateRecord | null>(null)
+  const [revokeAction, setRevokeAction] = useState<Action | null>(null)
+  const [mutationBusy, setMutationBusy] = useState(false)
+
+  const resource = useIndustryCertificatesData(filters, revision)
+  const formErrors = validateCertificateIssueForm(formValues)
+
+  function handleIssueSubmit(event: FormEvent) {
+    event.preventDefault()
+    setShowErrors(true)
+    if (!canIssue) {
+      setActionMessage('Only Industry Administrators can issue certificates.')
+      return
+    }
+    if (Object.keys(formErrors).length > 0) return
+    setConfirmIssueOpen(true)
+  }
+
+  async function executeIssue() {
+    setIssueBusy(true)
+    setActionMessage('')
+    try {
+      const response = await issueIndustryCertificate(formValues)
+      if (response.status === 'unavailable') {
+        setActionMessage(response.reason)
+      } else {
+        setFormValues(DEFAULT_CERTIFICATE_ISSUE_FORM)
+        setTouched({})
+        setShowErrors(false)
+        setRevision(value => value + 1)
+        setActionMessage(`Certificate ${response.data.serialNumber} issued successfully.`)
+      }
+    } catch {
+      setActionMessage('Certificate issuance failed due to duplicate record or backend error.')
+    } finally {
+      setIssueBusy(false)
+      setConfirmIssueOpen(false)
+    }
+  }
+
+  async function executeReissue() {
+    if (!reissueTarget || !canIssue) return
+    setMutationBusy(true)
+    setActionMessage('')
+    try {
+      const response = await reissueIndustryCertificate(reissueTarget.id)
+      if (response.status === 'unavailable') {
+        setActionMessage(response.reason)
+      } else {
+        setRevision(value => value + 1)
+        setSelectedCertificate(response.data)
+        setActionMessage(`Certificate ${response.data.serialNumber} reissued.`)
+      }
+    } finally {
+      setMutationBusy(false)
+      setReissueTarget(null)
+    }
+  }
+
+  function startRevokeDialog(certificate: CertificateRecord) {
+    if (!canRevoke) return
+    setRevokeAction({
+      title: `Revoke certificate ${certificate.serialNumber}`,
+      description: `Revoking certificate for ${certificate.studentName} marks public verification checks as REVOKED.`,
+      run: async reason => {
+        const response = await revokeIndustryCertificate(certificate.id, reason)
+        if (response.status === 'unavailable') {
+          setActionMessage(response.reason)
+          return
+        }
+        setSelectedCertificate(response.data)
+        setActionMessage(`Certificate ${response.data.serialNumber} revoked.`)
+      },
+    })
+  }
+
+  async function handleDownload(certificate: CertificateRecord) {
+    const result = await downloadCertificateFile(certificate.id)
+    if (result.status === 'unavailable') {
+      setActionMessage(result.reason)
+      return
+    }
+    const anchor = document.createElement('a')
+    anchor.href = result.data.blobUrl
+    anchor.download = result.data.fileName
+    anchor.click()
+  }
+
+  const issuedResult = resource.data?.issued
+  const eligibleResult = resource.data?.eligible
+  const apiUnavailable =
+    issuedResult?.status === 'unavailable' || eligibleResult?.status === 'unavailable'
+
+  if (selectedCertificate) {
+    return (
+      <div className="space-y-4">
+        {actionMessage && <PendingNotice message={actionMessage} />}
+        <CertificateDetailView
+          certificate={selectedCertificate}
+          apiUnavailable={apiUnavailable}
+          canReissue={canIssue}
+          canRevoke={canRevoke}
+          onBack={() => setSelectedCertificate(null)}
+          onDownload={handleDownload}
+          onReissue={item => setReissueTarget(item)}
+          onRevoke={startRevokeDialog}
+          onVerifyReference={reference => {
+            setSelectedCertificate(null)
+            setVerifySeed(reference)
+            setSubTab('verify')
+          }}
+        />
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-6">
+      <div role="tablist" aria-label="Industry certificate sections" className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={subTab === 'directory'}
+          className={subTab === 'directory' ? button : secondary}
+          onClick={() => setSubTab('directory')}
+        >
+          Issued certificates
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={subTab === 'issue'}
+          className={subTab === 'issue' ? button : secondary}
+          onClick={() => setSubTab('issue')}
+        >
+          Eligible participants & issue
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={subTab === 'verify'}
+          className={subTab === 'verify' ? button : secondary}
+          onClick={() => setSubTab('verify')}
+        >
+          Verify certificate
+        </button>
+      </div>
+
+      {!canIssue && (
+        <div role="status" className="rounded-xl border border-slate-200 bg-slate-100 p-4 text-sm text-slate-800">
+          Supervisors and mentors have read-only access to certificate status. Certificate issuance, reissue and revocation require Industry Administrator permissions.
+        </div>
+      )}
+
+      {actionMessage && <PendingNotice message={actionMessage} />}
+
+      {resource.failed ? (
+        <div role="alert" className={panel + ' flex flex-wrap items-center justify-between gap-4 p-6'}>
+          <span className="text-sm text-rose-700">Unable to load industry certificate data. Please retry.</span>
+          <button type="button" className={secondary + ' inline-flex items-center gap-2'} onClick={resource.retry}>
+            <RefreshCw size={15} aria-hidden="true" />
+            Retry
+          </button>
+        </div>
+      ) : (
+        <Loading result={resource}>
+          <div className="space-y-6">
+            {apiUnavailable && subTab !== 'verify' && (
+              <PendingNotice
+                message={
+                  issuedResult?.status === 'unavailable'
+                    ? issuedResult.reason
+                    : eligibleResult?.status === 'unavailable'
+                      ? eligibleResult.reason
+                      : 'Industry certificate endpoints are pending Developer 1 implementation.'
+                }
+              />
+            )}
+
+            {subTab === 'directory' && (
+              <section className={panel + ' space-y-5 p-6'}>
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div>
+                    <h2 className="text-lg font-semibold text-slate-900">Industry certificate directory</h2>
+                    <p className="mt-1 text-sm text-slate-600">
+                      Track digitally generated and uploaded certificates across your industrial exposure sessions.
+                    </p>
+                  </div>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+                    <Award size={14} aria-hidden="true" />
+                    {issuedResult?.status === 'available'
+                      ? `${issuedResult.data.totalElements} certificates`
+                      : 'Pending API'}
+                  </span>
+                </div>
+
+                <div className="grid gap-3 md:grid-cols-2">
+                  <label className="text-sm">
+                    <span className="mb-1 block font-medium text-slate-700">Filter by opportunity ID</span>
+                    <input
+                      type="text"
+                      value={filters.opportunityId}
+                      onChange={event =>
+                        setFilters(current => ({ ...current, opportunityId: event.target.value, page: 0 }))
+                      }
+                      placeholder="Optional opportunity ID"
+                      className={field}
+                    />
+                  </label>
+                  <label className="text-sm">
+                    <span className="mb-1 block font-medium text-slate-700">Filter by session ID</span>
+                    <input
+                      type="text"
+                      value={filters.sessionId}
+                      onChange={event =>
+                        setFilters(current => ({ ...current, sessionId: event.target.value, page: 0 }))
+                      }
+                      placeholder="Optional session ID"
+                      className={field}
+                    />
+                  </label>
+                </div>
+
+                <Filters onSearch={search => setFilters(current => ({ ...current, search, page: 0 }))}>
+                  <SelectFilter
+                    label="Exposure type"
+                    value={filters.exposureType}
+                    onChange={value =>
+                      setFilters(current => ({
+                        ...current,
+                        exposureType: value as CertificateFilterParams['exposureType'],
+                        page: 0,
+                      }))
+                    }
+                    options={EXPOSURE_TYPES.map(item => item.value)}
+                  />
+                  <SelectFilter
+                    label="Status"
+                    value={filters.status}
+                    onChange={value =>
+                      setFilters(current => ({
+                        ...current,
+                        status: value as CertificateFilterParams['status'],
+                        page: 0,
+                      }))
+                    }
+                    options={[...CERTIFICATE_STATUSES]}
+                  />
+                </Filters>
+
+                {issuedResult?.status === 'available' ? (
+                  <>
+                    <Table
+                      headers={[
+                        'Participant & college',
+                        'Certificate & serial',
+                        'Opportunity & type',
+                        'Source',
+                        'Issued',
+                        'Status',
+                        'Actions',
+                      ]}
+                      empty="No certificates have been issued matching these filters."
+                    >
+                      {issuedResult.data.items.length > 0
+                        ? issuedResult.data.items.map(item => (
+                          <tr key={item.id}>
+                            <td>
+                              <p className="font-semibold text-slate-900">{item.studentName}</p>
+                              <p className="text-xs text-slate-500">{item.collegeName ?? '—'}</p>
+                            </td>
+                            <td>
+                              <p className="font-medium text-slate-900">{item.title}</p>
+                              <p className="font-mono text-xs text-slate-500">{item.serialNumber}</p>
+                            </td>
+                            <td>
+                              <p className="font-medium text-slate-900">{item.opportunityTitle}</p>
+                              <p className="text-xs text-slate-500">{exposureTypeLabel(item.exposureType)}</p>
+                            </td>
+                            <td>{certificateSourceLabel(item.source)}</td>
+                            <td>{dateTime(item.issuedAt)}</td>
+                            <td>
+                              <Status
+                                value={
+                                  item.status === 'ISSUED' || item.status === 'REISSUED'
+                                    ? 'VERIFIED'
+                                    : item.status === 'REVOKED'
+                                      ? 'REJECTED'
+                                      : item.status
+                                }
+                              />
+                            </td>
+                            <td>
+                              <button
+                                type="button"
+                                className={secondary + ' text-xs'}
+                                onClick={() => setSelectedCertificate(item)}
+                              >
+                                Details
+                              </button>
+                            </td>
+                          </tr>
+                        ))
+                        : null}
+                    </Table>
+                    <Pagination
+                      data={{
+                        items: issuedResult.data.items,
+                        page: issuedResult.data.page,
+                        size: issuedResult.data.size,
+                        total: issuedResult.data.totalElements,
+                      }}
+                      onPage={page => setFilters(current => ({ ...current, page }))}
+                    />
+                  </>
+                ) : (
+                  <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-sm text-slate-600">
+                    Issued certificates will appear here once Developer 1 implements industry certificate retrieval.
+                  </div>
+                )}
+              </section>
+            )}
+
+            {subTab === 'issue' && (
+              <div className="grid gap-6 xl:grid-cols-5">
+                <section className={panel + ' space-y-4 p-6 xl:col-span-3'}>
+                  <div>
+                    <h2 className="text-lg font-semibold text-slate-900">Eligible participants</h2>
+                    <p className="mt-1 text-sm text-slate-600">
+                      Review verified attendance, project completion and assessment approvals per participant. Individual issuance prevents duplicate certificates.
+                    </p>
+                  </div>
+
+                  {eligibleResult?.status === 'available' ? (
+                    <>
+                      <Table
+                        headers={[
+                          'Student & college',
+                          'Opportunity & session',
+                          'Completion signals',
+                          'Eligibility',
+                          'Select',
+                        ]}
+                        empty="No participants meet or await eligibility review right now."
+                      >
+                        {eligibleResult.data.items.length > 0
+                          ? eligibleResult.data.items.map(item => (
+                            <tr key={item.participantId}>
+                              <td>
+                                <p className="font-semibold text-slate-900">{item.studentName}</p>
+                                <p className="text-xs text-slate-500">{item.collegeName ?? '—'}</p>
+                              </td>
+                              <td>
+                                <p className="font-medium text-slate-900">{item.opportunityTitle}</p>
+                                <p className="text-xs text-slate-500">
+                                  {exposureTypeLabel(item.exposureType)}
+                                  {item.sessionLabel ? ` · ${item.sessionLabel}` : ''}
+                                </p>
+                              </td>
+                              <td className="space-y-0.5 text-xs text-slate-700">
+                                <p>Attendance: {item.attendanceVerified ? 'Verified' : 'Pending'}</p>
+                                <p>
+                                  Project:{' '}
+                                  {item.projectRequired ? (item.projectCompleted ? 'Completed' : 'Pending') : 'N/A'}
+                                </p>
+                                <p>
+                                  Assessment:{' '}
+                                  {item.assessmentRequired ? (item.assessmentApproved ? 'Approved' : 'Pending') : 'N/A'}
+                                </p>
+                              </td>
+                              <td>
+                                <Status
+                                  value={
+                                    item.eligibilityStatus === 'ELIGIBLE' || item.eligibilityStatus === 'ISSUED'
+                                      ? 'VERIFIED'
+                                      : 'PENDING'
+                                  }
+                                />
+                              </td>
+                              <td>
+                                <button
+                                  type="button"
+                                  disabled={!canIssue || apiUnavailable || item.eligibilityStatus !== 'ELIGIBLE'}
+                                  className={secondary + ' text-xs'}
+                                  onClick={() => {
+                                    setFormValues({
+                                      opportunityId: String(item.opportunityId),
+                                      sessionId: item.sessionId ? String(item.sessionId) : '',
+                                      participantId: String(item.participantId),
+                                      source: 'GENERATED',
+                                      title: `${item.opportunityTitle} Completion Certificate`,
+                                      notes: '',
+                                    })
+                                  }}
+                                >
+                                  {item.eligibilityStatus === 'ISSUED' ? 'Already issued' : 'Select'}
+                                </button>
+                              </td>
+                            </tr>
+                          ))
+                          : null}
+                      </Table>
+                      <Pagination
+                        data={{
+                          items: eligibleResult.data.items,
+                          page: eligibleResult.data.page,
+                          size: eligibleResult.data.size,
+                          total: eligibleResult.data.totalElements,
+                        }}
+                        onPage={page => setFilters(current => ({ ...current, page }))}
+                      />
+                    </>
+                  ) : (
+                    <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-sm text-slate-600">
+                      Eligible participant completion statuses will load from the backend once booking, attendance, assessment and certificate APIs are connected.
+                    </div>
+                  )}
+                </section>
+
+                <section className={panel + ' space-y-4 p-6 xl:col-span-2'}>
+                  <div>
+                    <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900">
+                      <CheckCircle2 size={18} className="text-teal-700" aria-hidden="true" />
+                      Issue individual certificate
+                    </h2>
+                    <p className="mt-1 text-xs text-slate-600">
+                      Bulk issuance is intentionally disabled because individual recipient eligibility and unique serial generation require explicit backend support.
+                    </p>
+                  </div>
+
+                  <form noValidate onSubmit={handleIssueSubmit} className="space-y-4">
+                    <label className="block text-sm">
+                      <span className="mb-1 block font-medium text-slate-800">Opportunity ID *</span>
+                      <input
+                        type="text"
+                        value={formValues.opportunityId}
+                        onChange={event => setFormValues(current => ({ ...current, opportunityId: event.target.value }))}
+                        onBlur={() => setTouched(current => ({ ...current, opportunityId: true }))}
+                        placeholder="Select from eligible list or enter ID"
+                        className={field}
+                      />
+                      {(touched.opportunityId || showErrors) && formErrors.opportunityId && (
+                        <span className="mt-1 block text-xs text-rose-700">{formErrors.opportunityId}</span>
+                      )}
+                    </label>
+
+                    <label className="block text-sm">
+                      <span className="mb-1 block font-medium text-slate-800">Scheduled session ID *</span>
+                      <input
+                        type="text"
+                        value={formValues.sessionId}
+                        onChange={event => setFormValues(current => ({ ...current, sessionId: event.target.value }))}
+                        onBlur={() => setTouched(current => ({ ...current, sessionId: true }))}
+                        placeholder="Session ID"
+                        className={field}
+                      />
+                      {(touched.sessionId || showErrors) && formErrors.sessionId && (
+                        <span className="mt-1 block text-xs text-rose-700">{formErrors.sessionId}</span>
+                      )}
+                    </label>
+
+                    <label className="block text-sm">
+                      <span className="mb-1 block font-medium text-slate-800">Eligible participant ID *</span>
+                      <input
+                        type="text"
+                        value={formValues.participantId}
+                        onChange={event => setFormValues(current => ({ ...current, participantId: event.target.value }))}
+                        onBlur={() => setTouched(current => ({ ...current, participantId: true }))}
+                        placeholder="Booking participant ID"
+                        className={field}
+                      />
+                      {(touched.participantId || showErrors) && formErrors.participantId && (
+                        <span className="mt-1 block text-xs text-rose-700">{formErrors.participantId}</span>
+                      )}
+                    </label>
+
+                    <label className="block text-sm">
+                      <span className="mb-1 block font-medium text-slate-800">Certificate source *</span>
+                      <select
+                        value={formValues.source}
+                        onChange={event =>
+                          setFormValues(current => ({
+                            ...current,
+                            source: event.target.value as CertificateSource,
+                          }))
+                        }
+                        className={field}
+                      >
+                        {CERTIFICATE_SOURCES.map(source => (
+                          <option key={source} value={source}>
+                            {certificateSourceLabel(source)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    {formValues.source === 'UPLOADED' && (
+                      <label className="block text-sm">
+                        <span className="mb-1 block font-medium text-slate-800">Certificate file ({CERTIFICATE_FILE_ACCEPT})</span>
+                        <input type="file" accept={CERTIFICATE_FILE_ACCEPT} disabled className={field + ' disabled:opacity-60'} />
+                        <span className="mt-1 block text-xs text-amber-800">
+                          Uploaded certificate file attachment requires backend object storage support.
+                        </span>
+                      </label>
+                    )}
+
+                    <label className="block text-sm">
+                      <span className="mb-1 block font-medium text-slate-800">Certificate title *</span>
+                      <input
+                        type="text"
+                        value={formValues.title}
+                        onChange={event => setFormValues(current => ({ ...current, title: event.target.value }))}
+                        onBlur={() => setTouched(current => ({ ...current, title: true }))}
+                        placeholder="e.g. Industrial Visit Completion Certificate"
+                        className={field}
+                      />
+                      {(touched.title || showErrors) && formErrors.title && (
+                        <span className="mt-1 block text-xs text-rose-700">{formErrors.title}</span>
+                      )}
+                    </label>
+
+                    <label className="block text-sm">
+                      <span className="mb-1 block font-medium text-slate-800">Issuance remarks (optional)</span>
+                      <textarea
+                        rows={2}
+                        value={formValues.notes}
+                        onChange={event => setFormValues(current => ({ ...current, notes: event.target.value }))}
+                        className={field}
+                      />
+                    </label>
+
+                    <button
+                      type="submit"
+                      disabled={!canIssue || apiUnavailable || issueBusy}
+                      className={button + ' w-full'}
+                    >
+                      {!canIssue
+                        ? 'Industry Admin required to issue'
+                        : apiUnavailable
+                          ? 'Issue unavailable (pending API)'
+                          : issueBusy
+                            ? 'Issuing certificate…'
+                            : 'Issue certificate'}
+                    </button>
+                  </form>
+                </section>
+              </div>
+            )}
+
+            {subTab === 'verify' && <CertificateVerificationPanel initialReference={verifySeed} embedded />}
+          </div>
+        </Loading>
+      )}
+
+      {confirmIssueOpen && (
+        <ConfirmDialog
+          title="Confirm certificate issuance"
+          description={`Issue ${formValues.title.trim()} (${certificateSourceLabel(formValues.source)}) for participant ID ${formValues.participantId}? Once issued, a unique verification serial will be generated by the backend.`}
+          confirmLabel={issueBusy ? 'Issuing…' : 'Confirm issuance'}
+          busy={issueBusy}
+          onClose={() => setConfirmIssueOpen(false)}
+          onConfirm={executeIssue}
+        />
+      )}
+
+      {reissueTarget && (
+        <ConfirmDialog
+          title="Confirm certificate reissue"
+          description={`Reissue certificate ${reissueTarget.serialNumber} for ${reissueTarget.studentName}?`}
+          confirmLabel={mutationBusy ? 'Reissuing…' : 'Confirm reissue'}
+          busy={mutationBusy}
+          onClose={() => setReissueTarget(null)}
+          onConfirm={executeReissue}
+        />
+      )}
+
+      {revokeAction && (
+        <ActionDialog
+          action={revokeAction}
+          close={() => setRevokeAction(null)}
+          completed={() => {
+            setRevokeAction(null)
+            setRevision(value => value + 1)
+          }}
+        />
+      )}
+    </div>
+  )
+}
