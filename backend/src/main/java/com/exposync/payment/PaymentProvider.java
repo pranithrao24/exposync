@@ -2,6 +2,7 @@ package com.exposync.payment;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 
 public interface PaymentProvider {
     boolean isConfigured();
@@ -13,6 +14,11 @@ public interface PaymentProvider {
     String publicKeyId();
 
     ProviderOrder createOrder(long amountMinor, String currency, String receipt, String bookingReference);
+
+    default ProviderOrder createOrderWithNotes(long amountMinor, String currency, String receipt, Map<String, String> notes) {
+        String fallbackRef = notes != null ? notes.values().stream().findFirst().orElse(receipt) : receipt;
+        return createOrder(amountMinor, currency, receipt, fallbackRef);
+    }
 
     ProviderOrder fetchOrder(String orderId);
 

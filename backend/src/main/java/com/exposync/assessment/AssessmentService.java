@@ -816,7 +816,7 @@ public class AssessmentService implements AssessmentOperations {
                 JOIN users u ON u.id = reg.user_id AND u.status = 'ACTIVE' AND u.email_verified_at IS NOT NULL
                 JOIN user_roles ur ON ur.user_id = u.id
                 JOIN roles r ON r.id = ur.role_id
-                WHERE a.id = ? AND (r.code = 'INDUSTRY_ADMIN' OR u.id = a.created_by)
+                WHERE a.id = ? AND (r.code = 'INDUSTRY_ADMIN' OR u.id = a.evaluator_user_id)
                 """).param(assessmentId).query(Long.class).list();
         notifications.emitToUsers(industryRecipients, "ass-rev-" + assessmentId + "-" + decision.name(),
                 NotificationType.ASSESSMENT_RESULT,

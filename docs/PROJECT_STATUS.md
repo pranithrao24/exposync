@@ -541,3 +541,34 @@ The existing overall project completion percentage is unchanged.
 
 Official verified project completion remains **36%** until live migrations and integrated browser acceptance pass.
 
+---
+
+## Phase 9 — Subscription Management and Final Integration Preparation (Isolated Backend Verification)
+
+- **Operator-approved exception**: Limited exception to `AGENTS.md` Rule 19 and `PROTOTYPE_SCOPE.md` release discipline applies exclusively to Phase 9 isolated backend development and integration preparation while Stage 2.4 and Phase 2–8 live acceptance remain pending.
+- Live backend restart, live `V8`–`V15` database migrations, branch merging, and frontend edits were strictly withheld.
+
+### Backend implementation status
+
+- **Subscription Plans & Lifecycle (`com.exposync.subscription`)**: Implemented `subscription_plans` (4 demonstration-only catalog tiers matching `AGENTS.md` Rule 15 free initial access without fabricating org rows), `subscription_plan_features`, `organization_subscriptions` (`uq_org_sub_active`, `uq_org_sub_pending` generated-column uniqueness locks, immutable pricing/quota snapshots), `subscription_transactions`, `subscription_payment_attempts`, and `subscription_status_history`.
+- **Validity, Entitlements & Notifications**: Implemented UTC `Clock`-based calendar validity (`ZonedDateTime.plusMonths`), idempotent boundary `EXPIRED` sync, pre/post-expiration renewal, `FREE_INITIAL_POLICY` entitlement & usage readouts without hard blockers, and deduplicated `NotificationType.SUBSCRIPTION_UPDATE` alerts restricted to active verified org admins (`COLLEGE_ADMIN`/`INDUSTRY_ADMIN`).
+- **Razorpay Test Mode Separation & Webhook Routing**: Added `SubscriptionWebhookRouter` dispatching `POST /api/v1/payments/webhooks/razorpay` cleanly between `BOOKING` (`payment_transactions`) and `SUBSCRIPTION` (`subscription_transactions`) with shared `payment_webhook_events` replay protection and zero new unauthenticated endpoints. Fixed a latent column defect in `AssessmentService.java` (`a.created_by` -> `a.evaluator_user_id` on College review notification lookup).
+- **28 new Phase 9 API endpoints** implemented (`8` Platform Admin, `10` College, `10` Industry; 233 total controller handlers / 235 distinct HTTP method+path mappings backend-wide across 47 controllers).
+
+### Verification evidence
+
+- Clean Maven build (`backend/target` cleared; `130` main Java files, `44` test classes): **296 passed** (`0` failures, `0` errors, `0` skipped — including `SubscriptionControllerTests` (19), `SubscriptionServiceTests` (6), `PaymentServiceTests` (6), `AssessmentServiceTests` (6), and `AuthSecurityTests` (17)).
+- Backend JAR packaging (`backend/target/exposync-0.1.0.jar`): `BUILD SUCCESS`.
+- Disposable MySQL V14 backup, restoration, and record-content comparison: passed.
+- Isolated Flyway V15 migration, V14 preservation, zero fabricated subscriptions, plan/role/concurrency checks, loopback Razorpay checkout & webhook dedupe, booking payment regression, expiration boundary sync, post-expiration credential access, and admin notifications: passed ([verify_v15_subscriptions.py](file:///c:/Users/sajeed/OneDrive/Documents/expo/scripts/verify_v15_subscriptions.py), exit code `0`).
+- **Pending limitations**: Real-money billing, recurring mandates, tax invoices, external Razorpay sandbox checkout (credentials unset), `feature/frontend` stub wiring (`passportService.ts`, `certificateService.ts`, `messageService.ts`, `notificationService.ts`, `reviewService.ts`, `subscriptionService.ts`), deferred modules (`studentService` emergency/safety writes, custom exposure requests, projects, passport share links/PDF), live `V8`–`V15` migrations, live backend restart, and live browser acceptance remain pending.
+
+### Documentation and integration readiness
+
+- Subscription contract & inventory: [SUBSCRIPTION_API_CONTRACT.md](SUBSCRIPTION_API_CONTRACT.md), [BACKEND_API_INVENTORY.md](BACKEND_API_INVENTORY.md)
+- Frontend readiness & runbooks: [FRONTEND_BACKEND_INTEGRATION_CHECKLIST.md](FRONTEND_BACKEND_INTEGRATION_CHECKLIST.md), [FINAL_INTEGRATION_RUNBOOK.md](FINAL_INTEGRATION_RUNBOOK.md), [EXPO_DEMO_CHECKLIST.md](EXPO_DEMO_CHECKLIST.md)
+- Isolated verification: [verify_v15_subscriptions.py](file:///c:/Users/sajeed/OneDrive/Documents/expo/scripts/verify_v15_subscriptions.py)
+- Development branch: `feature/backend` (Phase 9 Git checkpoint)
+
+Official verified project completion remains **36%** until live migrations and integrated browser acceptance pass.
+

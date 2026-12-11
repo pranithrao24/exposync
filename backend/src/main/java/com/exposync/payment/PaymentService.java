@@ -8,6 +8,8 @@ import com.exposync.opportunity.OpportunityModels.PricingType;
 import com.exposync.payment.PaymentModels.*;
 import com.exposync.payment.PaymentProvider.ProviderOrder;
 import com.exposync.payment.PaymentProvider.ProviderPayment;
+import com.exposync.payment.SubscriptionWebhookRouter.WebhookEntityPayload;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.json.JsonParserFactory;
 import org.springframework.context.annotation.Profile;
@@ -70,12 +72,21 @@ public class PaymentService implements PaymentOperations {
     private final PaymentProvider paymentProvider;
     private final TransactionOperations txOps;
     private final NotificationEventSink notifications;
+    private final SubscriptionWebhookRouter subscriptionWebhookRouter;
 
     public PaymentService(
             JdbcClient jdbc,
             PaymentProvider paymentProvider,
             PlatformTransactionManager transactionManager) {
-        this(jdbc, paymentProvider, transactionManager, NotificationEventSink.NOOP);
+        this(jdbc, paymentProvider, transactionManager, NotificationEventSink.NOOP, SubscriptionWebhookRouter.NOOP);
+    }
+
+    public PaymentService(
+            JdbcClient jdbc,
+            PaymentProvider paymentProvider,
+            PlatformTransactionManager transactionManager,
+            NotificationEventSink notifications) {
+        this(jdbc, paymentProvider, transactionManager, notifications, SubscriptionWebhookRouter.NOOP);
     }
 
     @Autowired
@@ -83,13 +94,28 @@ public class PaymentService implements PaymentOperations {
             JdbcClient jdbc,
             PaymentProvider paymentProvider,
             PlatformTransactionManager transactionManager,
-            NotificationEventSink notifications) {
+            NotificationEventSink notifications,
+            ObjectProvider<SubscriptionWebhookRouter> subscriptionWebhookRouter) {
+        this(jdbc, paymentProvider, transactionManager, notifications,
+                subscriptionWebhookRouter == null
+                        ? SubscriptionWebhookRouter.NOOP
+                        : subscriptionWebhookRouter.getIfAvailable(() -> SubscriptionWebhookRouter.NOOP));
+    }
+
+    PaymentService(
+            JdbcClient jdbc,
+            PaymentProvider paymentProvider,
+            PlatformTransactionManager transactionManager,
+            NotificationEventSink notifications,
+            SubscriptionWebhookRouter subscriptionWebhookRouter) {
         this.jdbc = jdbc;
         this.paymentProvider = paymentProvider;
         TransactionTemplate template = new TransactionTemplate(transactionManager);
         template.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
         this.txOps = template;
         this.notifications = notifications == null ? NotificationEventSink.NOOP : notifications;
+        this.subscriptionWebhookRouter = subscriptionWebhookRouter == null
+                ? SubscriptionWebhookRouter.NOOP : subscriptionWebhookRouter;
     }
 
     PaymentService(JdbcClient jdbc, PaymentProvider paymentProvider) {
@@ -101,6 +127,7 @@ public class PaymentService implements PaymentOperations {
         this.paymentProvider = paymentProvider;
         this.txOps = TransactionOperations.withoutTransaction();
         this.notifications = notifications == null ? NotificationEventSink.NOOP : notifications;
+        this.subscriptionWebhookRouter = SubscriptionWebhookRouter.NOOP;
     }
 
     // -------------------------------------------------------------------------
@@ -491,9 +518,25 @@ public class PaymentService implements PaymentOperations {
                 .query((r, n) -> new OrderLookup(r.getLong("id"), r.getLong("booking_id"), r.getLong("college_id")))
                 .optional().orElse(null);
         if (lookup == null) {
+            if (!"BOOKING".equalsIgnoreCase(entity.referenceType())) {
+                Optional<WebhookProcessResult> subResult = subscriptionWebhookRouter.handleSubscriptionWebhook(
+                        eventId, eventType,
+                        new WebhookEntityPayload(entity.paymentId(), entity.orderId(), entity.amountMinor(),
+                                entity.currency(), entity.status(), entity.errorDescription(), entity.referenceType()));
+                if (subResult.isPresent()) {
+                    markWebhookStatus(webhookRowId, subResult.get().processingStatus());
+                    return subResult.get();
+                }
+            }
             markWebhookStatus(webhookRowId, "UNMATCHED");
             return new WebhookProcessResult(eventId, eventType, "UNMATCHED",
                     null, null, null, null, false);
+        }
+
+        if ("SUBSCRIPTION".equalsIgnoreCase(entity.referenceType())) {
+            markWebhookStatus(webhookRowId, "UNMATCHED");
+            return new WebhookProcessResult(eventId, eventType, "UNMATCHED",
+                    lookup.paymentId(), lookup.bookingId(), null, null, false);
         }
 
         // Canonical lock hierarchy: bookings -> payment_transactions
@@ -946,24 +989,29 @@ public class PaymentService implements PaymentOperations {
     private static WebhookPaymentPayload extractWebhookEntity(Map<String, Object> root) {
         Object payloadObj = root.get("payload");
         if (!(payloadObj instanceof Map<?, ?> payloadMap)) {
-            return new WebhookPaymentPayload(null, null, null, null, null, null);
+            return new WebhookPaymentPayload(null, null, null, null, null, null, null);
         }
         Object paymentObj = payloadMap.get("payment");
         if (!(paymentObj instanceof Map<?, ?> paymentMap)) {
-            return new WebhookPaymentPayload(null, null, null, null, null, null);
+            return new WebhookPaymentPayload(null, null, null, null, null, null, null);
         }
         Object entityObj = paymentMap.get("entity");
         if (!(entityObj instanceof Map<?, ?> entityMap)) {
-            return new WebhookPaymentPayload(null, null, null, null, null, null);
+            return new WebhookPaymentPayload(null, null, null, null, null, null, null);
         }
         Map<String, Object> entity = (Map<String, Object>) entityMap;
+        String referenceType = null;
+        if (entity.get("notes") instanceof Map<?, ?> notesMap) {
+            referenceType = optionalText(notesMap.get("referenceType"), 32);
+        }
         return new WebhookPaymentPayload(
                 optionalText(entity.get("id"), 120),
                 optionalText(entity.get("order_id"), 120),
                 longField(entity.get("amount")),
                 optionalText(entity.get("currency"), 8),
                 optionalText(entity.get("status"), 32),
-                optionalText(entity.get("error_description"), 500));
+                optionalText(entity.get("error_description"), 500),
+                referenceType);
     }
 
     private static Long longField(Object value) {
@@ -1150,5 +1198,6 @@ public class PaymentService implements PaymentOperations {
             String failureReason, boolean reconciliationRequired, String reconciliationReason,
             String initiatedByName, String verifiedAt, String settledAt, String createdAt, String updatedAt) {}
     private record WebhookPaymentPayload(
-            String paymentId, String orderId, Long amountMinor, String currency, String status, String errorDescription) {}
+            String paymentId, String orderId, Long amountMinor, String currency, String status,
+            String errorDescription, String referenceType) {}
 }

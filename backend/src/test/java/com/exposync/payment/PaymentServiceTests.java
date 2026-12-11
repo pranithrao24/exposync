@@ -290,6 +290,53 @@ class PaymentServiceTests {
                 () -> service.retryCollegePayment(30L, 71L, "Retry over authorized order"));
     }
 
+    @Test
+    @SuppressWarnings("unchecked")
+    void rejectsSpoofedSubscriptionNoteTargetingAuthoritativeBookingOrder() throws Exception {
+        JdbcClient jdbc = mock(JdbcClient.class);
+        JdbcClient.StatementSpec spec = mock(JdbcClient.StatementSpec.class);
+        when(jdbc.sql(anyString())).thenReturn(spec);
+        when(spec.param(any())).thenReturn(spec);
+        when(spec.params(any(Object[].class))).thenReturn(spec);
+        when(spec.update()).thenReturn(1);
+
+        JdbcClient.MappedQuerySpec<Long> longQuery = mock(JdbcClient.MappedQuerySpec.class);
+        when(longQuery.single()).thenReturn(99L);
+        when(spec.query(Long.class)).thenReturn(longQuery);
+
+        when(spec.query(any(RowMapper.class))).thenAnswer(inv -> {
+            JdbcClient.MappedQuerySpec<Object> q = mock(JdbcClient.MappedQuerySpec.class);
+            ResultSet lookupRs = mock(ResultSet.class);
+            when(lookupRs.getLong("id")).thenReturn(71L);
+            when(lookupRs.getLong("booking_id")).thenReturn(41L);
+            when(lookupRs.getLong("college_id")).thenReturn(3L);
+            RowMapper<Object> mapper = inv.getArgument(0);
+            when(q.optional()).thenAnswer(ignored -> Optional.of(mapper.mapRow(lookupRs, 0)));
+            return q;
+        });
+
+        PaymentProvider provider = mock(PaymentProvider.class);
+        when(provider.providerCode()).thenReturn("RAZORPAY_TEST");
+        when(provider.verifyWebhookSignature(any(byte[].class), eq("valid"))).thenReturn(true);
+
+        SubscriptionWebhookRouter subRouter = mock(SubscriptionWebhookRouter.class);
+        var service = new PaymentService(
+                jdbc,
+                provider,
+                mock(org.springframework.transaction.PlatformTransactionManager.class),
+                com.exposync.notification.NotificationEventSink.NOOP,
+                subRouter);
+        String spoofPayload = """
+                {"event":"payment.captured","payload":{"payment":{"entity":{
+                "id":"pay_spoof","order_id":"order_booking_41","amount":100000,"currency":"INR",
+                "status":"captured","notes":{"referenceType":"SUBSCRIPTION"}}}}}
+                """;
+        WebhookProcessResult result = service.processRazorpayWebhook("evt_spoof", "valid", spoofPayload);
+        assertThat(result.processingStatus()).isEqualTo("UNMATCHED");
+        assertThat(result.bookingStatus()).isNull();
+        verifyNoInteractions(subRouter);
+    }
+
     private static ResultSet fullMockResultSet() throws Exception {
         ResultSet rs = mock(ResultSet.class);
         when(rs.getLong("college_id")).thenReturn(3L);
