@@ -15,9 +15,11 @@ import type { Action } from '../../pages/admin/AdminComponents'
 import { dateTime } from '../../pages/admin/adminData'
 import {
   cancelBooking,
+  getStudentBooking,
   listApprovedParticipationRequestsForBooking,
   listStudentBookings,
 } from '../../services/bookingService'
+import { formatApiError } from '../../services/serviceHelpers'
 import { BOOKING_STATUSES, PAYMENT_STATUSES } from '../../types/booking'
 import type {
   Booking,
@@ -116,8 +118,22 @@ export default function StudentBookingPanel({
   const bookings = pageData?.items ?? []
   const approvedRequests = approvedService?.status === 'available' ? approvedService.data : []
 
+  async function openBookingDetails(item: Booking) {
+    setSelectedBooking(item)
+    setNotice('')
+    try {
+      const fresh = await getStudentBooking(item.id)
+      setSelectedBooking(fresh)
+    } catch (failure) {
+      setNotice(formatApiError(failure, 'Loaded cached booking summary.'))
+    }
+  }
+
   if (selectedBooking) {
-    const canCancel = ['DRAFT', 'REQUESTED', 'APPROVED'].includes(selectedBooking.bookingStatus) && !apiUnavailable
+    const canCancel =
+      selectedBooking.participantCount === 1
+      && ['REQUESTED', 'APPROVED'].includes(selectedBooking.bookingStatus)
+      && !apiUnavailable
     return (
       <div className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -275,7 +291,7 @@ export default function StudentBookingPanel({
               <td><Status value={item.bookingStatus} /></td>
               <td><Status value={item.paymentStatus} /></td>
               <td>
-                <button type="button" className={secondary} onClick={() => setSelectedBooking(item)}>
+                <button type="button" className={secondary} onClick={() => void openBookingDetails(item)}>
                   Details
                 </button>
               </td>

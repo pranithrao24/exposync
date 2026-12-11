@@ -18,9 +18,17 @@ export type BookingStatus =
   | 'EXPIRED'
   | 'CANCELLED'
 
-/**
- * Provisional payment statuses aligned with simulated college-managed payment settlement.
- */
+export type BookingDecisionAction = 'APPROVE' | 'CONFIRM' | 'REJECT'
+
+export type BookingHistoryEntry = {
+  id: number
+  actorId: number
+  actorName: string
+  fromStatus: string | null
+  toStatus: string
+  reason: string | null
+  occurredAt: string
+}
 export type PaymentStatus =
   | 'NOT_REQUIRED'
   | 'PENDING'
@@ -99,6 +107,9 @@ export type Booking = {
   safetyNotes: string | null
   additionalRequirements: string | null
   approvedParticipationRequestId?: number | null
+  decisionReason?: string | null
+  decisionAt?: string | null
+  statusHistory?: BookingHistoryEntry[]
   createdAt: string
   updatedAt: string
 }
@@ -111,6 +122,8 @@ export type CollegeBookingFormValues = {
   participantCount: string
   selectedStudentIds: number[]
   additionalRequirements: string
+  approvedParticipationRequestId?: string
+  submitImmediately: boolean
   reviewConfirmed: boolean
 }
 
@@ -138,6 +151,8 @@ export const DEFAULT_COLLEGE_BOOKING_FORM: CollegeBookingFormValues = {
   participantCount: '1',
   selectedStudentIds: [],
   additionalRequirements: '',
+  approvedParticipationRequestId: '',
+  submitImmediately: true,
   reviewConfirmed: false,
 }
 
@@ -154,10 +169,20 @@ export function validateCollegeBookingForm(
     hasDepartmentOptions: boolean
     remainingSessionCapacity: number | null
   },
-): FieldErrors<Record<Exclude<keyof CollegeBookingFormValues, 'selectedStudentIds'>, string>> & {
+): FieldErrors<
+  Record<
+    Exclude<keyof CollegeBookingFormValues, 'selectedStudentIds' | 'submitImmediately' | 'approvedParticipationRequestId'>,
+    string
+  >
+> & {
   selectedStudentIds?: string
 } {
-  const errors: FieldErrors<Record<Exclude<keyof CollegeBookingFormValues, 'selectedStudentIds'>, string>> & {
+  const errors: FieldErrors<
+    Record<
+      Exclude<keyof CollegeBookingFormValues, 'selectedStudentIds' | 'submitImmediately' | 'approvedParticipationRequestId'>,
+      string
+    >
+  > & {
     selectedStudentIds?: string
   } = {}
 

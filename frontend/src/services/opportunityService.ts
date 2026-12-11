@@ -1,4 +1,3 @@
-import axios from 'axios'
 import { authorized } from '../context/authSession'
 import type {
   Opportunity,
@@ -8,24 +7,12 @@ import type {
   OpportunityFormValues,
   OpportunityPage,
   OpportunitySession,
+  OpportunityStatus,
   ServiceResult,
   SessionFormValues,
+  SessionState,
 } from '../types/opportunity'
-
-function buildQuery(params: Record<string, string | number | undefined | null>): string {
-  const query = new URLSearchParams()
-  for (const [key, value] of Object.entries(params)) {
-    if (value !== undefined && value !== null && String(value) !== '') {
-      query.set(key, String(value))
-    }
-  }
-  const encoded = query.toString()
-  return encoded ? `?${encoded}` : ''
-}
-
-function isEndpointUnavailable(failure: unknown): boolean {
-  return axios.isAxiosError(failure) && (failure.response?.status === 404 || failure.response?.status === 501)
-}
+import { buildApiQuery, isServiceUnavailableError } from './serviceHelpers'
 
 function toOpportunityPayload(values: OpportunityFormValues) {
   return {
@@ -60,7 +47,7 @@ export async function listIndustryOpportunities(
   filters: OpportunityFilterParams,
 ): Promise<ServiceResult<OpportunityPage>> {
   try {
-    const query = buildQuery({
+    const query = buildApiQuery({
       search: filters.search.trim(),
       exposureType: filters.exposureType,
       status: filters.status,
@@ -71,7 +58,7 @@ export async function listIndustryOpportunities(
     const data = await authorized<OpportunityPage>('get', `/industry/opportunities${query}`)
     return { status: 'available', data }
   } catch (failure) {
-    if (isEndpointUnavailable(failure)) {
+    if (isServiceUnavailableError(failure)) {
       return {
         status: 'unavailable',
         reason: 'Industry Opportunity endpoints are not reachable on the current backend instance.',
@@ -81,6 +68,12 @@ export async function listIndustryOpportunities(
   }
 }
 
+export async function getIndustryOpportunity(
+  opportunityId: number,
+): Promise<Opportunity> {
+  return authorized<Opportunity>('get', `/industry/opportunities/${opportunityId}`)
+}
+
 export async function createIndustryOpportunity(
   values: OpportunityFormValues,
 ): Promise<ServiceResult<Opportunity>> {
@@ -88,7 +81,7 @@ export async function createIndustryOpportunity(
     const data = await authorized<Opportunity>('post', '/industry/opportunities', toOpportunityPayload(values))
     return { status: 'available', data }
   } catch (failure) {
-    if (isEndpointUnavailable(failure)) {
+    if (isServiceUnavailableError(failure)) {
       return {
         status: 'unavailable',
         reason: 'Creating opportunities is unavailable on the current backend instance.',
@@ -110,7 +103,7 @@ export async function updateIndustryOpportunity(
     )
     return { status: 'available', data }
   } catch (failure) {
-    if (isEndpointUnavailable(failure)) {
+    if (isServiceUnavailableError(failure)) {
       return {
         status: 'unavailable',
         reason: 'Updating opportunities is unavailable on the current backend instance.',
@@ -118,6 +111,13 @@ export async function updateIndustryOpportunity(
     }
     throw failure
   }
+}
+
+export async function updateIndustryOpportunityStatus(
+  opportunityId: number,
+  status: OpportunityStatus,
+): Promise<Opportunity> {
+  return authorized<Opportunity>('patch', `/industry/opportunities/${opportunityId}/status`, { status })
 }
 
 export async function listOpportunitySessions(
@@ -130,7 +130,7 @@ export async function listOpportunitySessions(
     const data = await authorized<OpportunitySession[]>('get', path)
     return { status: 'available', data }
   } catch (failure) {
-    if (isEndpointUnavailable(failure)) {
+    if (isServiceUnavailableError(failure)) {
       return {
         status: 'unavailable',
         reason: 'Opportunity Sessions endpoints are not reachable on the current backend instance.',
@@ -152,7 +152,7 @@ export async function createOpportunitySession(
     )
     return { status: 'available', data }
   } catch (failure) {
-    if (isEndpointUnavailable(failure)) {
+    if (isServiceUnavailableError(failure)) {
       return {
         status: 'unavailable',
         reason: 'Creating scheduled sessions is unavailable on the current backend instance.',
@@ -175,7 +175,7 @@ export async function updateOpportunitySession(
     )
     return { status: 'available', data }
   } catch (failure) {
-    if (isEndpointUnavailable(failure)) {
+    if (isServiceUnavailableError(failure)) {
       return {
         status: 'unavailable',
         reason: 'Updating scheduled sessions is unavailable on the current backend instance.',
@@ -185,12 +185,24 @@ export async function updateOpportunitySession(
   }
 }
 
+export async function updateOpportunitySessionStatus(
+  opportunityId: number,
+  sessionId: number,
+  state: SessionState,
+): Promise<OpportunitySession> {
+  return authorized<OpportunitySession>(
+    'patch',
+    `/industry/opportunities/${opportunityId}/sessions/${sessionId}/status`,
+    { state },
+  )
+}
+
 export async function listPublishedOpportunities(
   portal: 'student' | 'college',
   filters: OpportunityDiscoveryFilters,
 ): Promise<ServiceResult<OpportunityPage>> {
   try {
-    const query = buildQuery({
+    const query = buildApiQuery({
       search: filters.search.trim(),
       exposureType: filters.exposureType,
       location: filters.location.trim(),
@@ -205,7 +217,7 @@ export async function listPublishedOpportunities(
     const data = await authorized<OpportunityPage>('get', `/${portal}/opportunities${query}`)
     return { status: 'available', data }
   } catch (failure) {
-    if (isEndpointUnavailable(failure)) {
+    if (isServiceUnavailableError(failure)) {
       return {
         status: 'unavailable',
         reason: 'Opportunity Discovery endpoints are not reachable on the current backend instance.',
@@ -223,7 +235,7 @@ export async function getPublishedOpportunityDetails(
     const data = await authorized<OpportunityDetails>('get', `/${portal}/opportunities/${opportunityId}`)
     return { status: 'available', data }
   } catch (failure) {
-    if (isEndpointUnavailable(failure)) {
+    if (isServiceUnavailableError(failure)) {
       return {
         status: 'unavailable',
         reason: 'Opportunity details are unavailable on the current backend instance.',
@@ -241,8 +253,7 @@ export async function requestStudentParticipation(
   void sessionId
   return {
     status: 'unavailable',
-    reason:
-      'Student participation requests are disabled until the Participation Request API is implemented.',
+    reason: 'Use StudentParticipationPanel to submit participation requests with reason and acknowledgements.',
   }
 }
 
@@ -254,7 +265,6 @@ export async function createCollegeBookingDraft(
   void sessionId
   return {
     status: 'unavailable',
-    reason:
-      'College booking creation is disabled until the College Booking API is implemented.',
+    reason: 'Use CollegeBookingPanel to configure and submit college bookings.',
   }
 }

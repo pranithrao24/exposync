@@ -1,33 +1,80 @@
-import type { Booking, PaymentStatus } from './booking'
+import type { Booking, BookingStatus, PaymentStatus } from './booking'
+import type { PricingType } from './opportunity'
 
 export type PaymentServiceResult<T> =
   | { status: 'available'; data: T }
   | { status: 'unavailable'; reason: string }
 
-/**
- * Prototype payment model aligned with PROTOTYPE_SCOPE.md and AGENTS.md rule 8:
- * college-managed simulated settlement only; no real card, CVV, bank or UPI PIN data.
- */
-export type SimulatedPaymentMethod = 'COLLEGE_SIMULATED_SETTLEMENT'
-
-export type SimulatedPaymentRecord = {
+export type PaymentAttemptEntry = {
   id: number
+  attemptNumber: number
+  eventType: string
+  status: PaymentStatus
+  providerOrderId: string | null
+  providerPaymentId: string | null
+  details: string | null
+  occurredAt: string
+}
+
+export type PaymentRecord = {
+  id: number
+  paymentReference?: string
   bookingId: number
   bookingReference: string
   opportunityTitle: string
+  industryId?: number
   industryName: string | null
+  collegeId?: number
+  collegeName?: string | null
   participantCount: number
   perParticipantFee: number
   totalAmount: number
+  amountMinor?: number
   currency: string
+  bookingStatus?: BookingStatus
   paymentStatus: PaymentStatus
-  paymentMethod: SimulatedPaymentMethod
+  provider?: string
+  providerKeyId?: string | null
+  providerOrderId?: string | null
+  providerPaymentId?: string | null
   transactionReference: string | null
+  attemptNumber?: number
+  acknowledgementNote?: string | null
   failureReason: string | null
-  simulated: true
+  reconciliationRequired?: boolean
+  reconciliationReason?: string | null
+  testMode?: boolean
   initiatedByName: string | null
+  verifiedAt?: string | null
   createdAt: string
   settledAt: string | null
+  updatedAt?: string
+  attempts?: PaymentAttemptEntry[]
+}
+
+export type SimulatedPaymentRecord = PaymentRecord
+
+export type BookingPaymentSummary = {
+  bookingId: number
+  bookingReference: string
+  opportunityTitle: string
+  pricingType: PricingType
+  participantCount: number
+  perParticipantFee: number
+  totalAmount: number
+  amountMinor: number
+  currency: string
+  bookingStatus: BookingStatus
+  paymentStatus: PaymentStatus
+  paymentAllowed: boolean
+  providerConfigured: boolean
+  latestTransaction: PaymentRecord | null
+}
+
+export type PaymentVerifyInput = {
+  providerOrderId: string
+  providerPaymentId: string
+  providerSignature: string
 }
 
 export type PaymentFilterParams = {
@@ -38,7 +85,7 @@ export type PaymentFilterParams = {
 }
 
 export type PaymentPage = {
-  items: SimulatedPaymentRecord[]
+  items: PaymentRecord[]
   total: number
   page: number
   size: number

@@ -1,47 +1,132 @@
+import axios from 'axios'
+import { authorized } from '../context/authSession'
 import type {
+  BookingPaymentSummary,
   PaymentFilterParams,
   PaymentPage,
+  PaymentRecord,
   PaymentServiceResult,
-  SimulatedPaymentRecord,
+  PaymentVerifyInput,
 } from '../types/payment'
+import { buildApiQuery, isServiceUnavailableError } from './serviceHelpers'
 
-const PENDING_PAYMENT_API =
-  'Simulated Payment backend endpoints are not available yet on origin/feature/backend. Payment history, simulated settlement and receipts remain disabled until Developer 1 implements them.'
-
+/**
+ * Confirmed backend API: GET /api/v1/{student|college|industry}/payments (PaymentControllers).
+ */
 export async function listSimulatedPayments(
-  portal: 'student' | 'college',
+  portal: 'student' | 'college' | 'industry',
   filters: PaymentFilterParams,
 ): Promise<PaymentServiceResult<PaymentPage>> {
-  void portal
-  void filters
-  return {
-    status: 'unavailable',
-    reason: PENDING_PAYMENT_API,
+  try {
+    const query = buildApiQuery({
+      search: filters.search.trim(),
+      status: filters.status,
+      page: filters.page,
+      size: filters.size,
+    })
+    const data = await authorized<PaymentPage>('get', `/${portal}/payments${query}`)
+    return { status: 'available', data }
+  } catch (failure) {
+    if (isServiceUnavailableError(failure)) {
+      return {
+        status: 'unavailable',
+        reason: 'Payment history endpoints are not reachable on the current backend instance.',
+      }
+    }
+    throw failure
   }
 }
 
+/**
+ * Confirmed backend API: GET /api/v1/{student|college|industry}/bookings/{bookingId}/payment.
+ */
+export async function getBookingPaymentSummary(
+  portal: 'student' | 'college' | 'industry',
+  bookingId: number,
+): Promise<BookingPaymentSummary> {
+  return authorized<BookingPaymentSummary>('get', `/${portal}/bookings/${bookingId}/payment`)
+}
+
+/**
+ * Confirmed backend API: POST /api/v1/college/bookings/{bookingId}/payments/initiate (CollegePaymentController.java).
+ */
 export async function initiateSimulatedPayment(
   bookingId: number,
   acknowledgementNote: string,
-): Promise<PaymentServiceResult<SimulatedPaymentRecord>> {
-  void bookingId
-  void acknowledgementNote
-  return {
-    status: 'unavailable',
-    reason:
-      'Simulated payment settlement is disabled until Developer 1 implements the Simulated Payment API.',
+): Promise<PaymentServiceResult<PaymentRecord>> {
+  try {
+    const data = await authorized<PaymentRecord>(
+      'post',
+      `/college/bookings/${bookingId}/payments/initiate`,
+      { acknowledgementNote: acknowledgementNote.trim() || null },
+    )
+    return { status: 'available', data }
+  } catch (failure) {
+    if (isServiceUnavailableError(failure)) {
+      return {
+        status: 'unavailable',
+        reason: 'Payment initiation endpoint is unavailable on the current backend instance.',
+      }
+    }
+    if (axios.isAxiosError(failure) && failure.response?.status === 503) {
+      return {
+        status: 'unavailable',
+        reason: 'Razorpay Test Mode credentials are not configured on the backend host (HTTP 503).',
+      }
+    }
+    throw failure
   }
 }
 
+/**
+ * Confirmed backend API: POST /api/v1/college/payments/{id}/verify (CollegePaymentController.java).
+ */
+export async function verifyCollegePayment(
+  paymentId: number,
+  input: PaymentVerifyInput,
+): Promise<PaymentRecord> {
+  return authorized<PaymentRecord>('post', `/college/payments/${paymentId}/verify`, input)
+}
+
+/**
+ * Confirmed backend API: POST /api/v1/college/payments/{id}/fail (CollegePaymentController.java).
+ */
+export async function markCollegePaymentFailed(
+  paymentId: number,
+  failureReason?: string,
+): Promise<PaymentRecord> {
+  return authorized<PaymentRecord>('post', `/college/payments/${paymentId}/fail`, {
+    failureReason: failureReason?.trim() || null,
+  })
+}
+
+/**
+ * Confirmed backend API: POST /api/v1/college/payments/{id}/retry (CollegePaymentController.java).
+ */
 export async function retrySimulatedPayment(
   paymentId: number,
   bookingId: number,
-): Promise<PaymentServiceResult<SimulatedPaymentRecord>> {
-  void paymentId
+  acknowledgementNote?: string,
+): Promise<PaymentServiceResult<PaymentRecord>> {
   void bookingId
-  return {
-    status: 'unavailable',
-    reason:
-      'Retrying simulated payments is disabled until Developer 1 implements the Simulated Payment API.',
+  try {
+    const data = await authorized<PaymentRecord>('post', `/college/payments/${paymentId}/retry`, {
+      acknowledgementNote: acknowledgementNote?.trim() || null,
+    })
+    return { status: 'available', data }
+  } catch (failure) {
+    if (isServiceUnavailableError(failure)) {
+      return {
+        status: 'unavailable',
+        reason: 'Retrying payments is unavailable on the current backend instance.',
+      }
+    }
+    if (axios.isAxiosError(failure) && failure.response?.status === 503) {
+      return {
+        status: 'unavailable',
+        reason: 'Razorpay Test Mode credentials are not configured on the backend host (HTTP 503).',
+      }
+    }
+    throw failure
   }
 }

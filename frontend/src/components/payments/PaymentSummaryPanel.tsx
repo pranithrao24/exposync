@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { CreditCard, Receipt, RefreshCw, ShieldAlert } from 'lucide-react'
+import { CreditCard, Receipt, RefreshCw, ShieldAlert, XCircle } from 'lucide-react'
 import {
   Filters,
   Loading,
@@ -15,18 +15,24 @@ import {
 } from '../../pages/admin/AdminComponents'
 import { dateTime } from '../../pages/admin/adminData'
 import {
+  getBookingPaymentSummary,
   initiateSimulatedPayment,
   listSimulatedPayments,
+  markCollegePaymentFailed,
   retrySimulatedPayment,
+  verifyCollegePayment,
 } from '../../services/paymentService'
+import { formatApiError } from '../../services/serviceHelpers'
 import { PAYMENT_STATUSES } from '../../types/booking'
 import type { Booking } from '../../types/booking'
 import { canInitiateSimulatedPayment } from '../../types/payment'
 import type {
+  BookingPaymentSummary,
   PaymentFilterParams,
   PaymentPage,
+  PaymentRecord,
   PaymentServiceResult,
-  SimulatedPaymentRecord,
+  PaymentVerifyInput,
 } from '../../types/payment'
 
 const DEFAULT_FILTERS: PaymentFilterParams = {
@@ -49,20 +55,29 @@ function PendingNotice({ message }: { message: string }) {
 }
 
 function usePaymentsData(
-  mode: 'student' | 'college',
+  mode: 'student' | 'college' | 'industry',
+  bookingId: number | null,
   filters: PaymentFilterParams,
   revision: number,
 ) {
-  const [data, setData] = useState<PaymentServiceResult<PaymentPage> | undefined>(undefined)
+  const [data, setData] = useState<{
+    list: PaymentServiceResult<PaymentPage>
+    bookingSummary: BookingPaymentSummary | null
+  } | undefined>(undefined)
   const [failed, setFailed] = useState(false)
   const [retryCount, setRetryCount] = useState(0)
 
   useEffect(() => {
     let active = true
-    listSimulatedPayments(mode, filters)
-      .then(response => {
+    Promise.all([
+      listSimulatedPayments(mode, filters),
+      bookingId !== null
+        ? getBookingPaymentSummary(mode, bookingId).catch(() => null)
+        : Promise.resolve(null),
+    ])
+      .then(([list, bookingSummary]) => {
         if (!active) return
-        setData(response)
+        setData({ list, bookingSummary })
         setFailed(false)
       })
       .catch(() => {
@@ -72,7 +87,7 @@ function usePaymentsData(
     return () => {
       active = false
     }
-  }, [mode, filters, revision, retryCount])
+  }, [mode, bookingId, filters, revision, retryCount])
 
   return {
     data,
@@ -91,7 +106,7 @@ export default function PaymentSummaryPanel({
   selectedBooking = null,
   onClearBooking,
 }: {
-  mode: 'student' | 'college'
+  mode: 'student' | 'college' | 'industry'
   canSettlePayments: boolean
   selectedBooking?: Booking | null
   onClearBooking?: () => void
@@ -102,62 +117,148 @@ export default function PaymentSummaryPanel({
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState('')
-  const [actionSuccess, setActionSuccess] = useState('')
-  const [receiptRecord, setReceiptRecord] = useState<SimulatedPaymentRecord | null>(null)
+  const [actionStatus, setActionStatus] = useState('')
+  const [activeTransaction, setActiveTransaction] = useState<PaymentRecord | null>(null)
+  const [receiptRecord, setReceiptRecord] = useState<PaymentRecord | null>(null)
+  const [verifyInput, setVerifyInput] = useState<PaymentVerifyInput>({
+    providerOrderId: '',
+    providerPaymentId: '',
+    providerSignature: '',
+  })
 
-  const paymentResult = usePaymentsData(mode, filters, revision)
-  const serviceResponse = paymentResult.data
+  const paymentResult = usePaymentsData(mode, selectedBooking?.id ?? null, filters, revision)
+  const serviceResponse = paymentResult.data?.list
+  const bookingSummary = paymentResult.data?.bookingSummary ?? null
   const apiUnavailable = serviceResponse?.status === 'unavailable'
   const pageData = serviceResponse?.status === 'available' ? serviceResponse.data : null
   const payments = pageData?.items ?? []
 
-  const bookingEligible = Boolean(selectedBooking && canInitiateSimulatedPayment(selectedBooking))
-  const settleDisabled =
+  const currentTransaction = activeTransaction ?? bookingSummary?.latestTransaction ?? null
+  const authoritativeAllowed = bookingSummary
+    ? bookingSummary.paymentAllowed
+    : Boolean(selectedBooking && canInitiateSimulatedPayment(selectedBooking))
+  const providerConfigured = bookingSummary ? bookingSummary.providerConfigured : true
+  const initiateDisabled =
     !canSettlePayments
     || apiUnavailable
     || busy
     || !selectedBooking
-    || !bookingEligible
+    || !authoritativeAllowed
+    || !providerConfigured
     || !acknowledged
 
-  async function handleSimulatePayment(event: FormEvent<HTMLFormElement>) {
+  async function handleInitiateOrder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (settleDisabled || !selectedBooking) return
+    if (initiateDisabled || !selectedBooking) return
     setBusy(true)
     setActionError('')
-    setActionSuccess('')
+    setActionStatus('')
     try {
       const response = await initiateSimulatedPayment(selectedBooking.id, note.trim())
       if (response.status === 'unavailable') {
         setActionError(response.reason)
         return
       }
-      setReceiptRecord(response.data)
-      setActionSuccess('Simulated payment recorded.')
+      const record = response.data
+      setActiveTransaction(record)
+      setVerifyInput({
+        providerOrderId: record.providerOrderId ?? '',
+        providerPaymentId: '',
+        providerSignature: '',
+      })
+      if (record.paymentStatus === 'SUCCEEDED') {
+        setReceiptRecord(record)
+        setActionStatus('Payment verified and settled.')
+      } else {
+        setActionStatus(
+          `Test payment order initiated (status: ${record.paymentStatus}). Booking remains APPROVED until backend checkout verification or webhook capture completes.`,
+        )
+      }
       setRevision(value => value + 1)
-    } catch {
-      setActionError('Simulated payment could not be processed. Review the booking status and try again.')
+    } catch (failure) {
+      setActionError(
+        formatApiError(failure, 'Payment initiation could not be completed. Review booking status and try again.'),
+      )
     } finally {
       setBusy(false)
     }
   }
 
-  async function handleRetry(record: SimulatedPaymentRecord) {
+  async function handleVerifyCheckout(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!canSettlePayments || !currentTransaction || busy) return
+    if (
+      !verifyInput.providerOrderId.trim()
+      || !verifyInput.providerPaymentId.trim()
+      || !verifyInput.providerSignature.trim()
+    ) {
+      setActionError('Enter providerOrderId, providerPaymentId, and providerSignature from Razorpay Test Checkout.')
+      return
+    }
+    setBusy(true)
+    setActionError('')
+    setActionStatus('')
+    try {
+      const verified = await verifyCollegePayment(currentTransaction.id, {
+        providerOrderId: verifyInput.providerOrderId.trim(),
+        providerPaymentId: verifyInput.providerPaymentId.trim(),
+        providerSignature: verifyInput.providerSignature.trim(),
+      })
+      setActiveTransaction(verified)
+      if (verified.paymentStatus === 'SUCCEEDED') {
+        setReceiptRecord(verified)
+        setActionStatus('Payment signature and capture verified by backend. Booking transitioned to CONFIRMED.')
+      } else {
+        setActionStatus(`Payment status updated: ${verified.paymentStatus}.`)
+      }
+      setRevision(value => value + 1)
+    } catch (failure) {
+      setActionError(formatApiError(failure, 'Payment verification failed. Check checkout signature and status.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleMarkFailed(paymentId: number) {
+    if (!canSettlePayments || busy) return
+    setBusy(true)
+    setActionError('')
+    setActionStatus('')
+    try {
+      const updated = await markCollegePaymentFailed(paymentId, 'Checkout cancelled or failed by operator.')
+      setActiveTransaction(updated)
+      setActionStatus('Payment marked FAILED. You may initiate a retry attempt.')
+      setRevision(value => value + 1)
+    } catch (failure) {
+      setActionError(formatApiError(failure, 'Could not mark payment as failed.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleRetry(record: PaymentRecord) {
     if (!canSettlePayments || apiUnavailable || busy) return
     setBusy(true)
     setActionError('')
-    setActionSuccess('')
+    setActionStatus('')
     try {
-      const response = await retrySimulatedPayment(record.id, record.bookingId)
+      const response = await retrySimulatedPayment(record.id, record.bookingId, note.trim())
       if (response.status === 'unavailable') {
         setActionError(response.reason)
         return
       }
-      setReceiptRecord(response.data)
-      setActionSuccess('Simulated payment retry completed.')
+      setActiveTransaction(response.data)
+      setVerifyInput({
+        providerOrderId: response.data.providerOrderId ?? '',
+        providerPaymentId: '',
+        providerSignature: '',
+      })
+      setActionStatus(
+        `Retry payment order initiated (attempt #${response.data.attemptNumber ?? 2}, status: ${response.data.paymentStatus}). Awaiting Razorpay verification.`,
+      )
       setRevision(value => value + 1)
-    } catch {
-      setActionError('Retry failed. Please check payment status and try again.')
+    } catch (failure) {
+      setActionError(formatApiError(failure, 'Retry failed. Please check payment status and try again.'))
     } finally {
       setBusy(false)
     }
@@ -168,9 +269,9 @@ export default function PaymentSummaryPanel({
       <section className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-100 p-4 text-sm text-slate-800">
         <CreditCard size={18} className="mt-0.5 shrink-0 text-teal-800" aria-hidden="true" />
         <div>
-          <p className="font-semibold">Simulated College-Managed Payments (Prototype)</p>
+          <p className="font-semibold">College Booking Payments (Razorpay Test Mode / Prototype Settlement)</p>
           <p className="mt-1 text-slate-600">
-            ExpoSync supports free and paid programs with college-managed simulated settlements initially. No real card numbers, CVV, banking credentials, or UPI PINs are collected.
+            Paid college bookings remain <span className="font-mono">PENDING</span> until a College Administrator initiates a Razorpay Test Mode order (<span className="font-mono">rzp_test_*</span>) and the backend verifies checkout signature & server-side capture (<span className="font-mono">SUCCEEDED</span>). No real card numbers, CVV, banking credentials, or UPI PINs are stored or collected here.
           </p>
         </div>
       </section>
@@ -182,7 +283,7 @@ export default function PaymentSummaryPanel({
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <span className="inline-block rounded-full bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-900">
-                Simulated payment summary
+                Booking payment summary
               </span>
               <h3 className="mt-2 text-lg font-semibold">{selectedBooking.opportunityTitle}</h3>
               <p className="mt-1 text-sm text-slate-600">
@@ -200,14 +301,14 @@ export default function PaymentSummaryPanel({
           <dl className="mt-4 grid gap-4 border-t border-slate-100 pt-4 text-sm sm:grid-cols-2 lg:grid-cols-5">
             <div>
               <dt className="text-slate-500">Participants</dt>
-              <dd className="mt-1 font-medium">{selectedBooking.participantCount}</dd>
+              <dd className="mt-1 font-medium">{bookingSummary?.participantCount ?? selectedBooking.participantCount}</dd>
             </div>
             <div>
               <dt className="text-slate-500">Per-participant fee</dt>
               <dd className="mt-1 font-medium">
                 {selectedBooking.pricingType === 'FREE'
                   ? 'Free'
-                  : `${selectedBooking.currency} ${selectedBooking.perParticipantFee.toLocaleString()}`}
+                  : `${bookingSummary?.currency ?? selectedBooking.currency} ${(bookingSummary?.perParticipantFee ?? selectedBooking.perParticipantFee).toLocaleString()}`}
               </dd>
             </div>
             <div>
@@ -215,79 +316,143 @@ export default function PaymentSummaryPanel({
               <dd className="mt-1 text-base font-bold text-slate-900">
                 {selectedBooking.pricingType === 'FREE'
                   ? 'Free'
-                  : `${selectedBooking.currency} ${selectedBooking.totalAmount.toLocaleString()}`}
+                  : `${bookingSummary?.currency ?? selectedBooking.currency} ${(bookingSummary?.totalAmount ?? selectedBooking.totalAmount).toLocaleString()}`}
               </dd>
             </div>
             <div>
               <dt className="text-slate-500">Booking status</dt>
-              <dd className="mt-1"><Status value={selectedBooking.bookingStatus} /></dd>
+              <dd className="mt-1"><Status value={bookingSummary?.bookingStatus ?? selectedBooking.bookingStatus} /></dd>
             </div>
             <div>
               <dt className="text-slate-500">Payment status</dt>
-              <dd className="mt-1"><Status value={selectedBooking.paymentStatus} /></dd>
+              <dd className="mt-1"><Status value={bookingSummary?.paymentStatus ?? selectedBooking.paymentStatus} /></dd>
             </div>
           </dl>
 
           {mode === 'college' && (
-            <form className="mt-5 space-y-4 border-t border-slate-100 pt-4" onSubmit={event => void handleSimulatePayment(event)}>
+            <div className="mt-5 space-y-5 border-t border-slate-100 pt-4">
               {!canSettlePayments && (
                 <p className="text-sm text-slate-600">
-                  Simulated payment settlement requires College Administrator authority.
+                  Payment initiation and checkout verification require College Administrator authority.
                 </p>
               )}
               {selectedBooking.pricingType === 'FREE' && (
                 <p className="text-sm text-slate-600">
-                  This is a free exposure program; no simulated payment settlement is required.
+                  This is a free exposure program; no payment settlement is required.
                 </p>
               )}
-              <label className="block text-sm font-medium">
-                Internal settlement note (optional)
-                <input
-                  className={field + ' mt-1'}
-                  maxLength={250}
-                  value={note}
-                  onChange={event => setNote(event.target.value)}
-                  disabled={!canSettlePayments || apiUnavailable || busy || !bookingEligible}
-                  placeholder="Reference note for college accounting"
-                />
-              </label>
-              <label className="flex items-start gap-3 text-sm">
-                <input
-                  type="checkbox"
-                  className="mt-1"
-                  checked={acknowledged}
-                  onChange={event => setAcknowledged(event.target.checked)}
-                  disabled={!canSettlePayments || apiUnavailable || busy || !bookingEligible}
-                />
-                <span>
-                  Confirm simulated college-managed settlement for this booking (prototype mode; no real financial transaction).
-                </span>
-              </label>
-              <div className="flex flex-wrap items-center gap-3">
-                <button type="submit" className={button} disabled={settleDisabled}>
-                  {busy ? 'Recording simulated payment…' : 'Confirm simulated payment'}
-                </button>
-                {apiUnavailable && (
-                  <span className="text-xs text-slate-600">
-                    Disabled until the Simulated Payment API is implemented.
+              {bookingSummary && !bookingSummary.providerConfigured && (
+                <PendingNotice message="Razorpay Test Mode keys (EXPOSYNC_RAZORPAY_KEY_ID / SECRET) are not configured on the backend host. Order initiation is disabled." />
+              )}
+
+              <form className="space-y-4" onSubmit={event => void handleInitiateOrder(event)}>
+                <label className="block text-sm font-medium">
+                  Internal accounting acknowledgement note (optional)
+                  <input
+                    className={field + ' mt-1'}
+                    maxLength={500}
+                    value={note}
+                    onChange={event => setNote(event.target.value)}
+                    disabled={!canSettlePayments || apiUnavailable || busy || !authoritativeAllowed || !providerConfigured}
+                    placeholder="Reference note for college accounting"
+                  />
+                </label>
+                <label className="flex items-start gap-3 text-sm">
+                  <input
+                    type="checkbox"
+                    className="mt-1"
+                    checked={acknowledged}
+                    onChange={event => setAcknowledged(event.target.checked)}
+                    disabled={!canSettlePayments || apiUnavailable || busy || !authoritativeAllowed || !providerConfigured}
+                  />
+                  <span>
+                    Confirm initiation of Razorpay Test Mode checkout order for this approved college booking.
                   </span>
-                )}
-              </div>
-            </form>
+                </label>
+                <button type="submit" className={button} disabled={initiateDisabled}>
+                  {busy ? 'Initiating test order…' : 'Initiate Razorpay test payment'}
+                </button>
+              </form>
+
+              {currentTransaction && currentTransaction.paymentStatus === 'INITIATED' && canSettlePayments && (
+                <form
+                  className="space-y-4 rounded-xl border border-slate-200 bg-slate-50 p-4"
+                  onSubmit={event => void handleVerifyCheckout(event)}
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">
+                        Verify Razorpay Test Checkout ({currentTransaction.providerOrderId ?? currentTransaction.paymentReference})
+                      </p>
+                      <p className="mt-1 text-xs text-slate-600">
+                        Submit the Razorpay order ID, payment ID, and HMAC signature returned after Test Checkout completion to verify settlement on the backend.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      className={secondary + ' text-xs'}
+                      disabled={busy}
+                      onClick={() => void handleMarkFailed(currentTransaction.id)}
+                    >
+                      <XCircle size={14} aria-hidden="true" />
+                      Mark failed / cancel checkout
+                    </button>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <label className="block text-xs font-medium">
+                      Provider Order ID *
+                      <input
+                        className={field + ' mt-1 font-mono text-xs'}
+                        value={verifyInput.providerOrderId}
+                        onChange={event =>
+                          setVerifyInput(prev => ({ ...prev, providerOrderId: event.target.value }))
+                        }
+                        placeholder="order_test_..."
+                      />
+                    </label>
+                    <label className="block text-xs font-medium">
+                      Provider Payment ID *
+                      <input
+                        className={field + ' mt-1 font-mono text-xs'}
+                        value={verifyInput.providerPaymentId}
+                        onChange={event =>
+                          setVerifyInput(prev => ({ ...prev, providerPaymentId: event.target.value }))
+                        }
+                        placeholder="pay_test_..."
+                      />
+                    </label>
+                    <label className="block text-xs font-medium">
+                      Provider Signature *
+                      <input
+                        className={field + ' mt-1 font-mono text-xs'}
+                        value={verifyInput.providerSignature}
+                        onChange={event =>
+                          setVerifyInput(prev => ({ ...prev, providerSignature: event.target.value }))
+                        }
+                        placeholder="hmac_sha256_hex"
+                      />
+                    </label>
+                  </div>
+                  <button type="submit" className={button + ' text-xs'} disabled={busy}>
+                    {busy ? 'Verifying…' : 'Verify checkout with backend'}
+                  </button>
+                </form>
+              )}
+            </div>
           )}
         </section>
       )}
 
-      {actionSuccess && <p role="status" className="text-sm font-medium text-teal-800">{actionSuccess}</p>}
+      {actionStatus && <p role="status" className="text-sm font-medium text-teal-800">{actionStatus}</p>}
       {actionError && <p role="alert" className="text-sm text-rose-800">{actionError}</p>}
 
-      {receiptRecord && receiptRecord.paymentStatus === 'SUCCEEDED' && receiptRecord.transactionReference && (
+      {receiptRecord && receiptRecord.paymentStatus === 'SUCCEEDED' && (
         <section className={panel + ' p-6'}>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">
                 <Receipt size={13} aria-hidden="true" />
-                Simulated payment receipt
+                Verified payment receipt {receiptRecord.testMode ? '(Test Mode)' : ''}
               </span>
               <h3 className="mt-2 text-lg font-semibold">{receiptRecord.opportunityTitle}</h3>
             </div>
@@ -297,15 +462,17 @@ export default function PaymentSummaryPanel({
           </div>
           <dl className="mt-4 grid gap-4 border-t border-slate-100 pt-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
             <div>
-              <dt className="text-slate-500">Transaction reference</dt>
-              <dd className="mt-1 font-mono text-xs font-semibold">{receiptRecord.transactionReference}</dd>
+              <dt className="text-slate-500">Transaction / Payment ref</dt>
+              <dd className="mt-1 font-mono text-xs font-semibold">
+                {receiptRecord.transactionReference ?? receiptRecord.paymentReference ?? '—'}
+              </dd>
             </div>
             <div>
               <dt className="text-slate-500">Booking reference</dt>
               <dd className="mt-1 font-medium">{receiptRecord.bookingReference}</dd>
             </div>
             <div>
-              <dt className="text-slate-500">Simulated amount</dt>
+              <dt className="text-slate-500">Settled amount</dt>
               <dd className="mt-1 font-semibold">
                 {receiptRecord.currency} {receiptRecord.totalAmount.toLocaleString()}
               </dd>
@@ -339,7 +506,7 @@ export default function PaymentSummaryPanel({
           headers={['Booking ref', 'Opportunity', 'Participants', 'Amount', 'Status', 'Transaction ref', 'Actions']}
           empty={
             apiUnavailable
-              ? 'No payment records can be loaded yet. Simulated settlement history and receipts will appear here once Developer 1 implements the Payment APIs.'
+              ? 'No payment records can be loaded yet.'
               : 'No payment records match these filters.'
           }
         >
@@ -349,14 +516,21 @@ export default function PaymentSummaryPanel({
               <td>
                 <p className="font-medium">{item.opportunityTitle}</p>
                 {item.failureReason && <p className="text-xs text-rose-700">{item.failureReason}</p>}
+                {item.reconciliationRequired && (
+                  <p className="text-xs font-medium text-amber-800">
+                    Reconciliation flagged{item.reconciliationReason ? `: ${item.reconciliationReason}` : ''}
+                  </p>
+                )}
               </td>
               <td>{item.participantCount}</td>
               <td>{item.totalAmount === 0 ? 'Free' : `${item.currency} ${item.totalAmount.toLocaleString()}`}</td>
               <td><Status value={item.paymentStatus} /></td>
-              <td className="font-mono text-xs">{item.transactionReference ?? '—'}</td>
+              <td className="font-mono text-xs">
+                {item.transactionReference ?? item.paymentReference ?? '—'}
+              </td>
               <td>
                 <div className="flex flex-wrap gap-2">
-                  {item.paymentStatus === 'SUCCEEDED' && item.transactionReference && (
+                  {item.paymentStatus === 'SUCCEEDED' && (
                     <button type="button" className={secondary} onClick={() => setReceiptRecord(item)}>
                       <Receipt size={14} aria-hidden="true" />
                       Receipt

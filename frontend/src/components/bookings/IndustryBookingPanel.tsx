@@ -17,8 +17,11 @@ import { dateTime } from '../../pages/admin/adminData'
 import {
   cancelBooking,
   confirmIndustryBooking,
+  decideIndustryBooking,
+  getIndustryBooking,
   listIndustryBookings,
 } from '../../services/bookingService'
+import { formatApiError } from '../../services/serviceHelpers'
 import { BOOKING_STATUSES, PAYMENT_STATUSES } from '../../types/booking'
 import type {
   Booking,
@@ -102,12 +105,35 @@ export default function IndustryBookingPanel({
   const pageData = serviceResponse?.status === 'available' ? serviceResponse.data : null
   const bookings = pageData?.items ?? []
 
+  async function openBookingDetails(item: Booking) {
+    setSelectedBooking(item)
+    setNotice('')
+    try {
+      const fresh = await getIndustryBooking(item.id)
+      setSelectedBooking(fresh)
+    } catch (failure) {
+      setNotice(formatApiError(failure, 'Loaded cached booking details.'))
+    }
+  }
+
   if (selectedBooking) {
-    const canConfirm = canManage && selectedBooking.bookingStatus === 'REQUESTED' && !apiUnavailable
+    const canApprove =
+      canManage && selectedBooking.bookingStatus === 'REQUESTED' && !apiUnavailable
+    const canConfirm =
+      canManage
+      && ['REQUESTED', 'APPROVED'].includes(selectedBooking.bookingStatus)
+      && (selectedBooking.pricingType === 'FREE' || selectedBooking.paymentStatus === 'SUCCEEDED')
+      && !apiUnavailable
+    const canReject =
+      canManage && ['REQUESTED', 'APPROVED'].includes(selectedBooking.bookingStatus) && !apiUnavailable
     const canCancel =
       canManage
       && ['REQUESTED', 'APPROVED', 'CONFIRMED'].includes(selectedBooking.bookingStatus)
       && !apiUnavailable
+    const awaitingPaymentForConfirm =
+      selectedBooking.pricingType === 'PAID'
+      && selectedBooking.bookingStatus === 'APPROVED'
+      && selectedBooking.paymentStatus !== 'SUCCEEDED'
 
     return (
       <div className="space-y-5">
@@ -118,6 +144,10 @@ export default function IndustryBookingPanel({
 
         {!canManage && (
           <PendingNotice message="Only Industry Administrators can confirm or cancel incoming college bookings." />
+        )}
+
+        {awaitingPaymentForConfirm && (
+          <PendingNotice message="This paid booking is APPROVED and awaits verified payment settlement (paymentStatus: SUCCEEDED) before confirmation." />
         )}
 
         <section className={panel + ' flex flex-wrap items-center justify-between gap-4 p-5'}>
@@ -131,6 +161,23 @@ export default function IndustryBookingPanel({
           </div>
           {canManage && (
             <div className="flex flex-wrap gap-2">
+              {canApprove && (
+                <button
+                  type="button"
+                  className={secondary}
+                  onClick={() =>
+                    setDialogAction({
+                      title: 'Approve incoming booking',
+                      description: `Approve booking ${selectedBooking.bookingReference} (seats remain reserved).`,
+                      run: async remarks => {
+                        await decideIndustryBooking(selectedBooking.id, 'APPROVE', remarks)
+                      },
+                    })
+                  }
+                >
+                  Approve
+                </button>
+              )}
               <button
                 type="button"
                 className={button}
@@ -150,6 +197,22 @@ export default function IndustryBookingPanel({
               >
                 <CheckCircle2 size={16} aria-hidden="true" />
                 Confirm booking
+              </button>
+              <button
+                type="button"
+                className={secondary}
+                disabled={!canReject}
+                onClick={() =>
+                  setDialogAction({
+                    title: 'Reject booking',
+                    description: `Reject booking ${selectedBooking.bookingReference} and release reserved seats.`,
+                    run: async remarks => {
+                      await decideIndustryBooking(selectedBooking.id, 'REJECT', remarks)
+                    },
+                  })
+                }
+              >
+                Reject
               </button>
               <button
                 type="button"
@@ -267,7 +330,7 @@ export default function IndustryBookingPanel({
               <td><Status value={item.bookingStatus} /></td>
               <td><Status value={item.paymentStatus} /></td>
               <td>
-                <button type="button" className={secondary} onClick={() => setSelectedBooking(item)}>
+                <button type="button" className={secondary} onClick={() => void openBookingDetails(item)}>
                   View
                 </button>
               </td>
