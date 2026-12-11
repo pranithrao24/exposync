@@ -8,7 +8,15 @@ export type ServiceResult<T> =
   | { status: 'unavailable'; reason: string }
 
 export type StudentOverview = {
+  studentId?: number
   fullName: string | null
+  email?: string | null
+  collegeId?: number | null
+  collegeName?: string | null
+  departmentId?: number | null
+  departmentName?: string | null
+  rollNumber?: string | null
+  accountStatus?: string | null
   verificationStatus: string | null
   totalBookings: number | null
   completedExposures: number | null
@@ -48,13 +56,18 @@ export type SafetyConsent = {
 }
 
 export type StudentProfile = {
+  studentId?: number
   fullName: string | null
   email: string | null
   collegeId: number | null
   collegeName: string | null
+  departmentId?: number | null
   departmentName: string | null
   rollNumber: string | null
+  accountStatus?: string | null
   verificationStatus: string | null
+  emailVerified?: boolean
+  registeredAt?: string | null
   emergencyContact: EmergencyContact | null
   safetyConsent: SafetyConsent | null
 }

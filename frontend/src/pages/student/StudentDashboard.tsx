@@ -6,10 +6,12 @@ import {
   PanelLeftClose, QrCode, Settings, ShieldAlert, User, X,
 } from 'lucide-react'
 import { Link, NavLink, Navigate, useLocation, useNavigate } from 'react-router'
+import StudentAssessmentPanel from '../../components/assessments/StudentAssessmentPanel'
 import StudentAttendancePanel from '../../components/attendance/StudentAttendancePanel'
 import StudentBookingPanel from '../../components/bookings/StudentBookingPanel'
 import OpportunityCatalogPanel from '../../components/opportunities/OpportunityCatalogPanel'
 import PaymentSummaryPanel from '../../components/payments/PaymentSummaryPanel'
+import StudentProjectPanel from '../../components/projects/StudentProjectPanel'
 import StudentParticipationPanel from '../../components/requests/StudentParticipationPanel'
 import { homePortal, portalRoles } from '../../context/authSession'
 import { useAuth } from '../../context/useAuth'
@@ -119,7 +121,8 @@ function OverviewPanel({
   result: ReturnType<typeof useStudentDashboardData>
 }) {
   const overview = result.data?.overview.status === 'available' ? result.data.overview.data : null
-  const collegeLabel = result.data?.collegeName
+  const collegeLabel = overview?.collegeName
+    ?? result.data?.collegeName
     ?? (account.organizationId !== null ? `College #${account.organizationId}` : null)
 
   const metrics = [
@@ -280,7 +283,7 @@ function ProfilePanel({
   const collegeValue = profile?.collegeName
     ?? result.data?.collegeName
     ?? (account.organizationId !== null ? `College #${account.organizationId}` : 'Unavailable')
-  const apiUnavailable = result.data?.profile.status === 'unavailable'
+  const writeApiUnavailable = true
 
   return (
     <Loading result={result}>
@@ -378,7 +381,7 @@ function ProfilePanel({
                   maxLength={120}
                   defaultValue={profile?.emergencyContact?.contactName ?? ''}
                   placeholder="Pending API"
-                  disabled={apiUnavailable}
+                  disabled={writeApiUnavailable}
                 />
               </label>
               <label className="block text-sm font-medium">
@@ -389,7 +392,7 @@ function ProfilePanel({
                   maxLength={80}
                   defaultValue={profile?.emergencyContact?.relationship ?? ''}
                   placeholder="Pending API"
-                  disabled={apiUnavailable}
+                  disabled={writeApiUnavailable}
                 />
               </label>
               <label className="block text-sm font-medium">
@@ -401,15 +404,15 @@ function ProfilePanel({
                   maxLength={40}
                   defaultValue={profile?.emergencyContact?.phone ?? ''}
                   placeholder="Pending API"
-                  disabled={apiUnavailable}
+                  disabled={writeApiUnavailable}
                 />
               </label>
             </div>
             <div className="flex flex-wrap items-center gap-3">
-              <button type="submit" className={button} disabled={apiUnavailable}>
+              <button type="submit" className={button} disabled={writeApiUnavailable}>
                 Save emergency contact
               </button>
-              {apiUnavailable && (
+              {writeApiUnavailable && (
                 <span className="text-xs text-slate-600">
                   Saving is disabled until the Student Emergency Contact endpoint is available.
                 </span>
@@ -444,17 +447,17 @@ function ProfilePanel({
                 className="mt-1"
                 checked={profile?.safetyConsent?.accepted ?? false}
                 onChange={() => {}}
-                disabled={apiUnavailable}
+                disabled={writeApiUnavailable}
               />
-              <span className={apiUnavailable ? 'text-slate-500' : 'text-slate-800'}>
+              <span className={writeApiUnavailable ? 'text-slate-500' : 'text-slate-800'}>
                 I have read and agree to the ExpoSync industrial exposure safety guidelines.
               </span>
             </label>
             <div className="flex flex-wrap items-center gap-3">
-              <button type="submit" className={button} disabled={apiUnavailable}>
+              <button type="submit" className={button} disabled={writeApiUnavailable}>
                 Submit safety consent
               </button>
-              {apiUnavailable && (
+              {writeApiUnavailable && (
                 <span className="text-xs text-slate-600">
                   Submission is disabled until the Student Safety Consent endpoint is available.
                 </span>
@@ -477,35 +480,9 @@ type ModuleSpec = {
 }
 
 const moduleSpecs: Record<
-  Exclude<StudentModuleKey, '' | 'profile' | 'opportunities' | 'bookings' | 'attendance' | 'settings'>,
+  Exclude<StudentModuleKey, '' | 'profile' | 'opportunities' | 'bookings' | 'attendance' | 'projects' | 'assessments' | 'settings'>,
   ModuleSpec
 > = {
-  projects: {
-    heading: 'Live industry projects & milestones',
-    summary:
-      'Collaborate in individual or team industry projects, view assigned mentors, and upload milestone deliverables.',
-    dependency: 'Pending Project, Team & Milestone Submission endpoints from Developer 1.',
-    capabilities: [
-      'View assigned individual or team project workspace and mentor details',
-      'Track milestone sequence numbers, due dates and revision history',
-      'Submit milestone deliverables and inspect mentor feedback',
-    ],
-    tableHeaders: ['Project', 'Mode / Team', 'Next milestone', 'Due date', 'Status'],
-    emptyMessage: 'No active or completed industry projects are assigned yet.',
-  },
-  assessments: {
-    heading: 'Skill assessments & college reviews',
-    summary:
-      'Inspect industry supervisor rubric evaluations and verify college review approval before skills enter your passport.',
-    dependency: 'Pending Assessment & College Review endpoints from Developer 1.',
-    capabilities: [
-      'View skill rubric scores and assessor feedback per exposure',
-      'Track college review status (Submitted, College Review, Approved, Returned)',
-      'Review only college-approved outcomes eligible for Exposure Passport credit',
-    ],
-    tableHeaders: ['Exposure', 'Assessor', 'Score summary', 'College review', 'Status'],
-    emptyMessage: 'No industry assessments or college reviews are available yet.',
-  },
   certificates: {
     heading: 'Exposure certificates',
     summary:
@@ -767,6 +744,12 @@ function StudentDashboardContent({ account }: { account: AuthAccount }) {
         />
       )
       break
+    case 'projects':
+      content = <StudentProjectPanel />
+      break
+    case 'assessments':
+      content = <StudentAssessmentPanel />
+      break
     case 'settings':
       content = <AccountSettingsPanel account={account} collegeName={dashboardState.data?.collegeName ?? null} />
       break
@@ -774,7 +757,11 @@ function StudentDashboardContent({ account }: { account: AuthAccount }) {
       content = <PlaceholderModulePanel sectionKey={section.key} />
   }
 
-  const headerInstitution = dashboardState.data?.collegeName ?? 'Student portal'
+  const overviewData = dashboardState.data?.overview.status === 'available'
+    ? dashboardState.data.overview.data
+    : null
+  const headerInstitution = overviewData?.collegeName ?? dashboardState.data?.collegeName ?? 'Student portal'
+  const headerAccountName = overviewData?.fullName ?? `Student #${account.id}`
 
   return (
     <div className="min-h-dvh bg-slate-50 text-slate-900 lg:flex">
@@ -860,7 +847,7 @@ function StudentDashboardContent({ account }: { account: AuthAccount }) {
           <details className="relative">
             <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-2 py-1 text-sm font-semibold hover:bg-slate-100">
               <span className="grid size-8 place-items-center rounded-full bg-teal-100 text-xs text-teal-900">ST</span>
-              <span className="hidden max-w-40 truncate sm:inline">{`Student #${account.id}`}</span>
+              <span className="hidden max-w-40 truncate sm:inline">{headerAccountName}</span>
               <ChevronDown size={15} aria-hidden="true" />
             </summary>
             <div className={panel + ' absolute right-0 z-10 mt-2 w-48 p-1'}>

@@ -2,12 +2,14 @@ import axios from 'axios'
 import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import {
-  Building2, BriefcaseBusiness, CalendarCheck, ChevronDown, ChevronRight, Inbox, LayoutDashboard, LogOut,
-  Menu, PanelLeftClose, QrCode, Settings, Users, X,
+  Building2, BriefcaseBusiness, CalendarCheck, ChevronDown, ChevronRight, ClipboardCheck, FolderKanban,
+  Inbox, LayoutDashboard, LogOut, Menu, PanelLeftClose, QrCode, Settings, Users, X,
 } from 'lucide-react'
 import { Link, NavLink, Navigate, useLocation, useNavigate } from 'react-router'
+import IndustryAssessmentPanel from '../../components/assessments/IndustryAssessmentPanel'
 import IndustryAttendancePanel from '../../components/attendance/IndustryAttendancePanel'
 import IndustryBookingPanel from '../../components/bookings/IndustryBookingPanel'
+import IndustryProjectPanel from '../../components/projects/IndustryProjectPanel'
 import RequestReviewPanel from '../../components/requests/RequestReviewPanel'
 import type { Booking } from '../../types/booking'
 import { authorized, homePortal, portalRoles } from '../../context/authSession'
@@ -63,6 +65,8 @@ const sections = [
   { key: 'opportunities', title: 'Opportunities', icon: BriefcaseBusiness },
   { key: 'bookings', title: 'Bookings', icon: CalendarCheck },
   { key: 'attendance', title: 'Attendance', icon: QrCode },
+  { key: 'projects', title: 'Projects', icon: FolderKanban },
+  { key: 'assessments', title: 'Assessments', icon: ClipboardCheck },
   { key: 'requests', title: 'Requests', icon: Inbox, adminOnly: true },
   { key: 'staff', title: 'Supervisors & Mentors', icon: Users, adminOnly: true },
   { key: 'settings', title: 'Account Settings', icon: Settings },
@@ -338,7 +342,10 @@ function IndustryDashboardContent({ account }: { account: NonNullable<ReturnType
   const [attendanceBookingContext, setAttendanceBookingContext] = useState<Booking | null>(null)
   const overviewResult = useAdminData<Overview>('/industry/overview', revision)
   const industryAdmin = account.roles.includes('INDUSTRY_ADMIN')
-  const canVerifyAttendance = industryAdmin || account.roles.includes('INDUSTRY_SUPERVISOR')
+  const isSupervisor = account.roles.includes('INDUSTRY_SUPERVISOR')
+  const canVerifyAttendance = industryAdmin || isSupervisor
+  const canManageProjects = industryAdmin || isSupervisor
+  const canManageAssessments = industryAdmin || isSupervisor
   const visibleSections = sections.filter(item => !item.adminOnly || industryAdmin)
   const section = visibleSections.find(item =>
     path === (item.key ? root + '/' + item.key : root)
@@ -380,6 +387,24 @@ function IndustryDashboardContent({ account }: { account: NonNullable<ReturnType
           canCorrect={industryAdmin}
           selectedBookingContext={attendanceBookingContext}
           onClearBookingContext={() => setAttendanceBookingContext(null)}
+        />
+      )
+      break
+    case 'projects':
+      content = (
+        <IndustryProjectPanel
+          canManageProjects={canManageProjects}
+          canLoadStaffDirectory={industryAdmin}
+          canReviewSubmissions
+        />
+      )
+      break
+    case 'assessments':
+      content = (
+        <IndustryAssessmentPanel
+          canManageAssessments={canManageAssessments}
+          canEvaluate
+          canPublish={industryAdmin}
         />
       )
       break

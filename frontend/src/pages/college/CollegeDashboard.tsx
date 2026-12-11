@@ -2,14 +2,16 @@ import axios from 'axios'
 import { useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import {
-  ArrowUpRight, BriefcaseBusiness, Building2, CalendarCheck, ChevronDown, ChevronRight, ClipboardCheck,
-  ClipboardList, FilePlus2, GraduationCap, LayoutDashboard, LogOut, Menu, PanelLeftClose, QrCode, Settings,
-  Users, X,
+  ArrowUpRight, Award, BriefcaseBusiness, Building2, CalendarCheck, ChevronDown, ChevronRight,
+  ClipboardCheck, ClipboardList, FilePlus2, FolderKanban, GraduationCap, LayoutDashboard, LogOut, Menu,
+  PanelLeftClose, QrCode, Settings, Users, X,
 } from 'lucide-react'
 import { Link, NavLink, Navigate, useLocation, useNavigate } from 'react-router'
+import CollegeAssessmentPanel from '../../components/assessments/CollegeAssessmentPanel'
 import CollegeAttendancePanel from '../../components/attendance/CollegeAttendancePanel'
 import CollegeBookingPanel from '../../components/bookings/CollegeBookingPanel'
 import OpportunityCatalogPanel from '../../components/opportunities/OpportunityCatalogPanel'
+import CollegeProjectPanel from '../../components/projects/CollegeProjectPanel'
 import CollegeCustomRequestsPanel from '../../components/requests/CollegeCustomRequestsPanel'
 import RequestReviewPanel from '../../components/requests/RequestReviewPanel'
 import type { Booking } from '../../types/booking'
@@ -81,6 +83,8 @@ const allSections = [
   { key: 'opportunities', title: 'Opportunities', icon: BriefcaseBusiness },
   { key: 'bookings', title: 'Bookings', icon: CalendarCheck },
   { key: 'attendance', title: 'Attendance', icon: QrCode },
+  { key: 'projects', title: 'Projects', icon: FolderKanban },
+  { key: 'assessments', title: 'Assessments', icon: Award },
   { key: 'custom-requests', title: 'Custom Requests', icon: FilePlus2 },
   { key: 'participation-requests', title: 'Participation Requests', icon: ClipboardList },
   { key: 'settings', title: 'Account Settings', icon: Settings },
@@ -745,6 +749,12 @@ function CollegeDashboardContent({ account }: { account: NonNullable<ReturnType<
           onClearBookingContext={() => setAttendanceBookingContext(null)}
         />
       )
+      break
+    case 'projects':
+      content = <CollegeProjectPanel collegeAdmin={collegeAdmin} />
+      break
+    case 'assessments':
+      content = <CollegeAssessmentPanel collegeAdmin={collegeAdmin} />
       break
     case 'custom-requests': content = <CollegeCustomRequestsPanel canSubmit={collegeAdmin} />; break
     case 'participation-requests': content = <RequestReviewPanel portal="college" canApprove />; break
