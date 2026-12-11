@@ -4,6 +4,7 @@ import { LoginPage, RegistrationPage } from './pages/auth/AuthPages'
 import GoogleCallbackPage from './pages/auth/GoogleCallbackPage'
 import EmailVerificationPage from './pages/auth/EmailVerificationPage'
 import LandingPage from './pages/public/LandingPage'
+import CertificateVerificationPage from './pages/public/CertificateVerificationPage'
 import AdminDashboard from './pages/admin/AdminDashboard'
 import ApplicationPage from './pages/auth/ApplicationPage'
 import FacultyInvitationPage from './pages/auth/FacultyInvitationPage'
@@ -25,6 +26,7 @@ export default function App() {
           <Route path="/faculty-invite" element={<FacultyInvitationPage />} />
           <Route path="/industry-invite" element={<IndustryInvitationPage />} />
           <Route path="/application" element={<ApplicationPage />} />
+          <Route path="/verify-certificate" element={<CertificateVerificationPage />} />
           <Route path="/portals/admin/*" element={<AdminDashboard />} />
           <Route path="/portals/college/*" element={<CollegeDashboard />} />
           <Route path="/portals/industry/*" element={<IndustryDashboard />} />

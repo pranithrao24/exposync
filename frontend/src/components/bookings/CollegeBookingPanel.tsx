@@ -1,0 +1,810 @@
+import { useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
+import { ArrowLeft, CalendarCheck, CreditCard, Plus, ShieldAlert } from 'lucide-react'
+import {
+  ActionDialog,
+  Filters,
+  Loading,
+  Pagination,
+  SelectFilter,
+  Status,
+  Table,
+  button,
+  field,
+  panel,
+  secondary,
+} from '../../pages/admin/AdminComponents'
+import type { Action } from '../../pages/admin/AdminComponents'
+import { dateTime } from '../../pages/admin/adminData'
+import {
+  cancelBooking,
+  fetchApprovedCollegeStudents,
+  fetchCollegeDepartmentsForBooking,
+  listCollegeBookings,
+  submitCollegeBooking,
+} from '../../services/bookingService'
+import {
+  BOOKING_STATUSES,
+  DEFAULT_COLLEGE_BOOKING_FORM,
+  PAYMENT_STATUSES,
+  calculateEstimatedTotal,
+  validateCollegeBookingForm,
+} from '../../types/booking'
+import type {
+  ApprovedCollegeStudent,
+  Booking,
+  BookingFilterParams,
+  BookingPage,
+  BookingServiceResult,
+  CollegeBookingFormValues,
+} from '../../types/booking'
+import { EXPOSURE_TYPES, exposureTypeLabel } from '../../types/opportunity'
+import type { Opportunity, OpportunitySession } from '../../types/opportunity'
+import type { CollegeDepartmentOption } from '../../types/request'
+import PaymentSummaryPanel from '../payments/PaymentSummaryPanel'
+import BookingConfirmationView from './BookingConfirmationView'
+
+type SubTab = 'history' | 'create' | 'payments'
+
+const DEFAULT_FILTERS: BookingFilterParams = {
+  search: '',
+  exposureType: '',
+  bookingStatus: '',
+  paymentStatus: '',
+  page: 0,
+  size: 10,
+}
+
+function PendingNotice({ message }: { message: string }) {
+  return (
+    <div
+      role="status"
+      className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
+    >
+      <ShieldAlert size={18} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
+      <p>{message}</p>
+    </div>
+  )
+}
+
+function useCollegeBookingResources(filters: BookingFilterParams, revision: number) {
+  const [data, setData] = useState<{
+    bookings: BookingServiceResult<BookingPage>
+    departments: CollegeDepartmentOption[]
+    departmentsError: boolean
+    students: ApprovedCollegeStudent[]
+    studentsError: boolean
+  } | undefined>(undefined)
+  const [failed, setFailed] = useState(false)
+  const [retryCount, setRetryCount] = useState(0)
+
+  useEffect(() => {
+    let active = true
+    Promise.all([
+      listCollegeBookings(filters),
+      fetchCollegeDepartmentsForBooking()
+        .then(items => ({ items: items.filter(item => item.active), error: false }))
+        .catch(() => ({ items: [] as CollegeDepartmentOption[], error: true })),
+      fetchApprovedCollegeStudents()
+        .then(items => ({ items, error: false }))
+        .catch(() => ({ items: [] as ApprovedCollegeStudent[], error: true })),
+    ])
+      .then(([bookings, deptRes, studentRes]) => {
+        if (!active) return
+        setData({
+          bookings,
+          departments: deptRes.items,
+          departmentsError: deptRes.error,
+          students: studentRes.items,
+          studentsError: studentRes.error,
+        })
+        setFailed(false)
+      })
+      .catch(() => {
+        if (!active) return
+        setFailed(true)
+      })
+    return () => {
+      active = false
+    }
+  }, [filters, revision, retryCount])
+
+  return {
+    data,
+    failed,
+    retry: () => {
+      setData(undefined)
+      setFailed(false)
+      setRetryCount(count => count + 1)
+    },
+  }
+}
+
+function CreateCollegeBookingForm({
+  canManageBookings,
+  selectedOpportunity,
+  selectedSession,
+  availableSessions,
+  departments,
+  departmentsError,
+  students,
+  studentsError,
+  apiUnavailable,
+  onClearSelection,
+  onBrowseOpportunities,
+  onSubmitted,
+  onCancel,
+}: {
+  canManageBookings: boolean
+  selectedOpportunity: Opportunity | null
+  selectedSession: OpportunitySession | null
+  availableSessions: OpportunitySession[]
+  departments: CollegeDepartmentOption[]
+  departmentsError: boolean
+  students: ApprovedCollegeStudent[]
+  studentsError: boolean
+  apiUnavailable: boolean
+  onClearSelection: () => void
+  onBrowseOpportunities: () => void
+  onSubmitted: () => void
+  onCancel: () => void
+}) {
+  const [values, setValues] = useState<CollegeBookingFormValues>(() => ({
+    ...DEFAULT_COLLEGE_BOOKING_FORM,
+    opportunityId: selectedOpportunity ? String(selectedOpportunity.id) : '',
+    sessionId: selectedSession ? String(selectedSession.id) : '',
+  }))
+  const [touched, setTouched] = useState<Record<string, boolean>>({})
+  const [showAllErrors, setShowAllErrors] = useState(false)
+  const [validationNotice, setValidationNotice] = useState('')
+  const [submitError, setSubmitError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const sessionOptions = availableSessions.length > 0
+    ? availableSessions
+    : selectedSession
+      ? [selectedSession]
+      : []
+
+  const activeSession = sessionOptions.find(item => String(item.id) === values.sessionId) ?? null
+  const remainingCapacity = activeSession
+    ? Math.max(0, activeSession.capacity - activeSession.bookedCount)
+    : null
+
+  const pricingType = activeSession?.pricingType ?? selectedOpportunity?.pricingType ?? 'FREE'
+  const perParticipantFee = activeSession?.price ?? selectedOpportunity?.basePrice ?? 0
+  const currency = activeSession?.currency ?? selectedOpportunity?.currency ?? 'INR'
+  const numericCount = Number(values.participantCount)
+  const validCount = Number.isInteger(numericCount) && numericCount > 0 ? numericCount : 0
+  const estimatedTotal = pricingType === 'FREE' ? 0 : calculateEstimatedTotal(perParticipantFee, validCount)
+
+  const filteredStudents = values.departmentId
+    ? students.filter(student => String(student.departmentId ?? '') === values.departmentId)
+    : students
+
+  const hasDepartments = departments.length > 0
+  const errors = validateCollegeBookingForm(values, {
+    requireOpportunity: Boolean(selectedOpportunity),
+    requireSession: sessionOptions.length > 0,
+    hasDepartmentOptions: hasDepartments,
+    remainingSessionCapacity: remainingCapacity,
+  })
+  const hasErrors = Object.keys(errors).length > 0
+  const writeDisabled = !canManageBookings || apiUnavailable || busy || !selectedOpportunity
+
+  function setField<K extends keyof CollegeBookingFormValues>(key: K, nextValue: CollegeBookingFormValues[K]) {
+    setValues(prev => ({ ...prev, [key]: nextValue }))
+    setValidationNotice('')
+    setSubmitError('')
+  }
+
+  function markTouched(key: string) {
+    setTouched(prev => ({ ...prev, [key]: true }))
+  }
+
+  function visibleError(key: keyof typeof errors) {
+    return (showAllErrors || touched[key]) ? errors[key] : undefined
+  }
+
+  function toggleStudent(studentId: number) {
+    setValues(prev => {
+      const exists = prev.selectedStudentIds.includes(studentId)
+      const nextSelected = exists
+        ? prev.selectedStudentIds.filter(id => id !== studentId)
+        : [...prev.selectedStudentIds, studentId]
+      return {
+        ...prev,
+        selectedStudentIds: nextSelected,
+      }
+    })
+    setValidationNotice('')
+  }
+
+  function validateNow() {
+    setShowAllErrors(true)
+    setSubmitError('')
+    if (hasErrors || !selectedOpportunity) {
+      setValidationNotice(
+        !selectedOpportunity
+          ? 'Select a published opportunity from the Opportunities catalog before submitting.'
+          : 'Fix the highlighted booking fields below.',
+      )
+    } else {
+      setValidationNotice(
+        apiUnavailable
+          ? 'All booking fields are valid. Submission remains disabled until the College Booking API is implemented.'
+          : 'All booking fields are valid.',
+      )
+    }
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setShowAllErrors(true)
+    setValidationNotice('')
+    setSubmitError('')
+    if (hasErrors || writeDisabled) return
+
+    setBusy(true)
+    try {
+      const response = await submitCollegeBooking(values)
+      if (response.status === 'unavailable') {
+        setSubmitError(response.reason)
+        return
+      }
+      onSubmitted()
+    } catch {
+      setSubmitError('The booking could not be created. Review session capacity and try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="max-w-5xl space-y-5">
+      {!canManageBookings && (
+        <PendingNotice message="Your role does not have permission to create industrial bookings." />
+      )}
+      {canManageBookings && apiUnavailable && (
+        <PendingNotice message="College booking submission is disabled until Developer 1 implements the College Booking APIs. Client-side validation and department/student lookup are active." />
+      )}
+
+      <section className={panel + ' p-6'}>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h3 className="text-lg font-semibold">Selected opportunity & host industry</h3>
+            {selectedOpportunity ? (
+              <div className="mt-2 space-y-1 text-sm">
+                <p className="font-semibold text-slate-900">{selectedOpportunity.title}</p>
+                <p className="text-slate-600">
+                  {selectedOpportunity.industryName ?? `Industry #${selectedOpportunity.industryId}`} ·{' '}
+                  {exposureTypeLabel(selectedOpportunity.exposureType)}
+                </p>
+                <p className="text-xs text-slate-600">
+                  Pricing: {pricingType === 'FREE' ? 'Free' : `${currency} ${perParticipantFee.toLocaleString()} per participant`}
+                </p>
+              </div>
+            ) : (
+              <p className="mt-2 text-sm text-slate-600">
+                No opportunity selected yet. Browse Opportunities to pick a published program and scheduled session.
+              </p>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={secondary} onClick={onBrowseOpportunities}>
+              Browse opportunities
+            </button>
+            {selectedOpportunity && (
+              <button type="button" className={secondary} onClick={onClearSelection}>
+                Clear selection
+              </button>
+            )}
+          </div>
+        </div>
+      </section>
+
+      <form className={panel + ' space-y-5 p-6'} onSubmit={event => void handleSubmit(event)} noValidate>
+        <h3 className="text-lg font-semibold">College booking configuration</h3>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="block text-sm font-medium sm:col-span-2">
+            Scheduled session
+            <select
+              className={field + ' mt-1'}
+              name="sessionId"
+              value={values.sessionId}
+              onChange={event => setField('sessionId', event.target.value)}
+              onBlur={() => markTouched('sessionId')}
+              disabled={!canManageBookings || sessionOptions.length === 0 || busy}
+              aria-invalid={Boolean(visibleError('sessionId'))}
+            >
+              <option value="">
+                {sessionOptions.length ? 'Select a scheduled session' : 'No scheduled sessions loaded'}
+              </option>
+              {sessionOptions.map(session => {
+                const seatsLeft = Math.max(0, session.capacity - session.bookedCount)
+                return (
+                  <option key={session.id} value={session.id}>
+                    {session.title} ({dateTime(session.startAt)} · {seatsLeft}/{session.capacity} seats left)
+                  </option>
+                )
+              })}
+            </select>
+            {activeSession && (
+              <span className="mt-1 block text-xs text-slate-600">
+                Remaining session capacity: {remainingCapacity} of {activeSession.capacity} seats.
+              </span>
+            )}
+            {visibleError('sessionId') && (
+              <span role="alert" className="mt-1 block text-xs text-rose-800">{visibleError('sessionId')}</span>
+            )}
+          </label>
+
+          {hasDepartments ? (
+            <label className="block text-sm font-medium">
+              College department
+              <select
+                className={field + ' mt-1'}
+                name="departmentId"
+                value={values.departmentId}
+                onChange={event => {
+                  const dept = departments.find(item => String(item.id) === event.target.value)
+                  setValues(prev => ({
+                    ...prev,
+                    departmentId: event.target.value,
+                    departmentName: dept?.name ?? '',
+                  }))
+                  setValidationNotice('')
+                }}
+                onBlur={() => markTouched('departmentId')}
+                disabled={!canManageBookings || busy}
+                aria-invalid={Boolean(visibleError('departmentId'))}
+              >
+                <option value="">Select active college department</option>
+                {departments.map(dept => (
+                  <option key={dept.id} value={dept.id}>{dept.name}</option>
+                ))}
+              </select>
+              {visibleError('departmentId') && (
+                <span role="alert" className="mt-1 block text-xs text-rose-800">{visibleError('departmentId')}</span>
+              )}
+            </label>
+          ) : (
+            <label className="block text-sm font-medium">
+              Department or academic program
+              <input
+                className={field + ' mt-1'}
+                name="departmentName"
+                maxLength={120}
+                value={values.departmentName}
+                onChange={event => setField('departmentName', event.target.value)}
+                onBlur={() => markTouched('departmentName')}
+                disabled={!canManageBookings || busy}
+                aria-invalid={Boolean(visibleError('departmentName'))}
+                placeholder="e.g. Computer Science"
+              />
+              {departmentsError && (
+                <span className="mt-1 block text-xs text-slate-600">
+                  Departments endpoint unavailable; enter academic program manually.
+                </span>
+              )}
+              {visibleError('departmentName') && (
+                <span role="alert" className="mt-1 block text-xs text-rose-800">{visibleError('departmentName')}</span>
+              )}
+            </label>
+          )}
+
+          <label className="block text-sm font-medium">
+            Number of participants
+            <input
+              type="number"
+              min={1}
+              max={500}
+              step={1}
+              className={field + ' mt-1'}
+              name="participantCount"
+              value={values.participantCount}
+              onChange={event => setField('participantCount', event.target.value)}
+              onBlur={() => markTouched('participantCount')}
+              disabled={!canManageBookings || busy}
+              aria-invalid={Boolean(visibleError('participantCount'))}
+            />
+            {visibleError('participantCount') && (
+              <span role="alert" className="mt-1 block text-xs text-rose-800">{visibleError('participantCount')}</span>
+            )}
+          </label>
+        </div>
+
+        <section className="rounded-lg border border-slate-200 bg-slate-50 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h4 className="text-sm font-semibold text-slate-900">Student selection / nomination</h4>
+              <p className="text-xs text-slate-600">
+                Verified & approved students loaded from your college directory ({filteredStudents.length} available).
+              </p>
+            </div>
+            {values.selectedStudentIds.length > 0 && (
+              <button
+                type="button"
+                className={secondary}
+                onClick={() => setField('participantCount', String(values.selectedStudentIds.length))}
+              >
+                Match participant count ({values.selectedStudentIds.length})
+              </button>
+            )}
+          </div>
+
+          {studentsError ? (
+            <p className="mt-3 text-xs text-slate-600">
+              Approved student directory could not be loaded right now. You can still specify total participant count.
+            </p>
+          ) : filteredStudents.length === 0 ? (
+            <p className="mt-3 text-xs text-slate-600">
+              No approved students match the current department filter.
+            </p>
+          ) : (
+            <div className="mt-3 max-h-48 space-y-2 overflow-y-auto rounded border border-slate-200 bg-white p-3">
+              {filteredStudents.map(student => (
+                <label key={student.id} className="flex items-center justify-between gap-3 text-sm">
+                  <span className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={values.selectedStudentIds.includes(student.id)}
+                      onChange={() => toggleStudent(student.id)}
+                      disabled={!canManageBookings || busy}
+                    />
+                    <span className="font-medium text-slate-900">{student.name}</span>
+                    <span className="text-xs text-slate-500">{student.rollNumber ?? student.email}</span>
+                  </span>
+                  <span className="text-xs text-slate-500">{student.departmentName ?? 'Unassigned'}</span>
+                </label>
+              ))}
+            </div>
+          )}
+          {visibleError('selectedStudentIds') && (
+            <p role="alert" className="mt-2 text-xs text-rose-800">{visibleError('selectedStudentIds')}</p>
+          )}
+        </section>
+
+        <label className="block text-sm font-medium">
+          Additional requirements (optional)
+          <textarea
+            className={field + ' mt-1'}
+            name="additionalRequirements"
+            rows={3}
+            maxLength={1000}
+            value={values.additionalRequirements}
+            onChange={event => setField('additionalRequirements', event.target.value)}
+            onBlur={() => markTouched('additionalRequirements')}
+            disabled={!canManageBookings || busy}
+            aria-invalid={Boolean(visibleError('additionalRequirements'))}
+            placeholder="Faculty escort details, transport timing or equipment prerequisites."
+          />
+          {visibleError('additionalRequirements') && (
+            <span role="alert" className="mt-1 block text-xs text-rose-800">{visibleError('additionalRequirements')}</span>
+          )}
+        </label>
+
+        <section className="rounded-lg border border-slate-200 bg-slate-50 p-4">
+          <h4 className="text-sm font-semibold text-slate-900">Booking fee & review summary</h4>
+          <dl className="mt-3 grid gap-4 text-sm sm:grid-cols-4">
+            <div>
+              <dt className="text-slate-500">Participants</dt>
+              <dd className="mt-1 font-medium">{validCount || '—'}</dd>
+            </div>
+            <div>
+              <dt className="text-slate-500">Per-participant fee</dt>
+              <dd className="mt-1 font-medium">
+                {pricingType === 'FREE' ? 'Free' : `${currency} ${perParticipantFee.toLocaleString()}`}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-slate-500">Estimated total</dt>
+              <dd className="mt-1 font-bold text-slate-900">
+                {pricingType === 'FREE' ? 'Free' : `${currency} ${estimatedTotal.toLocaleString()}`}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-slate-500">Selected students</dt>
+              <dd className="mt-1 font-medium">{values.selectedStudentIds.length}</dd>
+            </div>
+          </dl>
+          <p className="mt-2 text-xs text-slate-600">
+            Client-side fee estimate only. Authoritative capacity and total amount are confirmed by the backend upon submission.
+          </p>
+
+          <label className="mt-4 flex items-start gap-3 text-sm">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={values.reviewConfirmed}
+              onChange={event => setField('reviewConfirmed', event.target.checked)}
+              onBlur={() => markTouched('reviewConfirmed')}
+              disabled={!canManageBookings || busy}
+            />
+            <span>I have reviewed the participant count, department assignment and estimated booking fee.</span>
+          </label>
+          {visibleError('reviewConfirmed') && (
+            <p role="alert" className="mt-1 text-xs text-rose-800">{visibleError('reviewConfirmed')}</p>
+          )}
+        </section>
+
+        {validationNotice && (
+          <p role="status" className={`text-sm ${hasErrors || !selectedOpportunity ? 'text-rose-800' : 'text-teal-800'}`}>
+            {validationNotice}
+          </p>
+        )}
+        {submitError && <p role="alert" className="text-sm text-rose-800">{submitError}</p>}
+
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="submit" className={button} disabled={writeDisabled}>
+            <CalendarCheck size={16} aria-hidden="true" />
+            {busy ? 'Submitting…' : 'Submit college booking'}
+          </button>
+          {canManageBookings && (
+            <button type="button" className={secondary} onClick={validateNow} disabled={busy}>
+              Validate booking
+            </button>
+          )}
+          <button type="button" className={secondary} onClick={onCancel} disabled={busy}>
+            Back to history
+          </button>
+        </div>
+      </form>
+    </div>
+  )
+}
+
+export default function CollegeBookingPanel({
+  canManageBookings,
+  canSettlePayments,
+  selectedOpportunity,
+  selectedSession,
+  availableSessions,
+  onClearSelection,
+  onBrowseOpportunities,
+  onOpenAttendance,
+}: {
+  canManageBookings: boolean
+  canSettlePayments: boolean
+  selectedOpportunity: Opportunity | null
+  selectedSession: OpportunitySession | null
+  availableSessions: OpportunitySession[]
+  onClearSelection: () => void
+  onBrowseOpportunities: () => void
+  onOpenAttendance?: (booking: Booking) => void
+}) {
+  const [tab, setTab] = useState<SubTab>(() => (selectedOpportunity ? 'create' : 'history'))
+  const [filters, setFilters] = useState<BookingFilterParams>(DEFAULT_FILTERS)
+  const [revision, setRevision] = useState(0)
+  const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null)
+  const [paymentBooking, setPaymentBooking] = useState<Booking | null>(null)
+  const [dialogAction, setDialogAction] = useState<Action | null>(null)
+  const [notice, setNotice] = useState('')
+
+  const state = useCollegeBookingResources(filters, revision)
+  const bookingService = state.data?.bookings
+  const apiUnavailable = bookingService?.status === 'unavailable'
+  const pageData = bookingService?.status === 'available' ? bookingService.data : null
+  const bookings = pageData?.items ?? []
+
+  if (selectedBooking) {
+    const canCancel =
+      canManageBookings
+      && ['DRAFT', 'REQUESTED', 'APPROVED', 'CONFIRMED'].includes(selectedBooking.bookingStatus)
+      && !apiUnavailable
+    return (
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <button type="button" className={secondary} onClick={() => setSelectedBooking(null)}>
+            <ArrowLeft size={16} aria-hidden="true" />
+            Back to bookings
+          </button>
+          <div className="flex flex-wrap gap-2">
+            {selectedBooking.pricingType === 'PAID' && (
+              <button
+                type="button"
+                className={button}
+                onClick={() => {
+                  setPaymentBooking(selectedBooking)
+                  setSelectedBooking(null)
+                  setTab('payments')
+                }}
+              >
+                <CreditCard size={16} aria-hidden="true" />
+                Manage simulated payment
+              </button>
+            )}
+            <button
+              type="button"
+              className={secondary}
+              disabled={!canCancel}
+              onClick={() =>
+                setDialogAction({
+                  title: 'Cancel college booking',
+                  description: `Cancel booking ${selectedBooking.bookingReference} for ${selectedBooking.opportunityTitle}.`,
+                  run: async reason => {
+                    const result = await cancelBooking('college', selectedBooking.id, reason)
+                    if (result.status === 'unavailable') throw new Error(result.reason)
+                  },
+                })
+              }
+            >
+              Cancel booking
+            </button>
+          </div>
+        </div>
+
+        <BookingConfirmationView booking={selectedBooking} onOpenAttendance={onOpenAttendance} />
+
+        {dialogAction && (
+          <ActionDialog
+            action={dialogAction}
+            close={() => setDialogAction(null)}
+            completed={() => {
+              setDialogAction(null)
+              setSelectedBooking(null)
+              setNotice('Booking cancelled.')
+              setRevision(value => value + 1)
+            }}
+          />
+        )}
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-2" role="tablist" aria-label="College booking sections">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'history'}
+            className={tab === 'history' ? button : secondary}
+            onClick={() => setTab('history')}
+          >
+            Booking History
+          </button>
+          {canManageBookings && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'create'}
+              className={tab === 'create' ? button : secondary}
+              onClick={() => setTab('create')}
+            >
+              <Plus size={16} aria-hidden="true" />
+              Create Booking
+            </button>
+          )}
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'payments'}
+            className={tab === 'payments' ? button : secondary}
+            onClick={() => setTab('payments')}
+          >
+            <CreditCard size={16} aria-hidden="true" />
+            Simulated Payments
+          </button>
+        </div>
+        <button type="button" className={secondary} onClick={onBrowseOpportunities}>
+          Browse Opportunities
+        </button>
+      </div>
+
+      {notice && <p role="status" className="text-sm font-medium text-teal-800">{notice}</p>}
+
+      {tab === 'payments' ? (
+        <PaymentSummaryPanel
+          mode="college"
+          canSettlePayments={canSettlePayments}
+          selectedBooking={paymentBooking}
+          onClearBooking={() => setPaymentBooking(null)}
+        />
+      ) : (
+        <Loading result={state}>
+          {state.data && (
+            tab === 'create' ? (
+              <CreateCollegeBookingForm
+                key={`${selectedOpportunity?.id ?? 'none'}-${selectedSession?.id ?? 'none'}`}
+                canManageBookings={canManageBookings}
+                selectedOpportunity={selectedOpportunity}
+                selectedSession={selectedSession}
+                availableSessions={availableSessions}
+                departments={state.data.departments}
+                departmentsError={state.data.departmentsError}
+                students={state.data.students}
+                studentsError={state.data.studentsError}
+                apiUnavailable={apiUnavailable}
+                onClearSelection={onClearSelection}
+                onBrowseOpportunities={onBrowseOpportunities}
+                onSubmitted={() => {
+                  onClearSelection()
+                  setNotice('College booking submitted.')
+                  setRevision(value => value + 1)
+                  setTab('history')
+                }}
+                onCancel={() => setTab('history')}
+              />
+            ) : (
+              <div className="space-y-5">
+                {bookingService?.status === 'unavailable' && <PendingNotice message={bookingService.reason} />}
+
+                <Filters onSearch={value => setFilters(prev => ({ ...prev, search: value, page: 0 }))}>
+                  <SelectFilter
+                    label="Exposure type"
+                    value={filters.exposureType}
+                    options={EXPOSURE_TYPES.map(item => item.value)}
+                    onChange={value => setFilters(prev => ({ ...prev, exposureType: value, page: 0 }))}
+                  />
+                  <SelectFilter
+                    label="Booking status"
+                    value={filters.bookingStatus}
+                    options={BOOKING_STATUSES}
+                    onChange={value => setFilters(prev => ({ ...prev, bookingStatus: value, page: 0 }))}
+                  />
+                  <SelectFilter
+                    label="Payment status"
+                    value={filters.paymentStatus}
+                    options={PAYMENT_STATUSES}
+                    onChange={value => setFilters(prev => ({ ...prev, paymentStatus: value, page: 0 }))}
+                  />
+                  {(filters.search || filters.exposureType || filters.bookingStatus || filters.paymentStatus) && (
+                    <button type="button" className={secondary} onClick={() => setFilters(DEFAULT_FILTERS)}>
+                      Reset filters
+                    </button>
+                  )}
+                </Filters>
+
+                <Table
+                  headers={[
+                    'Booking ref',
+                    'Opportunity',
+                    'Industry',
+                    'Exposure type',
+                    'Participants',
+                    'Total',
+                    'Booking status',
+                    'Payment',
+                    'Actions',
+                  ]}
+                  empty={
+                    apiUnavailable
+                      ? 'No college bookings can be loaded yet. Submitted bookings will appear here once Developer 1 completes the College Booking APIs.'
+                      : 'No college bookings match these filters.'
+                  }
+                >
+                  {!!bookings.length && bookings.map(item => (
+                    <tr key={item.id} className="hover:bg-slate-50">
+                      <td className="font-mono text-xs font-semibold">{item.bookingReference}</td>
+                      <td className="min-w-44 font-medium">{item.opportunityTitle}</td>
+                      <td>{item.industryName ?? `Industry #${item.industryId}`}</td>
+                      <td>{exposureTypeLabel(item.exposureType)}</td>
+                      <td>{item.participantCount}</td>
+                      <td>{item.pricingType === 'FREE' ? 'Free' : `${item.currency} ${item.totalAmount.toLocaleString()}`}</td>
+                      <td><Status value={item.bookingStatus} /></td>
+                      <td><Status value={item.paymentStatus} /></td>
+                      <td>
+                        <button type="button" className={secondary} onClick={() => setSelectedBooking(item)}>
+                          Details
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </Table>
+                {pageData && (
+                  <Pagination
+                    data={pageData}
+                    onPage={nextPage => setFilters(prev => ({ ...prev, page: nextPage }))}
+                  />
+                )}
+              </div>
+            )
+          )}
+        </Loading>
+      )}
+    </div>
+  )
+}

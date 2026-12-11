@@ -6,6 +6,15 @@ import {
   PanelLeftClose, QrCode, Settings, ShieldAlert, User, X,
 } from 'lucide-react'
 import { Link, NavLink, Navigate, useLocation, useNavigate } from 'react-router'
+import StudentAssessmentPanel from '../../components/assessments/StudentAssessmentPanel'
+import StudentAttendancePanel from '../../components/attendance/StudentAttendancePanel'
+import StudentBookingPanel from '../../components/bookings/StudentBookingPanel'
+import StudentCertificatePanel from '../../components/certificates/StudentCertificatePanel'
+import OpportunityCatalogPanel from '../../components/opportunities/OpportunityCatalogPanel'
+import StudentPassportPanel from '../../components/passport/StudentPassportPanel'
+import PaymentSummaryPanel from '../../components/payments/PaymentSummaryPanel'
+import StudentProjectPanel from '../../components/projects/StudentProjectPanel'
+import StudentParticipationPanel from '../../components/requests/StudentParticipationPanel'
 import { homePortal, portalRoles } from '../../context/authSession'
 import { useAuth } from '../../context/useAuth'
 import { GoogleConnection } from '../../layouts/PortalShell'
@@ -15,6 +24,8 @@ import {
   resolveCollegeName,
   verifyStudentPortalAccess,
 } from '../../services/studentService'
+import type { Booking } from '../../types/booking'
+import type { Opportunity, OpportunitySession } from '../../types/opportunity'
 import type {
   ServiceResult,
   StudentModuleKey,
@@ -112,7 +123,8 @@ function OverviewPanel({
   result: ReturnType<typeof useStudentDashboardData>
 }) {
   const overview = result.data?.overview.status === 'available' ? result.data.overview.data : null
-  const collegeLabel = result.data?.collegeName
+  const collegeLabel = overview?.collegeName
+    ?? result.data?.collegeName
     ?? (account.organizationId !== null ? `College #${account.organizationId}` : null)
 
   const metrics = [
@@ -273,7 +285,7 @@ function ProfilePanel({
   const collegeValue = profile?.collegeName
     ?? result.data?.collegeName
     ?? (account.organizationId !== null ? `College #${account.organizationId}` : 'Unavailable')
-  const apiUnavailable = result.data?.profile.status === 'unavailable'
+  const writeApiUnavailable = true
 
   return (
     <Loading result={result}>
@@ -371,7 +383,7 @@ function ProfilePanel({
                   maxLength={120}
                   defaultValue={profile?.emergencyContact?.contactName ?? ''}
                   placeholder="Pending API"
-                  disabled={apiUnavailable}
+                  disabled={writeApiUnavailable}
                 />
               </label>
               <label className="block text-sm font-medium">
@@ -382,7 +394,7 @@ function ProfilePanel({
                   maxLength={80}
                   defaultValue={profile?.emergencyContact?.relationship ?? ''}
                   placeholder="Pending API"
-                  disabled={apiUnavailable}
+                  disabled={writeApiUnavailable}
                 />
               </label>
               <label className="block text-sm font-medium">
@@ -394,15 +406,15 @@ function ProfilePanel({
                   maxLength={40}
                   defaultValue={profile?.emergencyContact?.phone ?? ''}
                   placeholder="Pending API"
-                  disabled={apiUnavailable}
+                  disabled={writeApiUnavailable}
                 />
               </label>
             </div>
             <div className="flex flex-wrap items-center gap-3">
-              <button type="submit" className={button} disabled={apiUnavailable}>
+              <button type="submit" className={button} disabled={writeApiUnavailable}>
                 Save emergency contact
               </button>
-              {apiUnavailable && (
+              {writeApiUnavailable && (
                 <span className="text-xs text-slate-600">
                   Saving is disabled until the Student Emergency Contact endpoint is available.
                 </span>
@@ -437,17 +449,17 @@ function ProfilePanel({
                 className="mt-1"
                 checked={profile?.safetyConsent?.accepted ?? false}
                 onChange={() => {}}
-                disabled={apiUnavailable}
+                disabled={writeApiUnavailable}
               />
-              <span className={apiUnavailable ? 'text-slate-500' : 'text-slate-800'}>
+              <span className={writeApiUnavailable ? 'text-slate-500' : 'text-slate-800'}>
                 I have read and agree to the ExpoSync industrial exposure safety guidelines.
               </span>
             </label>
             <div className="flex flex-wrap items-center gap-3">
-              <button type="submit" className={button} disabled={apiUnavailable}>
+              <button type="submit" className={button} disabled={writeApiUnavailable}>
                 Submit safety consent
               </button>
-              {apiUnavailable && (
+              {writeApiUnavailable && (
                 <span className="text-xs text-slate-600">
                   Submission is disabled until the Student Safety Consent endpoint is available.
                 </span>
@@ -470,100 +482,21 @@ type ModuleSpec = {
 }
 
 const moduleSpecs: Record<
-  Exclude<StudentModuleKey, '' | 'profile' | 'settings'>,
+  Exclude<
+    StudentModuleKey,
+    | ''
+    | 'profile'
+    | 'opportunities'
+    | 'bookings'
+    | 'attendance'
+    | 'projects'
+    | 'assessments'
+    | 'certificates'
+    | 'passport'
+    | 'settings'
+  >,
   ModuleSpec
 > = {
-  opportunities: {
-    heading: 'Industrial exposure opportunities',
-    summary:
-      'Browse scheduled programs across Industrial Visits, Practical Training, Professional Shadowing, Live Industry Projects and Supervised Equipment Usage.',
-    dependency: 'Pending Industry & Opportunity catalog endpoints from Developer 1.',
-    capabilities: [
-      'Filter by exposure type, date window and free or paid program status',
-      'Check department and prerequisite eligibility before requesting participation',
-      'Submit participation requests for college review and nomination',
-    ],
-    tableHeaders: ['Opportunity', 'Industry', 'Exposure type', 'Schedule', 'Eligibility'],
-    emptyMessage: 'No published industrial opportunities are available yet.',
-  },
-  bookings: {
-    heading: 'Participation requests & college bookings',
-    summary:
-      'Track your submitted participation requests alongside official bookings created and managed by your college.',
-    dependency: 'Pending Participation Request & College Booking endpoints from Developer 1.',
-    capabilities: [
-      'Review participation request states (requested, nominated, declined)',
-      'View confirmed college-managed bookings, schedules and seat allocations',
-      'Monitor reschedule updates and safety consent requirements',
-    ],
-    tableHeaders: ['Program', 'Request / Booking', 'Session date', 'Payment / Fee', 'Status'],
-    emptyMessage: 'No participation requests or confirmed bookings found.',
-  },
-  attendance: {
-    heading: 'QR attendance & manual corrections',
-    summary:
-      'Check in and out of active sessions using rotating session QR codes or your participant QR pass, and request manual corrections when needed.',
-    dependency: 'Pending Attendance QR & Correction endpoints from Developer 1.',
-    capabilities: [
-      'Scan rotating host session QR challenges or display your participant QR code',
-      'Track check-in, check-out and verified attendance records per session',
-      'Submit documented manual attendance correction requests for review',
-    ],
-    tableHeaders: ['Session', 'Method', 'Check-in', 'Check-out', 'Status'],
-    emptyMessage: 'No attendance sessions or scan events are recorded yet.',
-  },
-  projects: {
-    heading: 'Live industry projects & milestones',
-    summary:
-      'Collaborate in individual or team industry projects, view assigned mentors, and upload milestone deliverables.',
-    dependency: 'Pending Project, Team & Milestone Submission endpoints from Developer 1.',
-    capabilities: [
-      'View assigned individual or team project workspace and mentor details',
-      'Track milestone sequence numbers, due dates and revision history',
-      'Submit milestone deliverables and inspect mentor feedback',
-    ],
-    tableHeaders: ['Project', 'Mode / Team', 'Next milestone', 'Due date', 'Status'],
-    emptyMessage: 'No active or completed industry projects are assigned yet.',
-  },
-  assessments: {
-    heading: 'Skill assessments & college reviews',
-    summary:
-      'Inspect industry supervisor rubric evaluations and verify college review approval before skills enter your passport.',
-    dependency: 'Pending Assessment & College Review endpoints from Developer 1.',
-    capabilities: [
-      'View skill rubric scores and assessor feedback per exposure',
-      'Track college review status (Submitted, College Review, Approved, Returned)',
-      'Review only college-approved outcomes eligible for Exposure Passport credit',
-    ],
-    tableHeaders: ['Exposure', 'Assessor', 'Score summary', 'College review', 'Status'],
-    emptyMessage: 'No industry assessments or college reviews are available yet.',
-  },
-  certificates: {
-    heading: 'Exposure certificates',
-    summary:
-      'Access digitally generated and uploaded completion certificates tied to verified bookings and approved assessments.',
-    dependency: 'Pending Certificate issuance & download endpoints from Developer 1.',
-    capabilities: [
-      'View issued certificates with unique public serial numbers',
-      'Download verified PDF or image certificate files',
-      'Check certificate validity and revocation state',
-    ],
-    tableHeaders: ['Certificate', 'Exposure / Program', 'Source', 'Issued', 'Status'],
-    emptyMessage: 'No certificates have been issued to your account yet.',
-  },
-  passport: {
-    heading: 'Verified exposure passport',
-    summary:
-      'Your cumulative record of verified industrial exposure, approved skill assessments and earned certificates with revocable public sharing.',
-    dependency: 'Pending Exposure Passport & Public Verification Link endpoints from Developer 1.',
-    capabilities: [
-      'Review verified activity records backed by attendance, assessments and certificates',
-      'Generate, copy or revoke student-controlled public passport verification links',
-      'Control minimal disclosure preferences for external recruiters and reviewers',
-    ],
-    tableHeaders: ['Record type', 'Program / Industry', 'Verified evidence', 'Date', 'State'],
-    emptyMessage: 'No verified exposure passport records are available yet.',
-  },
   messages: {
     heading: 'Messages & exposure threads',
     summary:
@@ -668,6 +601,14 @@ function StudentDashboardContent({ account }: { account: AuthAccount }) {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [logoutError, setLogoutError] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
+  const [participationSelection, setParticipationSelection] = useState<{
+    opportunity: Opportunity
+    session: OpportunitySession | null
+    sessions: OpportunitySession[]
+  } | null>(null)
+  const [bookingsSubTab, setBookingsSubTab] = useState<'requests' | 'bookings' | 'payments'>('requests')
+  const [selectedPaymentBooking, setSelectedPaymentBooking] = useState<Booking | null>(null)
+  const [attendanceBookingContext, setAttendanceBookingContext] = useState<Booking | null>(null)
   const dashboardState = useStudentDashboardData(account.organizationId)
 
   const section = sections.find(item =>
@@ -696,6 +637,124 @@ function StudentDashboardContent({ account }: { account: AuthAccount }) {
     case 'profile':
       content = <ProfilePanel account={account} result={dashboardState} />
       break
+    case 'opportunities':
+      content = (
+        <OpportunityCatalogPanel
+          audience="student"
+          onRequestParticipation={(opportunity, session, sessions) => {
+            setParticipationSelection({ opportunity, session, sessions })
+            setBookingsSubTab('requests')
+            navigate(`${root}/bookings`)
+          }}
+        />
+      )
+      break
+    case 'bookings':
+      content = (
+        <div className="space-y-6">
+          <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-4" role="tablist" aria-label="Requests and bookings sections">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={bookingsSubTab === 'requests'}
+              className={bookingsSubTab === 'requests' ? button : secondary}
+              onClick={() => setBookingsSubTab('requests')}
+            >
+              Participation Requests
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={bookingsSubTab === 'bookings'}
+              className={bookingsSubTab === 'bookings' ? button : secondary}
+              onClick={() => setBookingsSubTab('bookings')}
+            >
+              Bookings
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={bookingsSubTab === 'payments'}
+              className={bookingsSubTab === 'payments' ? button : secondary}
+              onClick={() => setBookingsSubTab('payments')}
+            >
+              Payments
+            </button>
+          </div>
+
+          {bookingsSubTab === 'requests' && (
+            <StudentParticipationPanel
+              accountId={account.id}
+              collegeName={dashboardState.data?.collegeName ?? null}
+              selectedOpportunity={participationSelection?.opportunity ?? null}
+              selectedSession={participationSelection?.session ?? null}
+              availableSessions={participationSelection?.sessions ?? []}
+              onClearSelection={() => setParticipationSelection(null)}
+              onBrowseOpportunities={() => navigate(`${root}/opportunities`)}
+            />
+          )}
+
+          {bookingsSubTab === 'bookings' && (
+            <StudentBookingPanel
+              onOpenRequestTab={() => setBookingsSubTab('requests')}
+              onBrowseOpportunities={() => navigate(`${root}/opportunities`)}
+              onViewPayment={booking => {
+                setSelectedPaymentBooking(booking)
+                setBookingsSubTab('payments')
+              }}
+              onOpenAttendance={booking => {
+                setAttendanceBookingContext(booking)
+                navigate(`${root}/attendance`)
+              }}
+            />
+          )}
+
+          {bookingsSubTab === 'payments' && (
+            <PaymentSummaryPanel
+              mode="student"
+              canSettlePayments={false}
+              selectedBooking={selectedPaymentBooking}
+              onClearBooking={() => setSelectedPaymentBooking(null)}
+            />
+          )}
+        </div>
+      )
+      break
+    case 'attendance':
+      content = (
+        <StudentAttendancePanel
+          selectedBookingContext={attendanceBookingContext}
+          onClearBookingContext={() => setAttendanceBookingContext(null)}
+          onViewBookings={() => {
+            setBookingsSubTab('bookings')
+            navigate(`${root}/bookings`)
+          }}
+        />
+      )
+      break
+    case 'projects':
+      content = <StudentProjectPanel />
+      break
+    case 'assessments':
+      content = <StudentAssessmentPanel />
+      break
+    case 'certificates':
+      content = (
+        <StudentCertificatePanel
+          onOpenPassport={() => navigate(`${root}/passport`)}
+        />
+      )
+      break
+    case 'passport':
+      content = (
+        <StudentPassportPanel
+          onOpenCertificates={() => navigate(`${root}/certificates`)}
+          onOpenAttendance={() => navigate(`${root}/attendance`)}
+          onOpenProjects={() => navigate(`${root}/projects`)}
+          onOpenAssessments={() => navigate(`${root}/assessments`)}
+        />
+      )
+      break
     case 'settings':
       content = <AccountSettingsPanel account={account} collegeName={dashboardState.data?.collegeName ?? null} />
       break
@@ -703,7 +762,11 @@ function StudentDashboardContent({ account }: { account: AuthAccount }) {
       content = <PlaceholderModulePanel sectionKey={section.key} />
   }
 
-  const headerInstitution = dashboardState.data?.collegeName ?? 'Student portal'
+  const overviewData = dashboardState.data?.overview.status === 'available'
+    ? dashboardState.data.overview.data
+    : null
+  const headerInstitution = overviewData?.collegeName ?? dashboardState.data?.collegeName ?? 'Student portal'
+  const headerAccountName = overviewData?.fullName ?? `Student #${account.id}`
 
   return (
     <div className="min-h-dvh bg-slate-50 text-slate-900 lg:flex">
@@ -789,7 +852,7 @@ function StudentDashboardContent({ account }: { account: AuthAccount }) {
           <details className="relative">
             <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-2 py-1 text-sm font-semibold hover:bg-slate-100">
               <span className="grid size-8 place-items-center rounded-full bg-teal-100 text-xs text-teal-900">ST</span>
-              <span className="hidden max-w-40 truncate sm:inline">{`Student #${account.id}`}</span>
+              <span className="hidden max-w-40 truncate sm:inline">{headerAccountName}</span>
               <ChevronDown size={15} aria-hidden="true" />
             </summary>
             <div className={panel + ' absolute right-0 z-10 mt-2 w-48 p-1'}>

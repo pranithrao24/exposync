@@ -1,0 +1,148 @@
+import { Building2, Calendar, MapPin, QrCode, ShieldCheck, Users } from 'lucide-react'
+import { Status, Table, panel, secondary } from '../../pages/admin/AdminComponents'
+import { dateTime } from '../../pages/admin/adminData'
+import type { Booking } from '../../types/booking'
+import { exposureTypeLabel } from '../../types/opportunity'
+
+export default function BookingConfirmationView({
+  booking,
+  onOpenAttendance,
+}: {
+  booking: Booking
+  onOpenAttendance?: (booking: Booking) => void
+}) {
+  const totalDisplay = booking.pricingType === 'FREE'
+    ? 'Free'
+    : `${booking.currency} ${booking.totalAmount.toLocaleString()}`
+
+  return (
+    <div className="space-y-6">
+      <section className={panel + ' p-6'}>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-block rounded-full bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-900">
+                {exposureTypeLabel(booking.exposureType)}
+              </span>
+              <Status value={booking.bookingStatus} />
+              <Status value={booking.paymentStatus} />
+            </div>
+            <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Booking reference: {booking.bookingReference}
+            </p>
+            <h3 className="mt-1 text-2xl font-bold text-slate-900">{booking.opportunityTitle}</h3>
+            <p className="mt-1 flex items-center gap-1.5 text-sm font-medium text-slate-700">
+              <Building2 size={16} className="text-slate-500" aria-hidden="true" />
+              <span>{booking.industryName ?? `Industry #${booking.industryId}`}</span>
+            </p>
+          </div>
+
+          <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm">
+            <p className="text-xs font-medium text-slate-500">Total amount</p>
+            <p className="mt-1 text-lg font-bold text-slate-900">{totalDisplay}</p>
+            {booking.pricingType === 'PAID' && (
+              <p className="mt-0.5 text-xs text-slate-600">
+                {booking.participantCount} × {booking.currency} {booking.perParticipantFee.toLocaleString()}
+              </p>
+            )}
+          </div>
+        </div>
+
+        <dl className="mt-5 grid gap-4 border-t border-slate-100 pt-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+          <div>
+            <dt className="flex items-center gap-1 text-slate-500">
+              <Calendar size={14} aria-hidden="true" /> Scheduled date & time
+            </dt>
+            <dd className="mt-1 font-medium">
+              {booking.sessionStartAt
+                ? `${dateTime(booking.sessionStartAt)}${booking.sessionEndAt ? ` – ${dateTime(booking.sessionEndAt)}` : ''}`
+                : 'Schedule pending'}
+            </dd>
+          </div>
+          <div>
+            <dt className="flex items-center gap-1 text-slate-500">
+              <MapPin size={14} aria-hidden="true" /> Location
+            </dt>
+            <dd className="mt-1 font-medium">{booking.location?.trim() || 'Specified on session'}</dd>
+          </div>
+          <div>
+            <dt className="text-slate-500">College & department</dt>
+            <dd className="mt-1 font-medium">
+              {booking.collegeName ?? `College #${booking.collegeId}`}
+              {booking.departmentName ? ` · ${booking.departmentName}` : ''}
+            </dd>
+          </div>
+          <div>
+            <dt className="flex items-center gap-1 text-slate-500">
+              <Users size={14} aria-hidden="true" /> Participants
+            </dt>
+            <dd className="mt-1 font-medium">{booking.participantCount.toLocaleString()} allocated</dd>
+          </div>
+        </dl>
+
+        {booking.additionalRequirements && (
+          <div className="mt-4 border-t border-slate-100 pt-4 text-sm">
+            <h4 className="font-semibold text-slate-800">Additional requirements</h4>
+            <p className="mt-1 whitespace-pre-line text-slate-700">{booking.additionalRequirements}</p>
+          </div>
+        )}
+      </section>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section className={panel + ' p-6'}>
+          <h4 className="flex items-center gap-2 text-base font-semibold">
+            <Users size={17} className="text-teal-800" aria-hidden="true" />
+            Eligibility requirements
+          </h4>
+          <p className="mt-2 whitespace-pre-line text-sm text-slate-700">
+            {booking.eligibilityCriteria?.trim() || 'No specific eligibility restrictions recorded.'}
+          </p>
+        </section>
+
+        <section className={panel + ' p-6'}>
+          <h4 className="flex items-center gap-2 text-base font-semibold">
+            <ShieldCheck size={17} className="text-teal-800" aria-hidden="true" />
+            Safety instructions
+          </h4>
+          <p className="mt-2 whitespace-pre-line text-sm text-slate-700">
+            {booking.safetyNotes?.trim() || 'Follow standard host industry workplace safety instructions and PPE rules.'}
+          </p>
+        </section>
+      </div>
+
+      <section className="space-y-3">
+        <h4 className="text-base font-semibold">Participant roster</h4>
+        <Table
+          headers={['Participant', 'Email', 'Roll number', 'Department']}
+          empty="No individual participant roster records were returned with this booking."
+        >
+          {!!booking.participants.length && booking.participants.map(participant => (
+            <tr key={participant.userId}>
+              <td className="font-medium">{participant.name}</td>
+              <td className="break-all">{participant.email}</td>
+              <td>{participant.rollNumber ?? '—'}</td>
+              <td>{participant.departmentName ?? '—'}</td>
+            </tr>
+          ))}
+        </Table>
+      </section>
+
+      <section className={panel + ' flex flex-wrap items-center justify-between gap-4 p-5 text-sm text-slate-700'}>
+        <div className="flex items-start gap-3">
+          <QrCode size={18} className="mt-0.5 shrink-0 text-slate-500" aria-hidden="true" />
+          <div>
+            <p className="font-semibold text-slate-900">Attendance & QR verification</p>
+            <p className="mt-1">
+              Attendance QR codes are issued exclusively by the backend for eligible confirmed bookings.
+            </p>
+          </div>
+        </div>
+        {onOpenAttendance && (
+          <button type="button" className={secondary} onClick={() => onOpenAttendance(booking)}>
+            Open attendance
+          </button>
+        )}
+      </section>
+    </div>
+  )
+}

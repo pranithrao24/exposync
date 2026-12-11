@@ -1,3 +1,4 @@
+import axios from 'axios'
 import { authorized } from '../context/authSession'
 import { api } from './api'
 import type {
@@ -31,16 +32,26 @@ export async function resolveCollegeName(
 }
 
 export async function getStudentOverview(): Promise<ServiceResult<StudentOverview>> {
-  return {
-    status: 'unavailable',
-    reason: PENDING_STUDENT_API,
+  try {
+    const data = await authorized<StudentOverview>('get', '/student/overview')
+    return { status: 'available', data }
+  } catch (failure) {
+    if (axios.isAxiosError(failure) && (failure.response?.status === 403 || failure.response?.status === 404)) {
+      return { status: 'unavailable', reason: PENDING_STUDENT_API }
+    }
+    throw failure
   }
 }
 
 export async function getStudentProfile(): Promise<ServiceResult<StudentProfile>> {
-  return {
-    status: 'unavailable',
-    reason: PENDING_STUDENT_API,
+  try {
+    const data = await authorized<StudentProfile>('get', '/student/profile')
+    return { status: 'available', data }
+  } catch (failure) {
+    if (axios.isAxiosError(failure) && (failure.response?.status === 403 || failure.response?.status === 404)) {
+      return { status: 'unavailable', reason: PENDING_STUDENT_API }
+    }
+    throw failure
   }
 }
 
