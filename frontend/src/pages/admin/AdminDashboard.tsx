@@ -177,7 +177,7 @@ export default function AdminDashboard() {
 
   return <div className="min-h-dvh bg-slate-50 text-slate-900 lg:flex">
     <a href="#admin-content" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-white focus:p-3">Skip to content</a>
-    <aside id="admin-sidebar" className={`${mobileOpen ? 'block' : 'hidden'} bg-slate-950 text-white lg:sticky lg:top-0 lg:block lg:h-dvh lg:shrink-0 ${collapsed ? 'lg:w-20' : 'lg:w-64'}`}>
+    <aside id="admin-sidebar" className={`${mobileOpen ? 'block' : 'hidden'} bg-slate-950 text-white lg:sticky lg:top-0 lg:block lg:h-dvh lg:shrink-0 lg:overflow-y-auto ${collapsed ? 'lg:w-20' : 'lg:w-64'}`}>
       <div className="flex h-20 items-center justify-between px-5">
         <Link to={root} aria-label="ExpoSync dashboard" onClick={() => setMobileOpen(false)} className="flex items-center gap-3">
           <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-teal-400 text-slate-950"><ShieldCheck size={20} /></span>
@@ -196,16 +196,21 @@ export default function AdminDashboard() {
     <div className="min-w-0 flex-1">
       <header className="flex min-h-16 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 sm:px-8">
         <div className="flex items-center gap-3">
-          <button className="rounded-lg p-2 text-slate-700 hover:bg-slate-100 lg:hidden" aria-label="Open navigation"
+          <button type="button" className="rounded-lg p-2 text-slate-700 hover:bg-slate-100 lg:hidden" aria-label="Open navigation"
             aria-controls="admin-sidebar" aria-expanded={mobileOpen} onClick={() => setMobileOpen(!mobileOpen)}><Menu size={20} /></button>
-          <button className="hidden rounded-lg p-2 text-slate-700 hover:bg-slate-100 lg:block"
+          <button type="button" className="hidden rounded-lg p-2 text-slate-700 hover:bg-slate-100 lg:block"
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-controls="admin-sidebar" aria-expanded={!collapsed}
             onClick={() => setCollapsed(!collapsed)}><PanelLeftClose size={20} /></button>
           <span className="text-sm font-semibold text-slate-700">Platform Admin</span>
         </div>
         <div className="flex items-center gap-2">
           <NotificationBell notificationsPath={root + '/notifications'} />
-          <details className="relative">
+          <details
+            className="relative"
+            onKeyDown={event => {
+              if (event.key === 'Escape') event.currentTarget.removeAttribute('open')
+            }}
+          >
           <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-2 py-1 text-sm font-semibold hover:bg-slate-100">
             <span className="grid size-8 place-items-center rounded-full bg-teal-100 text-xs text-teal-900">PA</span>
             <span className="hidden sm:inline">Administrator</span><ChevronDown size={15} />
@@ -213,7 +218,7 @@ export default function AdminDashboard() {
           <div className={panel + ' absolute right-0 z-10 mt-2 w-44 p-1'}>
             <Link to={root + '/settings'} onClick={event => event.currentTarget.closest('details')?.removeAttribute('open')}
               className="block rounded px-3 py-2 text-sm hover:bg-slate-50">Account settings</Link>
-            <button onClick={() => void signOut()} disabled={signingOut} className="flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm hover:bg-slate-50">
+            <button type="button" onClick={() => void signOut()} disabled={signingOut} className="flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm hover:bg-slate-50">
               <LogOut size={15} /> {signingOut ? 'Signing out…' : 'Sign out'}
             </button>
           </div>

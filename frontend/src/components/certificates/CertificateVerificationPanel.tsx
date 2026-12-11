@@ -25,7 +25,7 @@ export default function CertificateVerificationPanel({
   const [touched, setTouched] = useState(false)
   const [showErrors, setShowErrors] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const [errorMessage, setErrorMessage] = useState('')
   const [result, setResult] = useState<CertificateVerificationResult | null>(null)
   const [unavailableReason, setUnavailableReason] = useState('')
 
@@ -34,6 +34,16 @@ export default function CertificateVerificationPanel({
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const timerRef = useRef<number | null>(null)
+  const autoVerifiedRef = useRef('')
+  const verifySeqRef = useRef(0)
+  const mountedRef = useRef(true)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
 
   function releaseCamera() {
     if (timerRef.current !== null) {
@@ -65,26 +75,47 @@ export default function CertificateVerificationPanel({
 
   async function runVerification(rawValue: string) {
     const trimmed = rawValue.trim()
+    if (!trimmed) return
+    const seq = ++verifySeqRef.current
     setBusy(true)
-    setFailed(false)
+    setErrorMessage('')
     setUnavailableReason('')
     setResult(null)
     try {
       const response = await verifyCertificatePublic(trimmed)
+      if (!mountedRef.current || verifySeqRef.current !== seq) return
       if (response.status === 'unavailable') {
         setUnavailableReason(response.reason)
       } else {
         setResult(response.data)
       }
-    } catch {
-      setFailed(true)
+    } catch (failure) {
+      if (!mountedRef.current || verifySeqRef.current !== seq) return
+      setErrorMessage(
+        failure instanceof Error && failure.message
+          ? failure.message
+          : 'Unable to reach the certificate verification service right now.',
+      )
     } finally {
-      setBusy(false)
+      if (mountedRef.current && verifySeqRef.current === seq) {
+        setBusy(false)
+      }
     }
   }
 
+  useEffect(() => {
+    const seeded = initialReference.trim()
+    if (!seeded || validateCertificateVerificationInput(seeded)) return
+    if (autoVerifiedRef.current === seeded) return
+    autoVerifiedRef.current = seeded
+    setReferenceInput(seeded)
+    setTouched(true)
+    void runVerification(seeded)
+  }, [initialReference])
+
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
+    if (busy) return
     setShowErrors(true)
     setTouched(true)
     if (inputError) return
@@ -242,9 +273,9 @@ export default function CertificateVerificationPanel({
         </div>
       )}
 
-      {failed && (
+      {errorMessage && (
         <div role="alert" className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">
-          <span>Unable to reach the certificate verification service right now.</span>
+          <span>{errorMessage}</span>
           <button
             type="button"
             className={secondary + ' inline-flex items-center gap-2 text-xs'}
@@ -332,6 +363,12 @@ export default function CertificateVerificationPanel({
                 <div>
                   <dt className="opacity-75">Recipient</dt>
                   <dd className="mt-0.5 font-medium">{result.recipientLabel}</dd>
+                </div>
+              )}
+              {result.collegeName && (
+                <div>
+                  <dt className="opacity-75">College</dt>
+                  <dd className="mt-0.5 font-medium">{result.collegeName}</dd>
                 </div>
               )}
               {result.revokedAt && (

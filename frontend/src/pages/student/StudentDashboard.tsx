@@ -811,7 +811,12 @@ function StudentDashboardContent({ account }: { account: AuthAccount }) {
 
           <div className="flex items-center gap-2">
             <NotificationBell notificationsPath={`${root}/notifications`} />
-            <details className="relative">
+            <details
+              className="relative"
+              onKeyDown={event => {
+                if (event.key === 'Escape') event.currentTarget.removeAttribute('open')
+              }}
+            >
             <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-2 py-1 text-sm font-semibold hover:bg-slate-100">
               <span className="grid size-8 place-items-center rounded-full bg-teal-100 text-xs text-teal-900">ST</span>
               <span className="hidden max-w-40 truncate sm:inline">{headerAccountName}</span>

@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react'
-import { Check, Copy, Download, Link2, Printer, RefreshCw, ShieldAlert, ShieldCheck, Trash2 } from 'lucide-react'
+import { Download, Printer, RefreshCw, ShieldAlert, ShieldCheck } from 'lucide-react'
 import { Loading, button, panel, secondary } from '../../pages/admin/AdminComponents'
 import { dateTime } from '../../pages/admin/adminData'
 import {
-  createPassportShareLink,
   downloadOfficialPassportPdf,
   getStudentExposurePassport,
   passportPendingReason,
-  revokePassportShareLink,
+  updateStudentPassportPreferences,
 } from '../../services/passportService'
+import { formatApiError } from '../../services/serviceHelpers'
 import type { ExposurePassportData, PassportFilterParams } from '../../types/passport'
 import ExposureHistory from './ExposureHistory'
 import PassportSummary from './PassportSummary'
@@ -75,9 +75,7 @@ export default function StudentPassportPanel({
 }) {
   const [filters, setFilters] = useState<PassportFilterParams>(DEFAULT_FILTERS)
   const [revision, setRevision] = useState(0)
-  const [visibilityScope, setVisibilityScope] = useState<'MINIMAL_VERIFIED' | 'FULL_PORTFOLIO'>('MINIMAL_VERIFIED')
   const [actionMessage, setActionMessage] = useState('')
-  const [copiedId, setCopiedId] = useState<number | null>(null)
   const [busyAction, setBusyAction] = useState(false)
 
   const resource = usePassportResource(filters, revision)
@@ -100,46 +98,25 @@ export default function StudentPassportPanel({
     }
   }
 
-  async function handleGenerateShareLink() {
+  async function handleToggleRecipientConsent(nextValue: boolean) {
     setBusyAction(true)
     setActionMessage('')
     try {
-      const result = await createPassportShareLink(visibilityScope)
+      const result = await updateStudentPassportPreferences(nextValue)
       if (result.status === 'unavailable') {
         setActionMessage(result.reason)
       } else {
         setRevision(value => value + 1)
-        setActionMessage('Public passport verification link created.')
+        setActionMessage(
+          nextValue
+            ? 'Public certificate verification lookups will now display your full name.'
+            : 'Public certificate verification lookups will mask your name (recommended default).',
+        )
       }
+    } catch (failure) {
+      setActionMessage(formatApiError(failure, 'Could not update public verification privacy preference.'))
     } finally {
       setBusyAction(false)
-    }
-  }
-
-  async function handleRevokeShareLink(linkId: number) {
-    setBusyAction(true)
-    setActionMessage('')
-    try {
-      const result = await revokePassportShareLink(linkId)
-      if (result.status === 'unavailable') {
-        setActionMessage(result.reason)
-      } else {
-        setRevision(value => value + 1)
-        setActionMessage('Public verification link revoked.')
-      }
-    } finally {
-      setBusyAction(false)
-    }
-  }
-
-  async function copyShareUrl(id: number, url: string) {
-    if (!navigator.clipboard) return
-    try {
-      await navigator.clipboard.writeText(url)
-      setCopiedId(id)
-      window.setTimeout(() => setCopiedId(null), 2000)
-    } catch {
-      setCopiedId(null)
     }
   }
 
@@ -176,7 +153,7 @@ export default function StudentPassportPanel({
 
   return (
     <div className="space-y-6">
-      {(!passport.historyApiAvailable || !passport.shareApiAvailable) && (
+      {!passport.historyApiAvailable && (
         <div
           role="status"
           className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
@@ -199,6 +176,7 @@ export default function StudentPassportPanel({
       <PassportSummary
         profile={passport.profile}
         overview={passport.overview}
+        studentIdentity={passport.studentIdentity}
         summary={passport.summary}
         historyApiAvailable={passport.historyApiAvailable}
       />
@@ -249,38 +227,41 @@ export default function StudentPassportPanel({
 
         <section className={panel + ' space-y-4 p-6'}>
           <div>
-            <h3 className="text-base font-semibold text-slate-900">Passport export & revocable public sharing</h3>
+            <h3 className="text-base font-semibold text-slate-900">Verification privacy & personal export</h3>
             <p className="mt-1 text-sm text-slate-600">
-              Share minimal verified exposure credentials via backend-issued revocable links without exposing private student details.
+              Control whether public certificate verification lookups display your full name or masked initials. Roll numbers, emails, and assessment scores are never exposed publicly.
             </p>
           </div>
 
           <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 space-y-3">
-            <label className="block text-sm">
-              <span className="mb-1 block font-medium text-slate-800">Public disclosure scope</span>
-              <select
-                value={visibilityScope}
-                onChange={event =>
-                  setVisibilityScope(event.target.value as 'MINIMAL_VERIFIED' | 'FULL_PORTFOLIO')
-                }
-                disabled={!passport.shareApiAvailable}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm disabled:opacity-60"
-              >
-                <option value="MINIMAL_VERIFIED">Minimal verified summary (recommended — hides personal identifiers)</option>
-                <option value="FULL_PORTFOLIO">Verified exposures, projects & certificates only</option>
-              </select>
-            </label>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-medium text-slate-900">Public name disclosure consent</p>
+                <p className="text-xs text-slate-600">
+                  {passport.publicRecipientNameConsent === null
+                    ? 'Preference unavailable while passport API is offline.'
+                    : passport.publicRecipientNameConsent
+                      ? 'Opted in: public verifiers see your full name.'
+                      : 'Default masked: public verifiers see masked initials (e.g. A*** M***).'}
+                </p>
+              </div>
+              {passport.publicRecipientNameConsent !== null && (
+                <button
+                  type="button"
+                  className={button + ' text-xs'}
+                  disabled={busyAction}
+                  onClick={() => void handleToggleRecipientConsent(!passport.publicRecipientNameConsent)}
+                >
+                  {busyAction
+                    ? 'Saving…'
+                    : passport.publicRecipientNameConsent
+                      ? 'Mask my name (recommended)'
+                      : 'Show full name on verification'}
+                </button>
+              )}
+            </div>
 
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                className={button + ' inline-flex items-center gap-2 text-xs'}
-                disabled={!passport.shareApiAvailable || busyAction}
-                onClick={() => void handleGenerateShareLink()}
-              >
-                <Link2 size={14} aria-hidden="true" />
-                {passport.shareApiAvailable ? 'Create revocable share link' : 'Share link unavailable (pending API)'}
-              </button>
+            <div className="flex flex-wrap gap-2 border-t border-slate-200 pt-3">
               <button
                 type="button"
                 className={secondary + ' inline-flex items-center gap-2 text-xs'}
@@ -288,7 +269,7 @@ export default function StudentPassportPanel({
                 onClick={() => void handleExportOfficial()}
               >
                 <Download size={14} aria-hidden="true" />
-                {passport.exportAvailable ? 'Download official passport' : 'Official export unavailable'}
+                Official passport PDF unavailable (download individual certificates)
               </button>
               <button
                 type="button"
@@ -304,51 +285,6 @@ export default function StudentPassportPanel({
               Disclaimer: Browser printouts are for personal reference only and must not be treated as officially verified ExpoSync passport exports.
             </p>
           </div>
-
-          {passport.shareLinks.length > 0 ? (
-            <ul className="space-y-2">
-              {passport.shareLinks.map(link => (
-                <li
-                  key={link.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white p-3 text-xs"
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-mono text-slate-800">{link.verificationUrl}</p>
-                    <p className="text-slate-500">
-                      Scope: {link.visibilityScope} · Created {dateTime(link.createdAt)}
-                      {link.revokedAt ? ` · Revoked ${dateTime(link.revokedAt)}` : ''}
-                    </p>
-                  </div>
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      className={secondary + ' inline-flex items-center gap-1 px-2 py-1 text-xs'}
-                      disabled={!link.active}
-                      onClick={() => void copyShareUrl(link.id, link.verificationUrl)}
-                    >
-                      {copiedId === link.id ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
-                      {copiedId === link.id ? 'Copied' : 'Copy'}
-                    </button>
-                    {link.active && (
-                      <button
-                        type="button"
-                        className="inline-flex items-center gap-1 rounded border border-rose-300 px-2 py-1 text-xs text-rose-700 hover:bg-rose-50"
-                        disabled={!passport.shareApiAvailable || busyAction}
-                        onClick={() => void handleRevokeShareLink(link.id)}
-                      >
-                        <Trash2 size={13} aria-hidden="true" />
-                        Revoke
-                      </button>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-xs text-slate-500">
-              No active backend-issued verification links exist yet. Public links can only be generated and signed by the backend service.
-            </p>
-          )}
         </section>
       </div>
     </div>

@@ -8,9 +8,11 @@ import { exposureTypeLabel } from '../../types/opportunity'
 export default function BookingConfirmationView({
   booking,
   onOpenAttendance,
+  onOpenAssessments,
 }: {
   booking: Booking
   onOpenAttendance?: (booking: Booking) => void
+  onOpenAssessments?: (booking: Booking) => void
 }) {
   const totalDisplay = booking.pricingType === 'FREE'
     ? 'Free'
@@ -176,11 +178,18 @@ export default function BookingConfirmationView({
             </p>
           </div>
         </div>
-        {onOpenAttendance && attendanceAccess.eligible && booking.sessionId && (
-          <button type="button" className={secondary} onClick={() => onOpenAttendance(booking)}>
-            {booking.bookingStatus === 'COMPLETED' ? 'View attendance history' : 'Open attendance'}
-          </button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {onOpenAttendance && attendanceAccess.eligible && booking.sessionId && (
+            <button type="button" className={secondary} onClick={() => onOpenAttendance(booking)}>
+              {booking.bookingStatus === 'COMPLETED' ? 'View attendance history' : 'Open attendance'}
+            </button>
+          )}
+          {onOpenAssessments && ['CONFIRMED', 'COMPLETED'].includes(booking.bookingStatus) && (
+            <button type="button" className={secondary} onClick={() => onOpenAssessments(booking)}>
+              Open assessments
+            </button>
+          )}
+        </div>
       </section>
     </div>
   )

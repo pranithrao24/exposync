@@ -5,7 +5,11 @@ import CertificateVerificationPanel from '../../components/certificates/Certific
 export default function CertificateVerificationPage() {
   const [searchParams] = useSearchParams()
   const initialReference =
-    searchParams.get('serial') ?? searchParams.get('token') ?? searchParams.get('ref') ?? ''
+    searchParams.get('serial') ??
+    searchParams.get('token') ??
+    searchParams.get('reference') ??
+    searchParams.get('ref') ??
+    ''
 
   return (
     <main className="min-h-dvh bg-slate-50 px-4 py-10 text-slate-900 sm:px-8">
