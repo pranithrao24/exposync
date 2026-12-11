@@ -346,3 +346,106 @@ Phase 2 backend implementation and isolated verification are complete.
 Full integrated acceptance remains pending.
 The existing overall project completion percentage is unchanged.
 
+## Phase 3 - Booking and Approval Management (Isolated Backend)
+
+### Stage-gating authorization
+
+- Operator-approved limited exception to `AGENTS.md` Rule 19 and `PROTOTYPE_SCOPE.md` release discipline applies exclusively to Phase 3 isolated backend development and verification while Stage 2.4 and Phase 2 live acceptance remain pending.
+- Live backend restart, live V8/V9 database migration, and frontend edits were withheld under this authorization.
+
+### Backend implementation status
+
+- Participation requests (`SUBMITTED`, `UNDER_REVIEW`, `NOMINATED`, `APPROVED`, `REJECTED`, `WITHDRAWN`) implemented without seat reservation and with active-request deduplication.
+- College-only booking creation (`DRAFT`, `REQUESTED`) and group participant rosters implemented in strict compliance with `AGENTS.md` Rule 3 (**Only colleges can create industrial bookings**).
+- Industry booking confirmation (`FREE -> CONFIRMED`), paid approval gate (`PAID -> APPROVED` with `paymentStatus = PENDING` pending future payment phase), rejection, and Student/College/Industry cancellation implemented with status history tracking (`booking_status_history`).
+- Transactional seat reservation/release (`READ_COMMITTED` + `FOR UPDATE`), single-release protection (`seats_reserved`), and active `(session_id, student_user_id)` uniqueness implemented.
+- Flyway `V9__booking_and_approval_management.sql` adds `participation_requests`, `bookings`, `booking_participants`, and `booking_status_history`.
+- 23 API endpoints implemented across `/api/v1/student`, `/api/v1/college`, and `/api/v1/industry`.
+- Role-based authorization, `FACULTY_COORDINATOR` department isolation, and cross-student/college/industry data isolation enforced.
+
+### Verification evidence
+
+- Maven automated tests: 144 passed (`0` failures, `0` errors, `0` skipped).
+- Backend JAR packaging (`backend/target/exposync-0.1.0.jar`): successful.
+- Disposable MySQL V8 backup, restoration, and record-content comparison: passed.
+- Isolated Flyway V9 migration and existing record-content preservation: passed.
+- Student participation lifecycle, college-nomination gating, deduplication, withdrawal/re-submission, and zero seat consumption: passed.
+- Draft submission, `approvedParticipationRequestId` binding checks, group booking, active participant deduplication, and `FULL` / `OPEN` transitions: passed.
+- `FREE` booking confirmation, `PAID` pricing snapshot (`APPROVED` + `PENDING`), and single-release cancellation/rejection: passed.
+- Student group-participant privacy, cross-student, cross-college, cross-industry, supervisor/mentor write restriction, and coordinator department isolation: passed.
+- Concurrent booking race test (5 simultaneous requests against capacity-2 session): passed (`201` x 2, `409` x 3, `booked_count = 2/2`).
+
+### Documentation and reproducibility
+
+- API contract: `docs/BOOKING_API_CONTRACT.md`
+- Isolated verification: `scripts/verify_v9_bookings.py`
+- Development branch: `feature/backend` (committed at `425a409`)
+
+### Pending acceptance
+
+- Live database V8, V9, and V10 migrations (requiring separate operator approval and live DB backup/restoration verification) and backend restart.
+- Frontend integration and browser acceptance for Stage 2.4, Phase 2, Phase 3, and Phase 4.
+- Live Google-authenticated Student portal verification.
+
+## Phase 4 - Payment Management (Isolated Backend)
+
+### Stage-gating authorization
+
+- Operator-approved limited exception to `AGENTS.md` Rule 19 and `PROTOTYPE_SCOPE.md` release discipline applies exclusively to Phase 4 isolated backend development and verification while Stage 2.4 and Phase 2/Phase 3 live acceptance remain pending.
+- Live backend restart, live V8/V9/V10 database migrations, real-money charges, and frontend edits were withheld under this authorization.
+
+### Backend implementation status
+
+- Razorpay Test Mode provider integration (`RazorpayProperties`, `PaymentProvider`, `RazorpayPaymentProvider`) enforces `rzp_test_*` keys via environment variables (`EXPOSYNC_RAZORPAY_KEY_ID`, `EXPOSYNC_RAZORPAY_KEY_SECRET`, `EXPOSYNC_RAZORPAY_WEBHOOK_SECRET`, optional `EXPOSYNC_RAZORPAY_API_BASE_URL`), constant-time HMAC-SHA256 checkout/webhook verification, and integer minor-unit (`amount_minor`) verification against stored booking fee snapshots.
+- Transactional payment workflows (`PaymentService`) enforce `COLLEGE_ADMIN`-only initiation/verification/failure/retry, department-scoped `FACULTY_COORDINATOR` read-only access, Industry read-only summaries, Student read-only personal payment status with sensitive provider references redacted, `FREE`/unapproved rejection, active-booking locking (`uq_payment_active_booking`), retry attempts (`FAILED -> INITIATED`), unchanged session seat counts upon settlement (`APPROVED -> CONFIRMED`), and cancellation-vs-payment reconciliation (`reconciliation_required = TRUE`).
+- Flyway `V10__payment_management.sql` adds `payment_transactions`, `payment_attempts`, and `payment_webhook_events`.
+- 13 API endpoints implemented across `/api/v1/college`, `/api/v1/industry`, `/api/v1/student`, and `POST /api/v1/payments/webhooks/razorpay`.
+
+### Verification evidence
+
+- Maven automated tests: 168 passed (`0` failures, `0` errors, `0` skipped).
+- Backend JAR packaging (`backend/target/exposync-0.1.0.jar`): successful.
+- Disposable MySQL V9 backup, restoration, and record-content comparison: passed.
+- Isolated Flyway V10 migration and existing V9 record-content preservation: passed.
+- `FREE`/unapproved eligibility guards, `COLLEGE_ADMIN` vs `FACULTY_COORDINATOR` authorization, and concurrent initiation lock (`201` x 1, `409` x 1): passed.
+- Provider order-status check blocking failure/retry over authorized orders (`409`), failure and retry attempt #2 creation, tampered HMAC/amount rejection, concurrent verification (`200` x 2), `CONFIRMED` settlement without seat double-counting, Industry reads, Student redaction/isolation, and webhook raw-byte HMAC + deduplication + cancellation & late duplicate-attempt reconciliation: passed against an isolated loopback Razorpay Test Mode stub.
+- Actual external Razorpay Test Mode sandbox verification: pending valid operator Razorpay test credentials (`EXPOSYNC_RAZORPAY_*` currently unset in the workspace environment).
+
+### Documentation and reproducibility
+
+- API contract: `docs/PAYMENT_API_CONTRACT.md`
+- Isolated verification: `scripts/verify_v10_payments.py`
+- Development branch: `feature/backend` (committed at `04c9232`)
+
+## Phase 5 - Attendance and QR Verification (Isolated Backend)
+
+### Stage-gating authorization
+
+- Operator-approved limited exception to `AGENTS.md` Rule 19 and `PROTOTYPE_SCOPE.md` release discipline applies exclusively to Phase 5 isolated backend development and verification while Stage 2.4 and Phase 2–4 live acceptance remain pending.
+- Live backend restart, live V8/V9/V10/V11 database migrations, and frontend edits were withheld under this authorization.
+
+### Backend implementation status
+
+- Preserved established lifecycle statuses (`EXPECTED`, `CHECKED_IN`, `CHECKED_OUT`, `VERIFIED`, `ABSENT`) and methods (`SESSION_QR`, `PARTICIPANT_QR`, `MANUAL`).
+- Cryptographically random opaque QR tokens (`AttendanceQrTokenService`, 32-byte `SecureRandom`, default 300s / configurable `[60..3600]s` TTL via `EXPOSYNC_ATTENDANCE_QR_TTL_SECONDS`) persisted exclusively as SHA-256 digests (`uq_attendance_qr_digest`) with bounded session timing windows (`EXPOSYNC_ATTENDANCE_EARLY_OPEN_MINUTES=30`, `EXPOSYNC_ATTENDANCE_LATE_CLOSE_MINUTES=60`).
+- Dual QR flows (`SESSION_QR` student submit with JWT-derived identity + `PARTICIPANT_QR` read-only `GET` metadata / `POST` issuance & industry scan verify, all with `Cache-Control: no-store`), attendance window lifecycle (`OPEN`, `CLOSED`, `FINALIZED`), audited manual marking/corrections (`attendance_audit_events` with student-side actor redaction), finalization guards (blocking premature finalization and sessions with unresolved `REQUESTED`/`APPROVED` bookings; preserving incomplete `CHECKED_IN` participants with `FINALIZATION_INCOMPLETE_CHECKIN` rather than auto-verifying; transitioning eligible `CONFIRMED -> COMPLETED` and `exposure_sessions.state -> COMPLETED` with seats & payment records untouched), and read-only college/department monitoring.
+- Flyway `V11__attendance_and_qr_verification.sql` adds `attendance_windows`, `attendance_qr_tokens`, `attendance_records`, and `attendance_audit_events`.
+- 19 API endpoints implemented across `/api/v1/student`, `/api/v1/college`, and `/api/v1/industry`.
+
+### Verification evidence
+
+- Maven automated tests: 191 passed (`0` failures, `0` errors, `0` skipped).
+- Backend JAR packaging (`backend/target/exposync-0.1.0.jar`): successful.
+- Disposable MySQL V10 backup, restoration, and record-content comparison: passed.
+- Isolated Flyway V11 migration and V10 record-content preservation: passed.
+- Confirmed `FREE` and settled `PAID` booking eligibility vs unsettled `PAID` rejection, `INDUSTRY_MENTOR` read-only / `INDUSTRY_SUPERVISOR` verify+manual / `INDUSTRY_ADMIN` finalization boundaries, and `FACULTY_COORDINATOR` department isolation: passed.
+- `SESSION_QR` and `PARTICIPANT_QR` issuance (`POST` vs read-only `GET`), cross-type token rejection (`400`), check-out before check-in rejection (`409`), session timing bounds & premature/unresolved finalization guards (`409`), SHA-256 digest-only DB storage, regeneration revocation, 2-thread concurrent check-in deduplication (`200` x 1, `409` x 1), expiry rejection, student privacy (`404`) & redacted audit actor labels, incomplete `CHECKED_IN` preservation, manual audit history, window closure, and finalization completion: passed.
+
+### Documentation and reproducibility
+
+- API contract: `docs/ATTENDANCE_API_CONTRACT.md`
+- Isolated verification: `scripts/verify_v11_attendance.py`
+- Development branch: `feature/backend` (committed after pre-commit security and verification review)
+
+Official verified project completion remains **36%** until live migrations and integrated browser acceptance pass.
+
