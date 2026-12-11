@@ -1,5 +1,5 @@
 import axios from 'axios'
-import { useState } from 'react'
+import { lazy, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import {
   ArrowUpRight, Award, BadgeCheck, Bell, BriefcaseBusiness, Building2, CalendarCheck, ChevronDown,
@@ -7,19 +7,21 @@ import {
   LayoutDashboard, LogOut, Menu, MessageSquare, PanelLeftClose, QrCode, Settings, Star, Users, X,
 } from 'lucide-react'
 import { Link, NavLink, Navigate, useLocation, useNavigate } from 'react-router'
-import CollegeAssessmentPanel from '../../components/assessments/CollegeAssessmentPanel'
-import CollegeAttendancePanel from '../../components/attendance/CollegeAttendancePanel'
-import CollegeBookingPanel from '../../components/bookings/CollegeBookingPanel'
-import CollegeCertificatePanel from '../../components/certificates/CollegeCertificatePanel'
-import MessagingPanel from '../../components/messaging/MessagingPanel'
 import NotificationBell from '../../components/notifications/NotificationBell'
-import NotificationsPanel from '../../components/notifications/NotificationsPanel'
-import OpportunityCatalogPanel from '../../components/opportunities/OpportunityCatalogPanel'
-import CollegeProjectPanel from '../../components/projects/CollegeProjectPanel'
-import CollegeCustomRequestsPanel from '../../components/requests/CollegeCustomRequestsPanel'
-import RequestReviewPanel from '../../components/requests/RequestReviewPanel'
-import ReviewPanel from '../../components/reviews/ReviewPanel'
-import OrganizationSubscriptionPanel from '../../components/subscriptions/OrganizationSubscriptionPanel'
+import { RouteLoadGuard } from '../../components/RouteLoadGuard'
+
+const CollegeAssessmentPanel = lazy(() => import('../../components/assessments/CollegeAssessmentPanel'))
+const CollegeAttendancePanel = lazy(() => import('../../components/attendance/CollegeAttendancePanel'))
+const CollegeBookingPanel = lazy(() => import('../../components/bookings/CollegeBookingPanel'))
+const CollegeCertificatePanel = lazy(() => import('../../components/certificates/CollegeCertificatePanel'))
+const MessagingPanel = lazy(() => import('../../components/messaging/MessagingPanel'))
+const NotificationsPanel = lazy(() => import('../../components/notifications/NotificationsPanel'))
+const OpportunityCatalogPanel = lazy(() => import('../../components/opportunities/OpportunityCatalogPanel'))
+const CollegeProjectPanel = lazy(() => import('../../components/projects/CollegeProjectPanel'))
+const CollegeCustomRequestsPanel = lazy(() => import('../../components/requests/CollegeCustomRequestsPanel'))
+const RequestReviewPanel = lazy(() => import('../../components/requests/RequestReviewPanel'))
+const ReviewPanel = lazy(() => import('../../components/reviews/ReviewPanel'))
+const OrganizationSubscriptionPanel = lazy(() => import('../../components/subscriptions/OrganizationSubscriptionPanel'))
 import type { Booking } from '../../types/booking'
 import type { Opportunity, OpportunitySession } from '../../types/opportunity'
 import { authorized, homePortal, portalRoles } from '../../context/authSession'
@@ -862,7 +864,9 @@ function CollegeDashboardContent({ account }: { account: NonNullable<ReturnType<
         {logoutError && <div className="mb-4 flex flex-wrap items-center gap-3" role="alert">
           <p>Server sign-out could not be confirmed.</p><button className={secondary} onClick={() => void signOut()}>Retry sign out</button>
         </div>}
-        {content}
+        <RouteLoadGuard compact label={`Loading ${section.title.toLowerCase()}…`}>
+          {content}
+        </RouteLoadGuard>
       </main>
     </div>
   </div>

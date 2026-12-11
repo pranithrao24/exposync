@@ -5,38 +5,18 @@ import { Link, Navigate, useNavigate } from 'react-router'
 import { homePortal } from '../../context/authSession'
 import { useAuth } from '../../context/useAuth'
 import { api } from '../../services/api'
+import {
+  action,
+  beginGoogleFlow,
+  documentTypes,
+  field,
+  useGoogleAvailability,
+} from './authShared'
+import type { GoogleAvailability } from './authShared'
 
-export const field = 'mt-1 w-full rounded border border-slate-300 bg-white px-3 py-2 text-slate-900'
-export const action = 'rounded bg-teal-700 px-4 py-2 font-semibold text-white hover:bg-teal-800 disabled:opacity-50'
-export const documentTypes = '.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png'
 const types = ['student', 'college', 'industry'] as const
 type Kind = typeof types[number]
 type College = { id: number; name: string }
-type GoogleStatus = { enabled: boolean; browserOrigin: string }
-type GoogleAvailability = { loading: boolean; status: GoogleStatus | null }
-
-export function useGoogleAvailability(): GoogleAvailability {
-  const [availability, setAvailability] = useState<GoogleAvailability>({ loading: true, status: null })
-  useEffect(() => {
-    const controller = new AbortController()
-    api.get<GoogleStatus>('/auth/google/status', { signal: controller.signal })
-      .then(({ data }) => setAvailability({ loading: false, status: data }))
-      .catch(() => { if (!controller.signal.aborted) setAvailability({ loading: false, status: null }) })
-    return () => controller.abort()
-  }, [])
-  return availability
-}
-
-export async function beginGoogleFlow(path: string, body?: object) {
-  const { data } = await api.post<{ authorizationUrl: string }>(path, body ?? {})
-  const target = new URL(data.authorizationUrl, window.location.origin)
-  if (target.origin !== window.location.origin
-    || target.pathname !== '/api/v1/oauth2/authorization/google'
-    || target.search || target.hash) {
-    throw new Error('Invalid Google authorization destination.')
-  }
-  window.location.assign(target.href)
-}
 
 function withEvidence(details: object, fields: FormData, kind: Kind) {
   if (kind === 'student') return details

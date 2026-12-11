@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router'
 import { api } from '../../services/api'
-import { action, AuthLayout, beginGoogleFlow, documentTypes, field, useGoogleAvailability } from './AuthPages'
+import { AuthLayout } from './AuthPages'
+import { action, beginGoogleFlow, documentTypes, field, useGoogleAvailability } from './authShared'
 
 type Application = {
   application: {
@@ -39,7 +40,23 @@ export default function ApplicationPage() {
     }
   }
 
-  useEffect(() => { void load() }, [])
+  useEffect(() => {
+    const controller = new AbortController()
+    api.get<Application>(path, { headers, signal: controller.signal })
+      .then(({ data }) => {
+        if (!controller.signal.aborted) setApplication(data)
+      })
+      .catch(failure => {
+        if (controller.signal.aborted) return
+        const status = statusOf(failure)
+        if (status === 401 || status === 403) setApplication(null)
+        else setError('Application details could not be loaded. Try again.')
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false)
+      })
+    return () => controller.abort()
+  }, [])
 
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()

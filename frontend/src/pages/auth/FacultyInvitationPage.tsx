@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router'
 import { api } from '../../services/api'
-import { action, AuthLayout, field } from './AuthPages'
+import { AuthLayout } from './AuthPages'
+import { action, field } from './authShared'
 
 export default function FacultyInvitationPage() {
   const [token, setToken] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get('token'))
