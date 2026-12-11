@@ -2,6 +2,8 @@ package com.exposync.payment;
 
 import com.exposync.booking.BookingModels.BookingStatus;
 import com.exposync.booking.BookingModels.PaymentStatus;
+import com.exposync.notification.NotificationEventSink;
+import com.exposync.notification.NotificationModels.NotificationType;
 import com.exposync.opportunity.OpportunityModels.PricingType;
 import com.exposync.payment.PaymentModels.*;
 import com.exposync.payment.PaymentProvider.ProviderOrder;
@@ -67,23 +69,38 @@ public class PaymentService implements PaymentOperations {
     private final JdbcClient jdbc;
     private final PaymentProvider paymentProvider;
     private final TransactionOperations txOps;
+    private final NotificationEventSink notifications;
+
+    public PaymentService(
+            JdbcClient jdbc,
+            PaymentProvider paymentProvider,
+            PlatformTransactionManager transactionManager) {
+        this(jdbc, paymentProvider, transactionManager, NotificationEventSink.NOOP);
+    }
 
     @Autowired
     public PaymentService(
             JdbcClient jdbc,
             PaymentProvider paymentProvider,
-            PlatformTransactionManager transactionManager) {
+            PlatformTransactionManager transactionManager,
+            NotificationEventSink notifications) {
         this.jdbc = jdbc;
         this.paymentProvider = paymentProvider;
         TransactionTemplate template = new TransactionTemplate(transactionManager);
         template.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
         this.txOps = template;
+        this.notifications = notifications == null ? NotificationEventSink.NOOP : notifications;
     }
 
     PaymentService(JdbcClient jdbc, PaymentProvider paymentProvider) {
+        this(jdbc, paymentProvider, NotificationEventSink.NOOP);
+    }
+
+    PaymentService(JdbcClient jdbc, PaymentProvider paymentProvider, NotificationEventSink notifications) {
         this.jdbc = jdbc;
         this.paymentProvider = paymentProvider;
         this.txOps = TransactionOperations.withoutTransaction();
+        this.notifications = notifications == null ? NotificationEventSink.NOOP : notifications;
     }
 
     // -------------------------------------------------------------------------
@@ -603,6 +620,27 @@ public class PaymentService implements PaymentOperations {
                     VALUES (?, ?, 'APPROVED', 'CONFIRMED', ?)
                     """).params(booking.id(), historyActorId, "Confirmed after verified payment settlement.").update();
             auditCollege(tx.collegeId(), actorId, "COLLEGE_PAYMENT_SETTLED", "PAYMENT", tx.id(), providerPaymentId);
+            notifications.emit(tx.initiatedByUserId(), "pay-ok-" + tx.id(), NotificationType.PAYMENT_UPDATE,
+                    "Payment verified: " + booking.bookingReference(),
+                    "Payment settlement succeeded for booking " + booking.bookingReference() + ".",
+                    "/college/payments", "View Payments");
+            List<Long> students = jdbc.sql("SELECT DISTINCT student_user_id FROM booking_participants WHERE booking_id = ? AND is_active = TRUE")
+                    .param(booking.id()).query(Long.class).list();
+            notifications.emitToUsers(students, "bk-paid-conf-" + booking.id(), NotificationType.BOOKING_CONFIRMATION,
+                    "Booking confirmed after payment",
+                    "Booking " + booking.bookingReference() + " is now confirmed.",
+                    "/student/bookings", "View Bookings");
+            List<Long> indAdmins = jdbc.sql("""
+                    SELECT a.user_id FROM account_registrations a
+                    JOIN users u ON u.id = a.user_id AND u.status = 'ACTIVE' AND u.email_verified_at IS NOT NULL
+                    JOIN user_roles ur ON ur.user_id = a.user_id
+                    JOIN roles r ON r.id = ur.role_id AND r.code = 'INDUSTRY_ADMIN'
+                    WHERE a.organization_id = ? AND a.verified_at IS NOT NULL
+                    """).param(booking.industryId()).query(Long.class).list();
+            notifications.emitToUsers(indAdmins, "ind-pay-ok-" + tx.id(), NotificationType.PAYMENT_UPDATE,
+                    "Booking payment settled: " + booking.bookingReference(),
+                    "Paid booking " + booking.bookingReference() + " is now confirmed.",
+                    "/industry/bookings", "View Bookings");
             return hydratePayment(loadPaymentRowById(tx.id()), false);
         }
 
@@ -648,6 +686,10 @@ public class PaymentService implements PaymentOperations {
         if (actorId != null) {
             auditCollege(tx.collegeId(), actorId, "COLLEGE_PAYMENT_FAILED", "PAYMENT", tx.id(), failureReason);
         }
+        notifications.emit(tx.initiatedByUserId(), "pay-fail-" + tx.id(), NotificationType.PAYMENT_UPDATE,
+                "Payment attempt failed",
+                "Payment for booking #" + tx.bookingId() + " did not complete: " + failureReason,
+                "/college/payments", "Retry Payment");
     }
 
     private long findBookingIdForCollegePayment(long collegeId, long paymentId) {

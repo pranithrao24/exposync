@@ -4,6 +4,9 @@ import com.exposync.auth.AuthService;
 import com.exposync.auth.IdentityAccounts;
 import com.exposync.auth.VerificationMail;
 import com.exposync.college.CollegeModels.*;
+import com.exposync.notification.NotificationEventSink;
+import com.exposync.notification.NotificationModels.NotificationType;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Profile;
 import org.springframework.dao.DuplicateKeyException;
@@ -34,14 +37,22 @@ public class CollegeService implements CollegeOperations {
     private final PasswordEncoder passwords;
     private final VerificationMail mail;
     private final ApplicationEventPublisher events;
+    private final NotificationEventSink notifications;
     private final SecureRandom random = new SecureRandom();
 
     public CollegeService(JdbcClient jdbc, PasswordEncoder passwords, VerificationMail mail,
                           ApplicationEventPublisher events) {
+        this(jdbc, passwords, mail, events, NotificationEventSink.NOOP);
+    }
+
+    @Autowired
+    public CollegeService(JdbcClient jdbc, PasswordEncoder passwords, VerificationMail mail,
+                          ApplicationEventPublisher events, NotificationEventSink notifications) {
         this.jdbc = jdbc;
         this.passwords = passwords;
         this.mail = mail;
         this.events = events;
+        this.notifications = notifications == null ? NotificationEventSink.NOOP : notifications;
     }
 
     public Overview overview(long actorId) {
@@ -425,6 +436,10 @@ public class CollegeService implements CollegeOperations {
                 VALUES (?, ?, ?, 'APPROVED')
                 """).params(scope.collegeId(), studentId, actorId).update();
         audit(scope, actorId, "STUDENT_VERIFICATION_APPROVED", "STUDENT", studentId, null);
+        notifications.emit(studentId, "stu-verify-approved-" + scope.collegeId() + "-" + studentId,
+                NotificationType.STUDENT_APPROVAL, "College verification approved",
+                "Your student registration has been verified by your college.",
+                "/student", "Open Student Portal");
     }
 
     @Transactional
@@ -438,6 +453,10 @@ public class CollegeService implements CollegeOperations {
                 VALUES (?, ?, ?, 'REJECTED', ?)
                 """).params(scope.collegeId(), studentId, actorId, reason).update();
         audit(scope, actorId, "STUDENT_VERIFICATION_REJECTED", "STUDENT", studentId, reason);
+        notifications.emit(studentId, "stu-verify-rejected-" + scope.collegeId() + "-" + studentId,
+                NotificationType.STUDENT_APPROVAL, "College verification rejected",
+                "Your college student verification was rejected: " + reason,
+                "/student", "View Status");
     }
 
     private Statistics statistics(Scope scope) {

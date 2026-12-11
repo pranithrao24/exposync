@@ -1,0 +1,170 @@
+CREATE TABLE conversations (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    context_type VARCHAR(24) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    context_id BIGINT NOT NULL,
+    context_reference VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    context_title VARCHAR(160) NOT NULL,
+    subject VARCHAR(160) NOT NULL,
+    college_id BIGINT NULL,
+    department_id BIGINT NULL,
+    industry_id BIGINT NULL,
+    session_id BIGINT NULL,
+    pair_dedupe_key VARCHAR(96) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    created_by_user_id BIGINT NOT NULL,
+    status VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'ACTIVE',
+    last_message_id BIGINT NULL,
+    last_message_preview VARCHAR(240) NULL,
+    last_message_at DATETIME(6) NULL,
+    created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
+        ON UPDATE CURRENT_TIMESTAMP(6),
+    CONSTRAINT uq_conversation_context_pair UNIQUE (pair_dedupe_key),
+    CONSTRAINT ck_conversation_context_type CHECK (context_type IN ('BOOKING', 'PARTICIPATION_REQUEST', 'OPPORTUNITY')),
+    CONSTRAINT ck_conversation_status CHECK (status IN ('ACTIVE', 'ARCHIVED')),
+    CONSTRAINT ck_conversation_subject_len CHECK (CHAR_LENGTH(TRIM(subject)) BETWEEN 3 AND 160),
+    CONSTRAINT fk_conversation_creator FOREIGN KEY (created_by_user_id) REFERENCES users (id),
+    CONSTRAINT fk_conversation_college FOREIGN KEY (college_id) REFERENCES organizations (id),
+    CONSTRAINT fk_conversation_industry FOREIGN KEY (industry_id) REFERENCES organizations (id),
+    CONSTRAINT fk_conversation_session FOREIGN KEY (session_id) REFERENCES exposure_sessions (id),
+    INDEX ix_conversation_college (college_id, department_id, last_message_at, id),
+    INDEX ix_conversation_industry (industry_id, session_id, last_message_at, id),
+    INDEX ix_conversation_context (context_type, context_id, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE conversation_members (
+    conversation_id BIGINT NOT NULL,
+    user_id BIGINT NOT NULL,
+    organization_id BIGINT NULL,
+    role_code VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    last_read_message_id BIGINT NULL,
+    last_read_at DATETIME(6) NULL,
+    joined_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (conversation_id, user_id),
+    CONSTRAINT fk_conv_member_conversation FOREIGN KEY (conversation_id) REFERENCES conversations (id),
+    CONSTRAINT fk_conv_member_user FOREIGN KEY (user_id) REFERENCES users (id),
+    CONSTRAINT fk_conv_member_org FOREIGN KEY (organization_id) REFERENCES organizations (id),
+    INDEX ix_conv_member_user (user_id, conversation_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE messages (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    conversation_id BIGINT NOT NULL,
+    sender_user_id BIGINT NOT NULL,
+    body VARCHAR(2000) NOT NULL,
+    client_request_id VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    CONSTRAINT ck_message_body_len CHECK (CHAR_LENGTH(TRIM(body)) BETWEEN 1 AND 2000),
+    CONSTRAINT uq_message_idempotency UNIQUE (conversation_id, sender_user_id, client_request_id),
+    CONSTRAINT fk_message_member FOREIGN KEY (conversation_id, sender_user_id)
+        REFERENCES conversation_members (conversation_id, user_id),
+    INDEX ix_message_conversation_created (conversation_id, created_at, id),
+    INDEX ix_message_conversation_id (conversation_id, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE notifications (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    recipient_user_id BIGINT NOT NULL,
+    event_key VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    type VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    title VARCHAR(160) NOT NULL,
+    description VARCHAR(500) NOT NULL,
+    target_path VARCHAR(255) NULL,
+    target_label VARCHAR(80) NULL,
+    is_read BOOLEAN NOT NULL DEFAULT FALSE,
+    read_at DATETIME(6) NULL,
+    created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    CONSTRAINT uq_notif_recipient_event UNIQUE (recipient_user_id, event_key),
+    CONSTRAINT ck_notif_type CHECK (type IN (
+        'ACCOUNT_VERIFICATION',
+        'STUDENT_APPROVAL',
+        'ORGANIZATION_APPROVAL',
+        'PARTICIPATION_REQUEST',
+        'CUSTOM_REQUEST',
+        'BOOKING_CONFIRMATION',
+        'PAYMENT_UPDATE',
+        'UPCOMING_SESSION',
+        'ATTENDANCE',
+        'PROJECT_ASSIGNMENT',
+        'SUBMISSION_FEEDBACK',
+        'ASSESSMENT_RESULT',
+        'CERTIFICATE_ISSUANCE',
+        'INCOMING_MESSAGE',
+        'SUBSCRIPTION_UPDATE',
+        'REVIEW_MODERATION'
+    )),
+    CONSTRAINT fk_notification_recipient FOREIGN KEY (recipient_user_id) REFERENCES users (id),
+    INDEX ix_notif_recipient_unread (recipient_user_id, is_read, created_at, id),
+    INDEX ix_notif_recipient_type (recipient_user_id, type, created_at, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE reviews (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    booking_id BIGINT NOT NULL,
+    booking_participant_id BIGINT NOT NULL,
+    opportunity_id BIGINT NOT NULL,
+    session_id BIGINT NOT NULL,
+    industry_id BIGINT NOT NULL,
+    college_id BIGINT NOT NULL,
+    department_id BIGINT NULL,
+    student_user_id BIGINT NOT NULL,
+    rating TINYINT NOT NULL,
+    comment VARCHAR(1500) NOT NULL,
+    industry_response VARCHAR(1000) NULL,
+    industry_responded_by BIGINT NULL,
+    industry_responded_at DATETIME(6) NULL,
+    moderation_status VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'PUBLISHED',
+    moderation_reason VARCHAR(500) NULL,
+    moderated_by BIGINT NULL,
+    moderated_at DATETIME(6) NULL,
+    report_count INT NOT NULL DEFAULT 0,
+    created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
+        ON UPDATE CURRENT_TIMESTAMP(6),
+    CONSTRAINT uq_review_participant UNIQUE (booking_participant_id),
+    CONSTRAINT ck_review_rating CHECK (rating BETWEEN 1 AND 5),
+    CONSTRAINT ck_review_comment_len CHECK (CHAR_LENGTH(TRIM(comment)) BETWEEN 10 AND 1500),
+    CONSTRAINT ck_review_response_len CHECK (industry_response IS NULL OR CHAR_LENGTH(TRIM(industry_response)) BETWEEN 3 AND 1000),
+    CONSTRAINT ck_review_moderation_status CHECK (moderation_status IN ('PUBLISHED', 'REPORTED', 'HIDDEN', 'REMOVED')),
+    CONSTRAINT ck_review_report_count CHECK (report_count >= 0),
+    CONSTRAINT fk_review_booking FOREIGN KEY (booking_id) REFERENCES bookings (id),
+    CONSTRAINT fk_review_participant FOREIGN KEY (booking_participant_id) REFERENCES booking_participants (id),
+    CONSTRAINT fk_review_opportunity FOREIGN KEY (opportunity_id) REFERENCES industry_opportunities (id),
+    CONSTRAINT fk_review_session FOREIGN KEY (session_id) REFERENCES exposure_sessions (id),
+    CONSTRAINT fk_review_industry FOREIGN KEY (industry_id) REFERENCES organizations (id),
+    CONSTRAINT fk_review_student_reg FOREIGN KEY (college_id, student_user_id)
+        REFERENCES account_registrations (organization_id, user_id),
+    CONSTRAINT fk_review_responder FOREIGN KEY (industry_responded_by) REFERENCES users (id),
+    CONSTRAINT fk_review_moderator FOREIGN KEY (moderated_by) REFERENCES users (id),
+    INDEX ix_review_industry_status (industry_id, moderation_status, created_at, id),
+    INDEX ix_review_opportunity_status (opportunity_id, moderation_status, created_at, id),
+    INDEX ix_review_college_dept (college_id, department_id, moderation_status, created_at, id),
+    INDEX ix_review_student (student_user_id, created_at, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE review_reports (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    review_id BIGINT NOT NULL,
+    reporter_user_id BIGINT NOT NULL,
+    reason VARCHAR(500) NOT NULL,
+    created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    CONSTRAINT uq_review_report_user UNIQUE (review_id, reporter_user_id),
+    CONSTRAINT ck_review_report_reason_len CHECK (CHAR_LENGTH(TRIM(reason)) BETWEEN 5 AND 500),
+    CONSTRAINT fk_review_report_review FOREIGN KEY (review_id) REFERENCES reviews (id),
+    CONSTRAINT fk_review_report_user FOREIGN KEY (reporter_user_id) REFERENCES users (id),
+    INDEX ix_review_report_review (review_id, created_at, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE review_moderation_events (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    review_id BIGINT NOT NULL,
+    actor_id BIGINT NOT NULL,
+    decision VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    previous_status VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    new_status VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    reason VARCHAR(500) NOT NULL,
+    created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    CONSTRAINT ck_review_mod_decision CHECK (decision IN ('PUBLISH', 'HIDE', 'REMOVE')),
+    CONSTRAINT fk_review_mod_review FOREIGN KEY (review_id) REFERENCES reviews (id),
+    CONSTRAINT fk_review_mod_actor FOREIGN KEY (actor_id) REFERENCES users (id),
+    INDEX ix_review_mod_review (review_id, created_at, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

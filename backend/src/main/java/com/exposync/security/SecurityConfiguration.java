@@ -80,7 +80,8 @@ public class SecurityConfiguration {
                 .authorizeHttpRequests(rules -> rules
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/health", "/api/v1/health/db",
-                                "/api/v1/auth/colleges", "/api/v1/auth/google/status", "/api/v1/auth/application").permitAll()
+                                "/api/v1/auth/colleges", "/api/v1/auth/google/status", "/api/v1/auth/application",
+                                "/api/v1/public/certificates/verify").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register/*", "/api/v1/auth/login",
                                 "/api/v1/auth/refresh", "/api/v1/auth/logout",
                                 "/api/v1/auth/email/verify", "/api/v1/auth/email/resend",
@@ -99,6 +100,12 @@ public class SecurityConfiguration {
                         .requestMatchers("/api/v1/college/**").hasAnyRole("COLLEGE_ADMIN", "FACULTY_COORDINATOR")
                         .requestMatchers("/api/v1/industry/**").hasAnyRole("INDUSTRY_ADMIN", "INDUSTRY_SUPERVISOR", "INDUSTRY_MENTOR")
                         .requestMatchers("/api/v1/verification/students/**").hasAnyRole("COLLEGE_ADMIN", "FACULTY_COORDINATOR")
+                        .requestMatchers("/api/v1/notifications/**").authenticated()
+                        .requestMatchers("/api/v1/messages/conversations/**")
+                                .hasAnyRole("STUDENT", "COLLEGE_ADMIN", "FACULTY_COORDINATOR",
+                                        "INDUSTRY_ADMIN", "INDUSTRY_SUPERVISOR", "INDUSTRY_MENTOR")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/opportunities/*/reviews", "/api/v1/industries/*/rating-summary")
+                                .hasAnyRole("STUDENT", "COLLEGE_ADMIN", "FACULTY_COORDINATOR")
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/me").authenticated()
                         .anyRequest().denyAll());
         AccessTokens keys = jwtKeys.getIfAvailable();
