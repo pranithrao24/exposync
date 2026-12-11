@@ -1,8 +1,5 @@
 import { BrowserRouter, Link, Route, Routes } from 'react-router'
 import { AuthProvider } from './context/AuthContext'
-import { portalRoles } from './context/authSession'
-import type { Portal } from './context/authSession'
-import { PortalShell } from './layouts/PortalShell'
 import { LoginPage, RegistrationPage } from './pages/auth/AuthPages'
 import GoogleCallbackPage from './pages/auth/GoogleCallbackPage'
 import EmailVerificationPage from './pages/auth/EmailVerificationPage'
@@ -13,6 +10,7 @@ import FacultyInvitationPage from './pages/auth/FacultyInvitationPage'
 import IndustryInvitationPage from './pages/auth/IndustryInvitationPage'
 import CollegeDashboard from './pages/college/CollegeDashboard'
 import IndustryDashboard from './pages/industry/IndustryDashboard'
+import StudentDashboard from './pages/student/StudentDashboard'
 
 export default function App() {
   return (
@@ -30,9 +28,7 @@ export default function App() {
           <Route path="/portals/admin/*" element={<AdminDashboard />} />
           <Route path="/portals/college/*" element={<CollegeDashboard />} />
           <Route path="/portals/industry/*" element={<IndustryDashboard />} />
-          {(Object.keys(portalRoles) as Portal[]).filter(portal =>
-            portal !== 'admin' && portal !== 'college' && portal !== 'industry').map(portal =>
-            <Route key={portal} path={`/portals/${portal}`} element={<PortalShell portal={portal} />} />)}
+          <Route path="/portals/student/*" element={<StudentDashboard />} />
           <Route path="*" element={<main className="p-8"><h1 className="text-2xl">Page unavailable</h1><Link to="/">Return to ExpoSync</Link></main>} />
         </Routes>
       </AuthProvider>

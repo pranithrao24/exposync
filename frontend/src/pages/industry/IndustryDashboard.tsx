@@ -11,6 +11,7 @@ import { useAuth } from '../../context/useAuth'
 import { GoogleConnection } from '../../layouts/PortalShell'
 import { Filters, Loading, SelectFilter, Status, Table, button, field, panel, secondary } from '../admin/AdminComponents'
 import { dateTime, humanize, useAdminData } from '../admin/adminData'
+import IndustryOpportunitiesPanel from './IndustryOpportunitiesPanel'
 
 const root = '/portals/industry'
 
@@ -55,6 +56,7 @@ type Activity = { id: number; action: string; targetType: string; targetId: numb
 const sections = [
   { key: '', title: 'Overview', icon: LayoutDashboard },
   { key: 'profile', title: 'Industry Profile', icon: Building2 },
+  { key: 'opportunities', title: 'Opportunities', icon: BriefcaseBusiness },
   { key: 'staff', title: 'Supervisors & Mentors', icon: Users, adminOnly: true },
   { key: 'settings', title: 'Account Settings', icon: Settings },
 ]
@@ -350,6 +352,7 @@ function IndustryDashboardContent({ account }: { account: NonNullable<ReturnType
   let content: ReactNode
   switch (section.key) {
     case 'profile': content = <ProfilePanel revision={revision} saved={() => setRevision(value => value + 1)} editable={industryAdmin} />; break
+    case 'opportunities': content = <IndustryOpportunitiesPanel editable={industryAdmin} />; break
     case 'staff': content = <StaffPanel />; break
     case 'settings': content = <AccountSettings overview={overviewResult.data} account={account} />; break
     default: content = <OverviewPanel result={overviewResult} />
