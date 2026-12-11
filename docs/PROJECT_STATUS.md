@@ -445,6 +445,35 @@ The existing overall project completion percentage is unchanged.
 
 - API contract: `docs/ATTENDANCE_API_CONTRACT.md`
 - Isolated verification: `scripts/verify_v11_attendance.py`
+- Development branch: `feature/backend` (committed at `dcd3b49`)
+
+## Phase 6 - Assessments and Feedback (Isolated Backend)
+
+### Stage-gating authorization
+
+- Operator-approved limited exception to `AGENTS.md` Rule 19 and `PROTOTYPE_SCOPE.md` release discipline applies exclusively to Phase 6 isolated backend development and verification while Stage 2.4 and Phase 2–5 live acceptance remain pending.
+- Live backend restart, live V8–V12 database migrations, and frontend edits were withheld under this authorization.
+
+### Backend implementation status
+
+- Implemented full College-reviewed Assessment and Mentor Feedback lifecycle (`DRAFT`, `SUBMITTED`, `COLLEGE_REVIEW`, `APPROVED`, `RETURNED`, `REJECTED`, `PUBLISHED`) in `com.exposync.assessment` aligned with `AGENTS.md` Rule 10 and `DATABASE_ARCHITECTURE.md`.
+- Enforced `AttendanceStatus.VERIFIED` and settled booking eligibility across creation/updates/submission/publication, plus finalized session attendance (`AttendanceWindowStatus.FINALIZED`) and prior College `APPROVED` review before `INDUSTRY_ADMIN` publication (`PUBLISHED`).
+- Enforced server-side scoring across 6 standard 1–5 integer criteria (`totalScore`, `overallScore`, `overallPercentage`, `grade`), catalog-backed skill ratings (`1..5`), session-level mentor assignments (`session_mentor_assignments`), versioned revisions upon `RETURNED` feedback (`uq_assessment_current_participant`), redacted `internalNotes`, and immutable audit trails (`assessment_audit_events`).
+- Flyway `V12__assessment_and_feedback.sql` adds `skills` (seeded), `session_mentor_assignments`, `assessments`, `assessment_criterion_scores`, `assessment_skill_ratings`, `assessment_reviews`, and `assessment_audit_events`.
+- 21 primary API endpoints (22 route mappings including `/publish` alias `/finalize`; 13 Industry, 5 College, 3 Student) implemented across `/api/v1/industry`, `/api/v1/college`, and `/api/v1/student`.
+
+### Verification evidence
+
+- Maven automated tests: 213 passed (`0` failures, `0` errors, `0` skipped).
+- Backend JAR packaging (`backend/target/exposync-0.1.0.jar`): successful.
+- Disposable MySQL V11 backup, restoration, and record-content comparison: passed.
+- Isolated Flyway V12 migration and V11 record-content preservation: passed.
+- Mentor assignment scoping & immediate removal (`403` unassigned/removed), `CHECKED_IN`/`ABSENT`/unpaid rejections (`409`), score validation & rounding boundaries (`400`), 2-thread concurrent creation & revision locks (`201` x 1, `409` x 1), server score calculation, `DRAFT` invisibility (`404`), `SUBMITTED -> RETURNED -> v2 revision -> APPROVED -> PUBLISHED` workflow, `REJECTED` terminal immutability (`409`), role-gated `INDUSTRY_ADMIN` publish (`403` mentor/supervisor), unfinalized attendance block (`409`), Faculty Coordinator department isolation (`404`), and Student privacy/verified skills (`404`): passed.
+
+### Documentation and reproducibility
+
+- API contract: `docs/ASSESSMENT_API_CONTRACT.md`
+- Isolated verification: `scripts/verify_v12_assessments.py`
 - Development branch: `feature/backend` (committed after pre-commit security and verification review)
 
 Official verified project completion remains **36%** until live migrations and integrated browser acceptance pass.
