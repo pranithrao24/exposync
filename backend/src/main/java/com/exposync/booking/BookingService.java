@@ -1,8 +1,11 @@
 package com.exposync.booking;
 
 import com.exposync.booking.BookingModels.*;
+import com.exposync.notification.NotificationEventSink;
+import com.exposync.notification.NotificationModels.NotificationType;
 import com.exposync.opportunity.OpportunityModels.ExposureType;
 import com.exposync.opportunity.OpportunityModels.PricingType;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Profile;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -71,9 +74,16 @@ public class BookingService implements BookingOperations {
             """;
 
     private final JdbcClient jdbc;
+    private final NotificationEventSink notifications;
 
     public BookingService(JdbcClient jdbc) {
+        this(jdbc, NotificationEventSink.NOOP);
+    }
+
+    @Autowired
+    public BookingService(JdbcClient jdbc, NotificationEventSink notifications) {
         this.jdbc = jdbc;
+        this.notifications = notifications == null ? NotificationEventSink.NOOP : notifications;
     }
 
     // -------------------------------------------------------------------------
@@ -121,7 +131,15 @@ public class BookingService implements BookingOperations {
             throw new ResponseStatusException(CONFLICT,
                     "You already have an active participation request for this opportunity and session.");
         }
-        return findParticipationRequestById(lastInsertedId());
+        ParticipationRequest created = findParticipationRequestById(lastInsertedId());
+        notifications.emitToUsers(
+                collegeNotifyUsersForStudent(collegeId, actorId),
+                "pr-submitted-" + created.id(),
+                NotificationType.PARTICIPATION_REQUEST,
+                "Participation request submitted",
+                created.studentName() + " requested participation in " + created.opportunityTitle() + ".",
+                "/college/bookings", "Review Requests");
+        return created;
     }
 
     @Override
@@ -232,7 +250,24 @@ public class BookingService implements BookingOperations {
                 """).params(next.name(), actorId, cleanedRemarks, requestId, scope.collegeId()).update();
         auditCollege(scope.collegeId(), actorId, "COLLEGE_PARTICIPATION_REQUEST_" + next.name(),
                 "PARTICIPATION_REQUEST", requestId, cleanedRemarks);
-        return findParticipationRequestById(requestId);
+        ParticipationRequest updated = findParticipationRequestById(requestId);
+        notifications.emit(
+                updated.studentUserId(),
+                "pr-col-" + requestId + "-" + next.name(),
+                NotificationType.PARTICIPATION_REQUEST,
+                "Participation request " + next.name().toLowerCase(Locale.ROOT).replace('_', ' '),
+                "Your request for " + updated.opportunityTitle() + " is now " + next.name() + ".",
+                "/student/requests", "View Request");
+        if (next == ParticipationStatus.NOMINATED) {
+            notifications.emitToUsers(
+                    industryNotifyUsers(updated.industryId()),
+                    "pr-nom-" + requestId,
+                    NotificationType.PARTICIPATION_REQUEST,
+                    "New college-nominated student",
+                    updated.collegeName() + " nominated a student for " + updated.opportunityTitle() + ".",
+                    "/industry/requests", "Review Nominations");
+        }
+        return updated;
     }
 
     @Override
@@ -278,7 +313,22 @@ public class BookingService implements BookingOperations {
                 """).params(next.name(), actorId, cleanedRemarks, requestId, industryId).update();
         auditIndustry(industryId, actorId, "INDUSTRY_PARTICIPATION_REQUEST_" + next.name(),
                 "PARTICIPATION_REQUEST", requestId, cleanedRemarks);
-        return findParticipationRequestById(requestId);
+        ParticipationRequest updated = findParticipationRequestById(requestId);
+        notifications.emit(
+                updated.studentUserId(),
+                "pr-ind-" + requestId + "-" + next.name(),
+                NotificationType.PARTICIPATION_REQUEST,
+                "Industry decision on participation request",
+                updated.industryName() + " marked your request as " + next.name() + ".",
+                "/student/requests", "View Request");
+        notifications.emitToUsers(
+                collegeNotifyUsersForStudent(updated.collegeId(), updated.studentUserId()),
+                "pr-ind-" + requestId + "-" + next.name(),
+                NotificationType.PARTICIPATION_REQUEST,
+                "Industry updated participation request",
+                updated.industryName() + " marked request #" + requestId + " as " + next.name() + ".",
+                "/college/bookings", "View Requests");
+        return updated;
     }
 
     // -------------------------------------------------------------------------
@@ -401,7 +451,17 @@ public class BookingService implements BookingOperations {
         recordHistory(bookingId, actorId, null, initialStatus,
                 submitImmediately ? "College submitted booking request." : "College created booking draft.");
         auditCollege(scope.collegeId(), actorId, "COLLEGE_BOOKING_CREATED", "BOOKING", bookingId, initialStatus.name());
-        return hydrateBooking(loadBookingRowById(bookingId));
+        Booking created = hydrateBooking(loadBookingRowById(bookingId));
+        if (submitImmediately) {
+            notifications.emitToUsers(
+                    industryNotifyUsers(session.industryId()),
+                    "bk-req-" + bookingId,
+                    NotificationType.BOOKING_CONFIRMATION,
+                    "New booking request: " + created.bookingReference(),
+                    created.collegeName() + " submitted a booking request for " + created.opportunityTitle() + ".",
+                    "/industry/bookings", "Review Bookings");
+        }
+        return created;
     }
 
     @Override
@@ -453,7 +513,15 @@ public class BookingService implements BookingOperations {
         recordHistory(bookingId, actorId, BookingStatus.DRAFT, BookingStatus.REQUESTED,
                 "College submitted draft booking.");
         auditCollege(scope.collegeId(), actorId, "COLLEGE_BOOKING_SUBMITTED", "BOOKING", bookingId, "REQUESTED");
-        return hydrateBooking(loadBookingRowById(bookingId));
+        Booking updated = hydrateBooking(loadBookingRowById(bookingId));
+        notifications.emitToUsers(
+                industryNotifyUsers(booking.industryId()),
+                "bk-req-" + bookingId,
+                NotificationType.BOOKING_CONFIRMATION,
+                "New booking request: " + updated.bookingReference(),
+                updated.collegeName() + " submitted draft booking " + updated.bookingReference() + ".",
+                "/industry/bookings", "Review Bookings");
+        return updated;
     }
 
     @Override
@@ -491,7 +559,22 @@ public class BookingService implements BookingOperations {
         }
         releaseBookingSeatsAndSetStatus(booking, actorId, BookingStatus.CANCELLED, cleanedReason);
         auditCollege(scope.collegeId(), actorId, "COLLEGE_BOOKING_CANCELLED", "BOOKING", bookingId, cleanedReason);
-        return hydrateBooking(loadBookingRowById(bookingId));
+        Booking cancelled = hydrateBooking(loadBookingRowById(bookingId));
+        notifications.emitToUsers(
+                industryNotifyUsers(booking.industryId()),
+                "bk-canc-" + bookingId,
+                NotificationType.BOOKING_CONFIRMATION,
+                "Booking cancelled: " + cancelled.bookingReference(),
+                cancelled.collegeName() + " cancelled booking " + cancelled.bookingReference() + ".",
+                "/industry/bookings", "View Bookings");
+        notifications.emitToUsers(
+                bookingStudentUsers(bookingId),
+                "bk-canc-" + bookingId,
+                NotificationType.BOOKING_CONFIRMATION,
+                "Booking cancelled",
+                "Your college cancelled booking " + cancelled.bookingReference() + ".",
+                "/student/bookings", "View Bookings");
+        return cancelled;
     }
 
     // -------------------------------------------------------------------------
@@ -544,7 +627,12 @@ public class BookingService implements BookingOperations {
             }
             releaseBookingSeatsAndSetStatus(booking, actorId, BookingStatus.REJECTED, cleanedRemarks);
             auditIndustry(industryId, actorId, "INDUSTRY_BOOKING_REJECTED", "BOOKING", bookingId, cleanedRemarks);
-            return hydrateBooking(loadBookingRowById(bookingId));
+            Booking rejected = hydrateBooking(loadBookingRowById(bookingId));
+            notifyBookingOutcome(bookingId, "bk-rej-" + bookingId,
+                    "Booking rejected: " + rejected.bookingReference(),
+                    rejected.industryName() + " rejected booking " + rejected.bookingReference() + ": " + cleanedRemarks,
+                    true);
+            return rejected;
         }
 
         if (action == BookingDecisionAction.APPROVE) {
@@ -559,7 +647,12 @@ public class BookingService implements BookingOperations {
                     """).params(actorId, reason, bookingId, industryId).update();
             recordHistory(bookingId, actorId, BookingStatus.REQUESTED, BookingStatus.APPROVED, reason);
             auditIndustry(industryId, actorId, "INDUSTRY_BOOKING_APPROVED", "BOOKING", bookingId, reason);
-            return hydrateBooking(loadBookingRowById(bookingId));
+            Booking approved = hydrateBooking(loadBookingRowById(bookingId));
+            notifyBookingOutcome(bookingId, "bk-app-" + bookingId,
+                    "Booking approved: " + approved.bookingReference(),
+                    approved.industryName() + " approved booking " + approved.bookingReference() + ".",
+                    false);
+            return approved;
         }
 
         // CONFIRM action
@@ -582,7 +675,12 @@ public class BookingService implements BookingOperations {
                     """).params(actorId, reason, bookingId, industryId).update();
             recordHistory(bookingId, actorId, BookingStatus.REQUESTED, BookingStatus.APPROVED, reason);
             auditIndustry(industryId, actorId, "INDUSTRY_BOOKING_APPROVED", "BOOKING", bookingId, reason);
-            return hydrateBooking(loadBookingRowById(bookingId));
+            Booking approved = hydrateBooking(loadBookingRowById(bookingId));
+            notifyBookingOutcome(bookingId, "bk-app-" + bookingId,
+                    "Booking approved (payment pending): " + approved.bookingReference(),
+                    approved.industryName() + " approved booking " + approved.bookingReference() + ". Payment required to confirm.",
+                    false);
+            return approved;
         }
 
         String reason = cleanedRemarks != null ? cleanedRemarks : "Confirmed by industry administrator.";
@@ -593,7 +691,12 @@ public class BookingService implements BookingOperations {
                 """).params(actorId, reason, bookingId, industryId).update();
         recordHistory(bookingId, actorId, booking.status(), BookingStatus.CONFIRMED, reason);
         auditIndustry(industryId, actorId, "INDUSTRY_BOOKING_CONFIRMED", "BOOKING", bookingId, reason);
-        return hydrateBooking(loadBookingRowById(bookingId));
+        Booking confirmed = hydrateBooking(loadBookingRowById(bookingId));
+        notifyBookingOutcome(bookingId, "bk-conf-" + bookingId,
+                "Booking confirmed: " + confirmed.bookingReference(),
+                confirmed.industryName() + " confirmed booking " + confirmed.bookingReference() + " for " + confirmed.opportunityTitle() + ".",
+                true);
+        return confirmed;
     }
 
     @Override
@@ -609,7 +712,12 @@ public class BookingService implements BookingOperations {
         }
         releaseBookingSeatsAndSetStatus(booking, actorId, BookingStatus.CANCELLED, cleanedReason);
         auditIndustry(industryId, actorId, "INDUSTRY_BOOKING_CANCELLED", "BOOKING", bookingId, cleanedReason);
-        return hydrateBooking(loadBookingRowById(bookingId));
+        Booking cancelled = hydrateBooking(loadBookingRowById(bookingId));
+        notifyBookingOutcome(bookingId, "bk-canc-" + bookingId,
+                "Booking cancelled: " + cancelled.bookingReference(),
+                cancelled.industryName() + " cancelled booking " + cancelled.bookingReference() + ".",
+                true);
+        return cancelled;
     }
 
     // -------------------------------------------------------------------------
@@ -1259,4 +1367,52 @@ public class BookingService implements BookingOperations {
             String eligibilityCriteria, String safetyNotes, String additionalRequirements,
             Long approvedParticipationRequestId, String decisionReason, String decisionAt,
             String createdAt, String updatedAt) {}
+
+    private void notifyBookingOutcome(long bookingId, String eventKey, String title, String description, boolean includeStudents) {
+        Long creatorId = jdbc.sql("SELECT created_by_user_id FROM bookings WHERE id = ?")
+                .param(bookingId).query(Long.class).optional().orElse(null);
+        if (creatorId != null) {
+            notifications.emit(creatorId, eventKey, NotificationType.BOOKING_CONFIRMATION,
+                    title, description, "/college/bookings", "View Booking");
+        }
+        if (includeStudents) {
+            notifications.emitToUsers(bookingStudentUsers(bookingId), eventKey, NotificationType.BOOKING_CONFIRMATION,
+                    title, description, "/student/bookings", "View Bookings");
+        }
+    }
+
+    private List<Long> collegeNotifyUsersForStudent(long collegeId, long studentId) {
+        return jdbc.sql("""
+                SELECT DISTINCT u.id
+                FROM users u
+                JOIN account_registrations a ON a.user_id = u.id AND a.organization_id = ? AND a.verified_at IS NOT NULL
+                JOIN user_roles ur ON ur.user_id = u.id
+                JOIN roles r ON r.id = ur.role_id
+                LEFT JOIN college_student_profiles sp ON sp.student_user_id = ? AND sp.college_id = ?
+                LEFT JOIN college_faculty_coordinators fc
+                    ON fc.user_id = u.id AND fc.college_id = ? AND fc.is_active = TRUE
+                WHERE u.status = 'ACTIVE' AND u.email_verified_at IS NOT NULL
+                  AND (r.code = 'COLLEGE_ADMIN'
+                       OR (r.code = 'FACULTY_COORDINATOR' AND sp.department_id IS NOT NULL AND fc.department_id = sp.department_id))
+                """).params(collegeId, studentId, collegeId, collegeId).query(Long.class).list();
+    }
+
+    private List<Long> industryNotifyUsers(long industryId) {
+        return jdbc.sql("""
+                SELECT DISTINCT u.id
+                FROM users u
+                JOIN account_registrations a ON a.user_id = u.id AND a.organization_id = ? AND a.verified_at IS NOT NULL
+                JOIN user_roles ur ON ur.user_id = u.id
+                JOIN roles r ON r.id = ur.role_id
+                LEFT JOIN industry_staff ist
+                    ON ist.industry_id = ? AND ist.user_id = u.id AND ist.role_code = r.code AND ist.is_active = TRUE
+                WHERE u.status = 'ACTIVE' AND u.email_verified_at IS NOT NULL
+                  AND (r.code = 'INDUSTRY_ADMIN' OR (r.code = 'INDUSTRY_SUPERVISOR' AND ist.user_id IS NOT NULL))
+                """).params(industryId, industryId).query(Long.class).list();
+    }
+
+    private List<Long> bookingStudentUsers(long bookingId) {
+        return jdbc.sql("SELECT DISTINCT student_user_id FROM booking_participants WHERE booking_id = ?")
+                .param(bookingId).query(Long.class).list();
+    }
 }

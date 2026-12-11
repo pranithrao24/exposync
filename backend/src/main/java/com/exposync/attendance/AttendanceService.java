@@ -3,8 +3,11 @@ package com.exposync.attendance;
 import com.exposync.attendance.AttendanceModels.*;
 import com.exposync.booking.BookingModels.BookingStatus;
 import com.exposync.booking.BookingModels.PaymentStatus;
+import com.exposync.notification.NotificationEventSink;
+import com.exposync.notification.NotificationModels.NotificationType;
 import com.exposync.opportunity.OpportunityModels.ExposureType;
 import com.exposync.opportunity.OpportunityModels.PricingType;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Profile;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -110,10 +113,17 @@ public class AttendanceService implements AttendanceOperations {
 
     private final JdbcClient jdbc;
     private final AttendanceQrTokenService tokenService;
+    private final NotificationEventSink notifications;
 
     public AttendanceService(JdbcClient jdbc, AttendanceQrTokenService tokenService) {
+        this(jdbc, tokenService, NotificationEventSink.NOOP);
+    }
+
+    @Autowired
+    public AttendanceService(JdbcClient jdbc, AttendanceQrTokenService tokenService, NotificationEventSink notifications) {
         this.jdbc = jdbc;
         this.tokenService = tokenService;
+        this.notifications = notifications == null ? NotificationEventSink.NOOP : notifications;
     }
 
     // -------------------------------------------------------------------------
@@ -396,6 +406,18 @@ public class AttendanceService implements AttendanceOperations {
                     """).params(actorId, sessionId).update();
         }
         auditIndustry(industryId, actorId, "ATTENDANCE_WINDOW_OPENED", "EXPOSURE_SESSION", sessionId, "OPEN");
+        List<Long> sessionStudents = jdbc.sql("""
+                SELECT DISTINCT bp.student_user_id
+                FROM booking_participants bp
+                JOIN bookings b ON b.id = bp.booking_id
+                WHERE b.session_id = ? AND bp.is_active = TRUE
+                  AND b.booking_status IN ('CONFIRMED', 'COMPLETED')
+                  AND (b.pricing_type = 'FREE' OR b.payment_status = 'SUCCEEDED')
+                """).param(sessionId).query(Long.class).list();
+        notifications.emitToUsers(sessionStudents, "att-open-sess-" + sessionId, NotificationType.ATTENDANCE,
+                "Attendance window opened",
+                "Attendance check-in is now open for your scheduled session.",
+                "/student/attendance", "Open Attendance");
         return loadAttendanceWindow(sessionId);
     }
 
@@ -561,6 +583,16 @@ public class AttendanceService implements AttendanceOperations {
                     .param(sessionId).update();
         }
         auditIndustry(industryId, actorId, "ATTENDANCE_FINALIZED", "EXPOSURE_SESSION", sessionId, "FINALIZED");
+        for (FinalizeParticipantRow p : participants) {
+            AttendanceStatus finalStatus = (p.recordId() == null || p.currentStatus() == AttendanceStatus.EXPECTED)
+                    ? AttendanceStatus.ABSENT
+                    : (p.currentStatus() == AttendanceStatus.CHECKED_OUT ? AttendanceStatus.VERIFIED : p.currentStatus());
+            notifications.emit(p.studentUserId(), "att-fin-" + sessionId + "-" + p.participantId(),
+                    NotificationType.ATTENDANCE,
+                    "Session attendance finalized: " + finalStatus.name(),
+                    "Your attendance for session #" + sessionId + " was finalized as " + finalStatus.name() + ".",
+                    "/student/attendance", "View Attendance");
+        }
         return loadAttendanceWindow(sessionId);
     }
 
@@ -896,6 +928,11 @@ public class AttendanceService implements AttendanceOperations {
 
         recordAudit(existing.id(), participant.sessionId(), participant.bookingId(), studentUserId, actorId,
                 "CORRECTION_" + decision.name(), existing.status(), nextStatus, AttendanceMethod.MANUAL, cleanedReason);
+        notifications.emit(studentUserId, "att-corr-" + existing.id() + "-" + decision.name(),
+                NotificationType.ATTENDANCE,
+                "Attendance correction " + decision.name().toLowerCase(Locale.ROOT),
+                "Your attendance correction for booking " + participant.bookingReference() + " was " + decision.name() + ".",
+                "/student/attendance", "View Attendance");
         return jdbc.sql(INDUSTRY_ROSTER_SELECT + " WHERE bp.id = ?")
                 .param(rosterParticipantId).query(this::industryRosterRow).single();
     }

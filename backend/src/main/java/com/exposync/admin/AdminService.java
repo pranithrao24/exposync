@@ -1,6 +1,9 @@
 package com.exposync.admin;
 
+import com.exposync.notification.NotificationEventSink;
+import com.exposync.notification.NotificationModels.NotificationType;
 import com.exposync.user.RoleCode;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,8 +23,17 @@ import static org.springframework.http.HttpStatus.*;
 @Profile("mysql & !provision-admin")
 public class AdminService {
     private final AdminRepository repo;
+    private final NotificationEventSink notifications;
 
-    public AdminService(AdminRepository repo) { this.repo = repo; }
+    public AdminService(AdminRepository repo) {
+        this(repo, NotificationEventSink.NOOP);
+    }
+
+    @Autowired
+    public AdminService(AdminRepository repo, NotificationEventSink notifications) {
+        this.repo = repo;
+        this.notifications = notifications == null ? NotificationEventSink.NOOP : notifications;
+    }
 
     public Overview overview() { return repo.overview(); }
 
@@ -102,6 +114,20 @@ public class AdminService {
             }
         }
         repo.audit(actor, "ORGANIZATION_" + action.name(), "ORGANIZATION", id, "SUCCESS", reason);
+        if (action == OrganizationAction.APPROVE || action == OrganizationAction.REJECT) {
+            List<Long> orgAdmins = repo.organizationAdminUsers(id, organization.kind());
+            String path = organization.kind() == OrganizationKind.COLLEGE ? "/college" : "/industry";
+            String title = action == OrganizationAction.APPROVE
+                    ? "Organization verification approved" : "Organization verification rejected";
+            String desc = action == OrganizationAction.APPROVE
+                    ? organization.name() + " has been verified by Platform Administration."
+                    : organization.name() + " verification was rejected: " + (reason == null ? "Review required." : reason);
+            notifications.emitToUsers(
+                    orgAdmins,
+                    "org-" + action.name().toLowerCase(Locale.ROOT) + "-" + id + "-r" + organization.applicationRevision(),
+                    NotificationType.ORGANIZATION_APPROVAL,
+                    title, desc, path, "Open Dashboard");
+        }
     }
 
     private void approve(long actor, Organization organization) {

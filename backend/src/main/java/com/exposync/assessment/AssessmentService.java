@@ -5,8 +5,11 @@ import com.exposync.attendance.AttendanceModels.AttendanceStatus;
 import com.exposync.attendance.AttendanceModels.AttendanceWindowStatus;
 import com.exposync.booking.BookingModels.BookingStatus;
 import com.exposync.booking.BookingModels.PaymentStatus;
+import com.exposync.notification.NotificationEventSink;
+import com.exposync.notification.NotificationModels.NotificationType;
 import com.exposync.opportunity.OpportunityModels.ExposureType;
 import com.exposync.opportunity.OpportunityModels.PricingType;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Profile;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -30,9 +33,16 @@ public class AssessmentService implements AssessmentOperations {
     private static final int MAX_TOTAL_SCORE = CRITERIA_COUNT * 5;
 
     private final JdbcClient jdbc;
+    private final NotificationEventSink notifications;
 
     public AssessmentService(JdbcClient jdbc) {
+        this(jdbc, NotificationEventSink.NOOP);
+    }
+
+    @Autowired
+    public AssessmentService(JdbcClient jdbc, NotificationEventSink notifications) {
         this.jdbc = jdbc;
+        this.notifications = notifications == null ? NotificationEventSink.NOOP : notifications;
     }
 
     // -------------------------------------------------------------------------
@@ -508,6 +518,27 @@ public class AssessmentService implements AssessmentOperations {
                 "Submitted assessment v" + locked.version() + " for college review.");
         auditIndustry(scope.industryId(), actorId, "ASSESSMENT_SUBMITTED", "ASSESSMENT", assessmentId,
                 "v" + locked.version());
+        List<Long> collegeReviewers = jdbc.sql("""
+                SELECT DISTINCT u.id
+                FROM assessments a
+                JOIN bookings b ON b.id = a.booking_id
+                LEFT JOIN college_student_profiles sp ON sp.student_user_id = a.student_user_id AND sp.college_id = a.college_id
+                JOIN account_registrations reg ON reg.organization_id = a.college_id AND reg.verified_at IS NOT NULL
+                JOIN users u ON u.id = reg.user_id AND u.status = 'ACTIVE' AND u.email_verified_at IS NOT NULL
+                JOIN user_roles ur ON ur.user_id = u.id
+                JOIN roles r ON r.id = ur.role_id
+                LEFT JOIN college_faculty_coordinators fc
+                    ON fc.user_id = u.id AND fc.college_id = a.college_id AND fc.is_active = TRUE
+                WHERE a.id = ?
+                  AND (r.code = 'COLLEGE_ADMIN'
+                       OR (r.code = 'FACULTY_COORDINATOR'
+                           AND COALESCE(sp.department_id, b.department_id) IS NOT NULL
+                           AND fc.department_id = COALESCE(sp.department_id, b.department_id)))
+                """).param(assessmentId).query(Long.class).list();
+        notifications.emitToUsers(collegeReviewers, "ass-sub-" + assessmentId, NotificationType.ASSESSMENT_RESULT,
+                "Assessment awaiting college review",
+                "Industry submitted assessment v" + locked.version() + " for review.",
+                "/college/assessments", "Review Assessments");
 
         return enrichIndustryDetail(loadIndustryDetailRow(scope.industryId(), assessmentId));
     }
@@ -638,6 +669,10 @@ public class AssessmentService implements AssessmentOperations {
         recordAudit(assessmentId, locked.bookingParticipantId(), locked.sessionId(), locked.studentUserId(),
                 actorId, "PUBLISHED", AssessmentStatus.APPROVED, AssessmentStatus.PUBLISHED, details);
         auditIndustry(scope.industryId(), actorId, "ASSESSMENT_PUBLISHED", "ASSESSMENT", assessmentId, details);
+        notifications.emit(locked.studentUserId(), "ass-pub-" + assessmentId, NotificationType.ASSESSMENT_RESULT,
+                "Assessment results published",
+                "Your verified exposure assessment results (v" + locked.version() + ") are now available.",
+                "/student/assessments", "View Assessment");
 
         return enrichIndustryDetail(loadIndustryDetailRow(scope.industryId(), assessmentId));
     }
@@ -774,6 +809,20 @@ public class AssessmentService implements AssessmentOperations {
                 INSERT INTO college_audit_events (college_id, actor_id, action, target_type, target_id, details)
                 VALUES (?, ?, ?, 'ASSESSMENT', ?, ?)
                 """).params(scope.collegeId(), actorId, "ASSESSMENT_" + decision.name(), assessmentId, cleanedRationale).update();
+        List<Long> industryRecipients = jdbc.sql("""
+                SELECT DISTINCT u.id
+                FROM assessments a
+                JOIN account_registrations reg ON reg.organization_id = a.industry_id AND reg.verified_at IS NOT NULL
+                JOIN users u ON u.id = reg.user_id AND u.status = 'ACTIVE' AND u.email_verified_at IS NOT NULL
+                JOIN user_roles ur ON ur.user_id = u.id
+                JOIN roles r ON r.id = ur.role_id
+                WHERE a.id = ? AND (r.code = 'INDUSTRY_ADMIN' OR u.id = a.created_by)
+                """).param(assessmentId).query(Long.class).list();
+        notifications.emitToUsers(industryRecipients, "ass-rev-" + assessmentId + "-" + decision.name(),
+                NotificationType.ASSESSMENT_RESULT,
+                "College review decision: " + decision.name(),
+                "College marked assessment v" + locked.version() + " as " + decision.name() + ".",
+                "/industry/assessments", "View Assessments");
 
         return enrichCollegeRecord(queryCollegeAssessmentSingle(scope, assessmentId));
     }

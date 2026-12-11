@@ -277,4 +277,14 @@ public class AdminRepository {
                 UPDATE auth_sessions SET revoked_at=UTC_TIMESTAMP(6) WHERE user_id=? AND revoked_at IS NULL
                 """).param(id).update();
     }
+
+    List<Long> organizationAdminUsers(long organizationId, OrganizationKind kind) {
+        String role = kind == OrganizationKind.COLLEGE ? "COLLEGE_ADMIN" : "INDUSTRY_ADMIN";
+        return jdbc.sql("""
+                SELECT a.user_id FROM account_registrations a
+                JOIN users u ON u.id=a.user_id
+                JOIN user_roles ur ON ur.user_id=a.user_id JOIN roles r ON r.id=ur.role_id
+                WHERE a.organization_id=? AND r.code=? AND u.status NOT IN ('SUSPENDED', 'DISABLED')
+                """).params(organizationId, role).query(Long.class).list();
+    }
 }

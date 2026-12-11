@@ -10,8 +10,11 @@ import com.exposync.certificate.CertificateModels.*;
 import com.exposync.certificate.CredentialEligibilityService.CollegeScope;
 import com.exposync.certificate.CredentialEligibilityService.IndustryScope;
 import com.exposync.certificate.CredentialEligibilityService.LockedEvidence;
+import com.exposync.notification.NotificationEventSink;
+import com.exposync.notification.NotificationModels.NotificationType;
 import com.exposync.opportunity.OpportunityModels.ExposureType;
 import com.exposync.opportunity.OpportunityModels.PricingType;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Profile;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -48,13 +51,21 @@ public class CertificateService implements CertificateOperations {
     private final CredentialEligibilityService eligibility;
     private final CertificatePdfService pdfService;
     private final JdbcClient jdbc;
+    private final NotificationEventSink notifications;
     private final SecureRandom random = new SecureRandom();
     private final ConcurrentHashMap<String, Deque<Instant>> publicRateWindows = new ConcurrentHashMap<>();
 
     public CertificateService(CredentialEligibilityService eligibility, CertificatePdfService pdfService) {
+        this(eligibility, pdfService, NotificationEventSink.NOOP);
+    }
+
+    @Autowired
+    public CertificateService(CredentialEligibilityService eligibility, CertificatePdfService pdfService,
+                              NotificationEventSink notifications) {
         this.eligibility = eligibility;
         this.pdfService = pdfService;
         this.jdbc = eligibility.jdbc();
+        this.notifications = notifications == null ? NotificationEventSink.NOOP : notifications;
     }
 
     // -------------------------------------------------------------------------
@@ -396,6 +407,9 @@ public class CertificateService implements CertificateOperations {
         recordCredentialAudit(certificateId, studentUserId, actorId,
                 "CERTIFICATE_REVOKED", target.status().name(), "REVOKED", cleanedReason);
         auditIndustry(scope.industryId(), actorId, "CERTIFICATE_REVOKED", "CERTIFICATE", certificateId, cleanedReason);
+        notifications.emit(studentUserId, "cert-revoked-" + certificateId, NotificationType.CERTIFICATE_ISSUANCE,
+                "Certificate revoked", "A certificate on your exposure record was revoked: " + cleanedReason,
+                "/student/certificates", "View Certificates");
 
         return queryCertificateSingle(" WHERE c.id = ? AND c.industry_id = ?", List.of(certificateId, scope.industryId()), false);
     }
@@ -571,6 +585,12 @@ public class CertificateService implements CertificateOperations {
                 : "Issued " + serial + " backed by verified attendance & published assessment v" + evidence.assessmentVersion() + ".";
         recordCredentialAudit(newId, evidence.studentUserId(), actorId, auditEvent, null, "ISSUED", details);
         auditIndustry(evidence.industryId(), actorId, auditEvent, "CERTIFICATE", newId, serial);
+        notifications.emit(evidence.studentUserId(),
+                (replacesId != null ? "cert-reissued-" : "cert-issued-") + newId,
+                NotificationType.CERTIFICATE_ISSUANCE,
+                replacesId != null ? "Replacement certificate issued" : "Certificate issued",
+                evidence.industryName() + " issued verified credential " + serial + " for " + evidence.opportunityTitle() + ".",
+                "/student/certificates", "View Certificate");
 
         return queryCertificateSingle(" WHERE c.id = ? AND c.industry_id = ?", List.of(newId, evidence.industryId()), false);
     }

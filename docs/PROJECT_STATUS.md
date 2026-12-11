@@ -507,7 +507,37 @@ The existing overall project completion percentage is unchanged.
 
 - API contracts: `docs/PASSPORT_API_CONTRACT.md`, `docs/CERTIFICATE_API_CONTRACT.md`
 - Isolated verification: `scripts/verify_v13_credentials.py`
-- Development branch: `feature/backend`
+- Development branch: `feature/backend` (committed at `51230c6`)
+
+## Phase 8 - Messaging, Notifications and Reviews (Isolated Backend)
+
+### Stage-gating authorization
+
+- Operator-approved limited exception to `AGENTS.md` Rule 19 and `PROTOTYPE_SCOPE.md` release discipline applies exclusively to Phase 8 isolated backend development and verification while Stage 2.4 and Phase 2–7 live acceptance remain pending.
+- Live backend restart, live `V8`–`V14` database migrations, and frontend edits were withheld under this authorization.
+
+### Backend implementation status
+
+- **Module A — Authorized Messaging (`com.exposync.messaging`)**: Implemented REST context-bound conversations (`BOOKING`, `PARTICIPATION_REQUEST`, `OPPORTUNITY`), plain-text message validation (`1..2000` chars), `clientRequestId` idempotency (`uq_message_idempotency`, rejecting payload mismatch with `409`), unique context/pair locks (`uq_conversation_context_pair`), per-member monotonic `last_read_message_id` unread tracking (preserving prior unread messages on reply and excluding sender's own messages via SQL filter), College-mediated Student rules, post-cancellation read-only preservation vs `409` send blocking, coordinator department/mentor session scoping, and strict `PLATFORM_ADMIN` exclusion (`403`).
+- **Module B — Event-Driven In-App Notifications (`com.exposync.notification`)**: Implemented `notifications` table, `NotificationEventSink` (`NotificationService`) with pre-V14 `information_schema.tables` readiness guard, `ON DUPLICATE KEY UPDATE id = id` event-key deduplication (`uq_notif_recipient_event`, failing loudly on non-duplicate DB errors), and in-transaction event hooks across `CollegeService`, `AdminService`/`AdminRepository`, `BookingService`, `PaymentService`, `AttendanceService`, `AssessmentService`, `CertificateService`, `MessagingService`, and `ReviewService`.
+- **Module C — Verified Reviews & Moderation (`com.exposync.review`)**: Implemented verified-participation reviews (`COMPLETED` + settled payment + `VERIFIED` & `FINALIZED` attendance), duplicate participant prevention (`uq_review_participant`), `1..5` rating validation, authoritative `RoundingMode.HALF_UP` averages & `1..5` distributions (`null` when unrated), privacy-masked non-owner `reviewerDisplayName`, industry response/single-reporter flagging (`REPORTED` kept counted until Admin review), and `PLATFORM_ADMIN` moderation (`PUBLISH`/`HIDE`/`REMOVE`) preserving original student rating/text and recording `review_moderation_events`.
+- **Database & Security**: Flyway `V14__messaging_notifications_and_reviews.sql` adds `conversations`, `conversation_members`, `messages`, `notifications`, `reviews`, `review_reports`, and `review_moderation_events`. `SecurityConfiguration` gates `/api/v1/notifications/**`, `/api/v1/messages/conversations/**` (excluding `PLATFORM_ADMIN`), and authenticated discovery ratings (`/api/v1/opportunities/*/reviews`, `/api/v1/industries/*/rating-summary`).
+- **32 new Phase 8 API endpoints** implemented (`16` messaging, `4` notification, `12` review/discovery).
+
+### Verification evidence
+
+- Clean Maven build (`backend/target` cleared; `123` main Java files, `42` test classes): **269 passed** (`0` failures, `0` errors, `0` skipped — including `MessagingControllerTests` (17), `MessagingServiceTests` (3), `NotificationControllerTests` (1), `NotificationServiceTests` (2), `ReviewControllerTests` (8), `ReviewServiceTests` (2), and updated `AuthSecurityTests` (17)).
+- Backend JAR packaging (`backend/target/exposync-0.1.0.jar`): `BUILD SUCCESS`.
+- Disposable MySQL V13 backup, restoration, and record-content comparison: passed.
+- Isolated Flyway V14 migration, V13 record-content preservation, and zero fabricated historical notifications: passed ([verify_v14_communication.py](file:///c:/Users/sajeed/OneDrive/Documents/expo/scripts/verify_v14_communication.py), exit code `0`).
+- Live isolated verification of College-mediated messaging, duplicate/idempotency/concurrency, unread counts, payment webhook deduplication, verified vs incomplete/unpaid review eligibility, concurrent review lock, rating averages & distributions, privacy masking, and Admin moderation: passed.
+- **Pending limitations**: Plain-text REST polling only (WebSockets, attachments, SMS/push, and AI moderation excluded); `CUSTOM_REQUEST`/`PROJECT` messaging contexts deferred; live `V8`–`V14` migrations, live backend restart, `feature/frontend` service integration, and live browser acceptance remain pending.
+
+### Documentation and reproducibility
+
+- API contracts: `docs/MESSAGING_API_CONTRACT.md`, `docs/NOTIFICATION_API_CONTRACT.md`, `docs/REVIEW_API_CONTRACT.md`
+- Isolated verification: `scripts/verify_v14_communication.py`
+- Development branch: `feature/backend` (Phase 8 Git checkpoint)
 
 Official verified project completion remains **36%** until live migrations and integrated browser acceptance pass.
 
