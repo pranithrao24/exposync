@@ -106,7 +106,8 @@ class AuthSecurityTests {
         for (String path : List.of("/api/v1/student/overview", "/api/v1/student/profile",
                 "/api/v1/student/opportunities", "/api/v1/student/opportunities/1",
                 "/api/v1/student/participation-requests", "/api/v1/student/participation-requests/approved",
-                "/api/v1/student/bookings", "/api/v1/student/bookings/1")) {
+                "/api/v1/student/bookings", "/api/v1/student/bookings/1",
+                "/api/v1/student/payments", "/api/v1/student/bookings/1/payment")) {
             mvc.perform(get(path)).andExpect(status().isUnauthorized());
             for (RoleCode role : List.of(RoleCode.COLLEGE_ADMIN, RoleCode.FACULTY_COORDINATOR,
                     RoleCode.INDUSTRY_ADMIN, RoleCode.INDUSTRY_SUPERVISOR, RoleCode.INDUSTRY_MENTOR,
@@ -123,7 +124,8 @@ class AuthSecurityTests {
     void collegeDashboardRoutesRequireACollegeRole() throws Exception {
         for (String path : List.of("/api/v1/college/overview", "/api/v1/college/opportunities",
                 "/api/v1/college/opportunities/1", "/api/v1/college/participation-requests",
-                "/api/v1/college/bookings", "/api/v1/college/bookings/1")) {
+                "/api/v1/college/bookings", "/api/v1/college/bookings/1",
+                "/api/v1/college/payments", "/api/v1/college/bookings/1/payment")) {
             mvc.perform(get(path)).andExpect(status().isUnauthorized());
             when(auth.accessAccount("10", SESSION)).thenReturn(Optional.of(account(RoleCode.STUDENT)));
             mvc.perform(get(path).header("Authorization", bearer())).andExpect(status().isForbidden());
@@ -139,7 +141,8 @@ class AuthSecurityTests {
         for (String path : List.of("/api/v1/industry/overview", "/api/v1/industry/opportunities",
                 "/api/v1/industry/sessions", "/api/v1/industry/participation-requests",
                 "/api/v1/industry/bookings", "/api/v1/industry/bookings/1",
-                "/api/v1/industry/sessions/1/bookings")) {
+                "/api/v1/industry/sessions/1/bookings",
+                "/api/v1/industry/payments", "/api/v1/industry/bookings/1/payment")) {
             mvc.perform(get(path)).andExpect(status().isUnauthorized());
             when(auth.accessAccount("10", SESSION)).thenReturn(Optional.of(account(RoleCode.STUDENT)));
             mvc.perform(get(path).header("Authorization", bearer())).andExpect(status().isForbidden());

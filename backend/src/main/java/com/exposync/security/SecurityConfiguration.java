@@ -90,6 +90,7 @@ public class SecurityConfiguration {
                                 "/api/v1/auth/application/logout",
                                 "/api/v1/auth/google/login/start", "/api/v1/auth/google/register/start").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/google/link/start").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/payments/webhooks/razorpay").permitAll()
                         .requestMatchers("/api/v1/oauth2/authorization/**", "/api/v1/login/oauth2/code/**").permitAll()
                         .requestMatchers("/api/v1/portals/student", "/api/v1/student/**").hasRole("STUDENT")
                         .requestMatchers("/api/v1/portals/college").hasAnyRole("COLLEGE_ADMIN", "FACULTY_COORDINATOR")

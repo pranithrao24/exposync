@@ -379,13 +379,43 @@ The existing overall project completion percentage is unchanged.
 
 - API contract: `docs/BOOKING_API_CONTRACT.md`
 - Isolated verification: `scripts/verify_v9_bookings.py`
-- Development branch: `feature/backend` (uncommitted pending operator review)
+- Development branch: `feature/backend` (committed at `425a409`)
 
 ### Pending acceptance
 
-- Live database V8 and V9 migration (requires separate operator approval and live DB backup/restoration verification) and backend restart.
-- Frontend integration and browser acceptance for Stage 2.4, Phase 2, and Phase 3.
+- Live database V8, V9, and V10 migrations (requiring separate operator approval and live DB backup/restoration verification) and backend restart.
+- Frontend integration and browser acceptance for Stage 2.4, Phase 2, Phase 3, and Phase 4.
 - Live Google-authenticated Student portal verification.
+
+## Phase 4 - Payment Management (Isolated Backend)
+
+### Stage-gating authorization
+
+- Operator-approved limited exception to `AGENTS.md` Rule 19 and `PROTOTYPE_SCOPE.md` release discipline applies exclusively to Phase 4 isolated backend development and verification while Stage 2.4 and Phase 2/Phase 3 live acceptance remain pending.
+- Live backend restart, live V8/V9/V10 database migrations, real-money charges, and frontend edits were withheld under this authorization.
+
+### Backend implementation status
+
+- Razorpay Test Mode provider integration (`RazorpayProperties`, `PaymentProvider`, `RazorpayPaymentProvider`) enforces `rzp_test_*` keys via environment variables (`EXPOSYNC_RAZORPAY_KEY_ID`, `EXPOSYNC_RAZORPAY_KEY_SECRET`, `EXPOSYNC_RAZORPAY_WEBHOOK_SECRET`, optional `EXPOSYNC_RAZORPAY_API_BASE_URL`), constant-time HMAC-SHA256 checkout/webhook verification, and integer minor-unit (`amount_minor`) verification against stored booking fee snapshots.
+- Transactional payment workflows (`PaymentService`) enforce `COLLEGE_ADMIN`-only initiation/verification/failure/retry, department-scoped `FACULTY_COORDINATOR` read-only access, Industry read-only summaries, Student read-only personal payment status with sensitive provider references redacted, `FREE`/unapproved rejection, active-booking locking (`uq_payment_active_booking`), retry attempts (`FAILED -> INITIATED`), unchanged session seat counts upon settlement (`APPROVED -> CONFIRMED`), and cancellation-vs-payment reconciliation (`reconciliation_required = TRUE`).
+- Flyway `V10__payment_management.sql` adds `payment_transactions`, `payment_attempts`, and `payment_webhook_events`.
+- 13 API endpoints implemented across `/api/v1/college`, `/api/v1/industry`, `/api/v1/student`, and `POST /api/v1/payments/webhooks/razorpay`.
+
+### Verification evidence
+
+- Maven automated tests: 168 passed (`0` failures, `0` errors, `0` skipped).
+- Backend JAR packaging (`backend/target/exposync-0.1.0.jar`): successful.
+- Disposable MySQL V9 backup, restoration, and record-content comparison: passed.
+- Isolated Flyway V10 migration and existing V9 record-content preservation: passed.
+- `FREE`/unapproved eligibility guards, `COLLEGE_ADMIN` vs `FACULTY_COORDINATOR` authorization, and concurrent initiation lock (`201` x 1, `409` x 1): passed.
+- Provider order-status check blocking failure/retry over authorized orders (`409`), failure and retry attempt #2 creation, tampered HMAC/amount rejection, concurrent verification (`200` x 2), `CONFIRMED` settlement without seat double-counting, Industry reads, Student redaction/isolation, and webhook raw-byte HMAC + deduplication + cancellation & late duplicate-attempt reconciliation: passed against an isolated loopback Razorpay Test Mode stub.
+- Actual external Razorpay Test Mode sandbox verification: pending valid operator Razorpay test credentials (`EXPOSYNC_RAZORPAY_*` currently unset in the workspace environment).
+
+### Documentation and reproducibility
+
+- API contract: `docs/PAYMENT_API_CONTRACT.md`
+- Isolated verification: `scripts/verify_v10_payments.py`
+- Development branch: `feature/backend` (uncommitted pending operator review)
 
 Official verified project completion remains **36%** until live migrations and integrated browser acceptance pass.
 
