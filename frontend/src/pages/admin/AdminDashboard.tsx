@@ -1,9 +1,13 @@
 ﻿import { useState } from 'react'
 import { Link, NavLink, Navigate, useLocation, useNavigate } from 'react-router'
 import {
-  Activity, ArrowUpRight, Building2, ChevronDown, ChevronRight, ClipboardCheck, Factory, GraduationCap,
-  LayoutDashboard, LogOut, Menu, PanelLeftClose, Settings, ShieldCheck, Users, X,
+  Activity, ArrowUpRight, Bell, Building2, ChevronDown, ChevronRight, ClipboardCheck, CreditCard, Factory, GraduationCap,
+  LayoutDashboard, LogOut, Menu, PanelLeftClose, Settings, ShieldCheck, Star, Users, X,
 } from 'lucide-react'
+import NotificationBell from '../../components/notifications/NotificationBell'
+import NotificationsPanel from '../../components/notifications/NotificationsPanel'
+import ReviewPanel from '../../components/reviews/ReviewPanel'
+import AdminSubscriptionPanel from '../../components/subscriptions/AdminSubscriptionPanel'
 import { homePortal } from '../../context/authSession'
 import { useAuth } from '../../context/useAuth'
 import { GoogleConnection } from '../../layouts/PortalShell'
@@ -20,6 +24,9 @@ const sections = [
   { key: 'students', title: 'Students', icon: GraduationCap },
   { key: 'users', title: 'User management', icon: Users },
   { key: 'verification', title: 'Verification requests', icon: ClipboardCheck },
+  { key: 'reviews', title: 'Review moderation', icon: Star },
+  { key: 'subscriptions', title: 'Subscriptions', icon: CreditCard },
+  { key: 'notifications', title: 'Notifications', icon: Bell },
   { key: 'audit', title: 'Audit logs', icon: Activity },
   { key: 'settings', title: 'Account settings', icon: Settings },
 ]
@@ -143,6 +150,19 @@ export default function AdminDashboard() {
     case 'verification': content = <Organizations key="queue" queue />; break
     case 'students': content = <People key="students" students actor={account.id} />; break
     case 'users': content = <People key="users" actor={account.id} />; break
+    case 'reviews': content = <ReviewPanel roleMode="admin" canModerate />; break
+    case 'subscriptions': content = <AdminSubscriptionPanel />; break
+    case 'notifications':
+      content = (
+        <NotificationsPanel
+          onNavigateType={type => {
+            if (type === 'ORGANIZATION_APPROVAL') navigate(root + '/verification')
+            else if (type === 'SUBSCRIPTION_UPDATE') navigate(root + '/subscriptions')
+            else navigate(root + '/audit')
+          }}
+        />
+      )
+      break
     case 'audit': content = <AuditLog />; break
     case 'settings': content = <AccountSettings id={account.id} googleLinked={account.googleLinked} passwordAvailable={account.passwordAvailable} />; break
     default: content = <OverviewPanel />
@@ -176,7 +196,9 @@ export default function AdminDashboard() {
             onClick={() => setCollapsed(!collapsed)}><PanelLeftClose size={20} /></button>
           <span className="text-sm font-semibold text-slate-700">Platform Admin</span>
         </div>
-        <details className="relative">
+        <div className="flex items-center gap-2">
+          <NotificationBell notificationsPath={root + '/notifications'} />
+          <details className="relative">
           <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-2 py-1 text-sm font-semibold hover:bg-slate-100">
             <span className="grid size-8 place-items-center rounded-full bg-teal-100 text-xs text-teal-900">PA</span>
             <span className="hidden sm:inline">Administrator</span><ChevronDown size={15} />
@@ -189,6 +211,7 @@ export default function AdminDashboard() {
             </button>
           </div>
         </details>
+        </div>
       </header>
       <main id="admin-content" className="mx-auto w-full max-w-[94rem] px-4 py-7 sm:px-8">
         <nav aria-label="Breadcrumb" className="mb-3 flex items-center gap-2 text-sm text-slate-500">

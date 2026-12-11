@@ -2,19 +2,24 @@ import axios from 'axios'
 import { useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import {
-  ArrowUpRight, Award, BadgeCheck, BriefcaseBusiness, Building2, CalendarCheck, ChevronDown,
-  ChevronRight, ClipboardCheck, ClipboardList, FilePlus2, FolderKanban, GraduationCap, LayoutDashboard,
-  LogOut, Menu, PanelLeftClose, QrCode, Settings, Users, X,
+  ArrowUpRight, Award, BadgeCheck, Bell, BriefcaseBusiness, Building2, CalendarCheck, ChevronDown,
+  ChevronRight, ClipboardCheck, ClipboardList, CreditCard, FilePlus2, FolderKanban, GraduationCap,
+  LayoutDashboard, LogOut, Menu, MessageSquare, PanelLeftClose, QrCode, Settings, Star, Users, X,
 } from 'lucide-react'
 import { Link, NavLink, Navigate, useLocation, useNavigate } from 'react-router'
 import CollegeAssessmentPanel from '../../components/assessments/CollegeAssessmentPanel'
 import CollegeAttendancePanel from '../../components/attendance/CollegeAttendancePanel'
 import CollegeBookingPanel from '../../components/bookings/CollegeBookingPanel'
 import CollegeCertificatePanel from '../../components/certificates/CollegeCertificatePanel'
+import MessagingPanel from '../../components/messaging/MessagingPanel'
+import NotificationBell from '../../components/notifications/NotificationBell'
+import NotificationsPanel from '../../components/notifications/NotificationsPanel'
 import OpportunityCatalogPanel from '../../components/opportunities/OpportunityCatalogPanel'
 import CollegeProjectPanel from '../../components/projects/CollegeProjectPanel'
 import CollegeCustomRequestsPanel from '../../components/requests/CollegeCustomRequestsPanel'
 import RequestReviewPanel from '../../components/requests/RequestReviewPanel'
+import ReviewPanel from '../../components/reviews/ReviewPanel'
+import OrganizationSubscriptionPanel from '../../components/subscriptions/OrganizationSubscriptionPanel'
 import type { Booking } from '../../types/booking'
 import type { Opportunity, OpportunitySession } from '../../types/opportunity'
 import { authorized, homePortal, portalRoles } from '../../context/authSession'
@@ -89,6 +94,10 @@ const allSections = [
   { key: 'certificates', title: 'Certificates', icon: BadgeCheck },
   { key: 'custom-requests', title: 'Custom Requests', icon: FilePlus2 },
   { key: 'participation-requests', title: 'Participation Requests', icon: ClipboardList },
+  { key: 'reviews', title: 'Reviews & Feedback', icon: Star },
+  { key: 'messages', title: 'Messages', icon: MessageSquare },
+  { key: 'notifications', title: 'Notifications', icon: Bell },
+  { key: 'subscription', title: 'Subscription', icon: CreditCard, adminOnly: true },
   { key: 'settings', title: 'Account Settings', icon: Settings },
 ]
 
@@ -763,6 +772,37 @@ function CollegeDashboardContent({ account }: { account: NonNullable<ReturnType<
       break
     case 'custom-requests': content = <CollegeCustomRequestsPanel canSubmit={collegeAdmin} />; break
     case 'participation-requests': content = <RequestReviewPanel portal="college" canApprove />; break
+    case 'reviews': content = <ReviewPanel roleMode="college" collegeAdmin={collegeAdmin} />; break
+    case 'messages':
+      content = (
+        <MessagingPanel
+          portal="college"
+          onOpenContext={contextType => {
+            if (contextType === 'CUSTOM_REQUEST') navigate(`${root}/custom-requests`)
+            else if (contextType === 'OPPORTUNITY') navigate(`${root}/opportunities`)
+            else if (contextType === 'PROJECT') navigate(`${root}/projects`)
+            else navigate(`${root}/bookings`)
+          }}
+        />
+      )
+      break
+    case 'notifications':
+      content = (
+        <NotificationsPanel
+          onNavigateType={type => {
+            if (type === 'SUBSCRIPTION_UPDATE' && collegeAdmin) navigate(`${root}/subscription`)
+            else if (type === 'INCOMING_MESSAGE') navigate(`${root}/messages`)
+            else if (type === 'CUSTOM_REQUEST') navigate(`${root}/custom-requests`)
+            else if (type === 'PARTICIPATION_REQUEST') navigate(`${root}/participation-requests`)
+            else if (type === 'STUDENT_APPROVAL') navigate(`${root}/verification`)
+            else navigate(`${root}/bookings`)
+          }}
+        />
+      )
+      break
+    case 'subscription':
+      content = <OrganizationSubscriptionPanel portal="college" canManage={collegeAdmin} />
+      break
     case 'settings': content = <AccountSettings overview={overviewResult.data} account={account} />; break
     default: content = <OverviewPanel overview={overviewResult.data} failed={overviewResult.failed} retry={overviewResult.retry} />
   }
@@ -795,7 +835,9 @@ function CollegeDashboardContent({ account }: { account: NonNullable<ReturnType<
             onClick={() => setCollapsed(!collapsed)}><PanelLeftClose size={20} /></button>
           <span className="truncate text-sm font-semibold text-slate-700">{overviewResult.data?.collegeName ?? 'College portal'}</span>
         </div>
-        <details className="relative">
+        <div className="flex items-center gap-2">
+          <NotificationBell notificationsPath={root + '/notifications'} />
+          <details className="relative">
           <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-2 py-1 text-sm font-semibold hover:bg-slate-100">
             <span className="grid size-8 place-items-center rounded-full bg-teal-100 text-xs text-teal-900">CO</span>
             <span className="hidden max-w-40 truncate sm:inline">{overviewResult.data?.accountName ?? 'College account'}</span><ChevronDown size={15} />
@@ -809,6 +851,7 @@ function CollegeDashboardContent({ account }: { account: NonNullable<ReturnType<
             </button>
           </div>
         </details>
+        </div>
       </header>
       <main id="college-content" className="mx-auto w-full max-w-[94rem] px-4 py-7 sm:px-8">
         <nav aria-label="Breadcrumb" className="mb-3 flex items-center gap-2 text-sm text-slate-500">

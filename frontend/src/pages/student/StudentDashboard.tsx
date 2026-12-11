@@ -1,20 +1,24 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
-  ArrowUpRight, Award, BadgeCheck, Briefcase, CalendarCheck, ChevronDown, ChevronRight,
+  ArrowUpRight, Award, BadgeCheck, Bell, Briefcase, CalendarCheck, ChevronDown, ChevronRight,
   ClipboardCheck, FolderKanban, GraduationCap, LayoutDashboard, LogOut, Menu, MessageSquare,
-  PanelLeftClose, QrCode, Settings, ShieldAlert, User, X,
+  PanelLeftClose, QrCode, Settings, ShieldAlert, Star, User, X,
 } from 'lucide-react'
 import { Link, NavLink, Navigate, useLocation, useNavigate } from 'react-router'
 import StudentAssessmentPanel from '../../components/assessments/StudentAssessmentPanel'
 import StudentAttendancePanel from '../../components/attendance/StudentAttendancePanel'
 import StudentBookingPanel from '../../components/bookings/StudentBookingPanel'
 import StudentCertificatePanel from '../../components/certificates/StudentCertificatePanel'
+import MessagingPanel from '../../components/messaging/MessagingPanel'
+import NotificationBell from '../../components/notifications/NotificationBell'
+import NotificationsPanel from '../../components/notifications/NotificationsPanel'
 import OpportunityCatalogPanel from '../../components/opportunities/OpportunityCatalogPanel'
 import StudentPassportPanel from '../../components/passport/StudentPassportPanel'
 import PaymentSummaryPanel from '../../components/payments/PaymentSummaryPanel'
 import StudentProjectPanel from '../../components/projects/StudentProjectPanel'
 import StudentParticipationPanel from '../../components/requests/StudentParticipationPanel'
+import ReviewPanel from '../../components/reviews/ReviewPanel'
 import { homePortal, portalRoles } from '../../context/authSession'
 import { useAuth } from '../../context/useAuth'
 import { GoogleConnection } from '../../layouts/PortalShell'
@@ -55,7 +59,9 @@ const sections: SectionConfig[] = [
   { key: 'assessments', title: 'Assessments', icon: ClipboardCheck },
   { key: 'certificates', title: 'Certificates', icon: Award },
   { key: 'passport', title: 'Exposure Passport', icon: BadgeCheck },
+  { key: 'reviews', title: 'Reviews & Feedback', icon: Star },
   { key: 'messages', title: 'Messages', icon: MessageSquare },
+  { key: 'notifications', title: 'Notifications', icon: Bell },
   { key: 'settings', title: 'Account Settings', icon: Settings },
 ]
 
@@ -472,82 +478,8 @@ function ProfilePanel({
   )
 }
 
-type ModuleSpec = {
-  heading: string
-  summary: string
-  dependency: string
-  capabilities: string[]
-  tableHeaders: string[]
-  emptyMessage: string
-}
-
-const moduleSpecs: Record<
-  Exclude<
-    StudentModuleKey,
-    | ''
-    | 'profile'
-    | 'opportunities'
-    | 'bookings'
-    | 'attendance'
-    | 'projects'
-    | 'assessments'
-    | 'certificates'
-    | 'passport'
-    | 'settings'
-  >,
-  ModuleSpec
-> = {
-  messages: {
-    heading: 'Messages & exposure threads',
-    summary:
-      'Communicate within authorized threads linked to your bookings, custom requests or project teams.',
-    dependency: 'Pending Messaging & Notification endpoints from Developer 1.',
-    capabilities: [
-      'Read and reply to college coordinator and industry mentor messages',
-      'Keep communication scoped to verified bookings and project memberships',
-      'Receive delivery status updates across in-app, email and SMS channels',
-    ],
-    tableHeaders: ['Thread', 'Participant scope', 'Last message', 'Updated'],
-    emptyMessage: 'No conversations are available yet.',
-  },
-}
-
-function PlaceholderModulePanel({ sectionKey }: { sectionKey: keyof typeof moduleSpecs }) {
-  const spec = moduleSpecs[sectionKey]
-  return (
-    <div className="space-y-6">
-      <PendingApiNotice message={`${spec.dependency} Interactive actions are disabled until backend integration is ready.`} />
-
-      <section className={panel + ' p-6'}>
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="max-w-2xl">
-            <h2 className="text-lg font-semibold">{spec.heading}</h2>
-            <p className="mt-2 text-sm text-slate-600">{spec.summary}</p>
-          </div>
-          <span className="inline-block rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
-            Upcoming integration
-          </span>
-        </div>
-        <ul className="mt-4 list-disc space-y-1.5 pl-5 text-sm text-slate-700">
-          {spec.capabilities.map(item => (
-            <li key={item}>{item}</li>
-          ))}
-        </ul>
-        <div className="mt-5 flex flex-wrap gap-3">
-          <button type="button" className={secondary} disabled>
-            Action unavailable (pending API)
-          </button>
-          <Link to={root} className={secondary}>
-            Back to overview
-          </Link>
-        </div>
-      </section>
-
-      <Table headers={spec.tableHeaders} empty={spec.emptyMessage}>
-        {null}
-      </Table>
-    </div>
-  )
+function StudentModuleHeaderCleanupPlaceholderRemoved() {
+  return null
 }
 
 function AccountSettingsPanel({
@@ -755,11 +687,41 @@ function StudentDashboardContent({ account }: { account: AuthAccount }) {
         />
       )
       break
+    case 'reviews':
+      content = <ReviewPanel roleMode="student" />
+      break
+    case 'messages':
+      content = (
+        <MessagingPanel
+          portal="student"
+          onOpenContext={contextType => {
+            if (contextType === 'PROJECT') navigate(`${root}/projects`)
+            else if (contextType === 'OPPORTUNITY') navigate(`${root}/opportunities`)
+            else navigate(`${root}/bookings`)
+          }}
+        />
+      )
+      break
+    case 'notifications':
+      content = (
+        <NotificationsPanel
+          onNavigateType={type => {
+            if (type === 'CERTIFICATE_ISSUANCE') navigate(`${root}/certificates`)
+            else if (type === 'ASSESSMENT_RESULT') navigate(`${root}/assessments`)
+            else if (type === 'PROJECT_ASSIGNMENT' || type === 'SUBMISSION_FEEDBACK') navigate(`${root}/projects`)
+            else if (type === 'ATTENDANCE' || type === 'UPCOMING_SESSION') navigate(`${root}/attendance`)
+            else if (type === 'INCOMING_MESSAGE') navigate(`${root}/messages`)
+            else if (type === 'ACCOUNT_VERIFICATION' || type === 'STUDENT_APPROVAL') navigate(`${root}/profile`)
+            else navigate(`${root}/bookings`)
+          }}
+        />
+      )
+      break
     case 'settings':
       content = <AccountSettingsPanel account={account} collegeName={dashboardState.data?.collegeName ?? null} />
       break
     default:
-      content = <PlaceholderModulePanel sectionKey={section.key} />
+      content = <StudentModuleHeaderCleanupPlaceholderRemoved />
   }
 
   const overviewData = dashboardState.data?.overview.status === 'available'
@@ -849,7 +811,9 @@ function StudentDashboardContent({ account }: { account: AuthAccount }) {
             <span className="truncate text-sm font-semibold text-slate-700">{headerInstitution}</span>
           </div>
 
-          <details className="relative">
+          <div className="flex items-center gap-2">
+            <NotificationBell notificationsPath={`${root}/notifications`} />
+            <details className="relative">
             <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-2 py-1 text-sm font-semibold hover:bg-slate-100">
               <span className="grid size-8 place-items-center rounded-full bg-teal-100 text-xs text-teal-900">ST</span>
               <span className="hidden max-w-40 truncate sm:inline">{headerAccountName}</span>
@@ -881,6 +845,7 @@ function StudentDashboardContent({ account }: { account: AuthAccount }) {
               </button>
             </div>
           </details>
+          </div>
         </header>
 
         <main id="student-content" className="mx-auto w-full max-w-[94rem] px-4 py-7 sm:px-8">

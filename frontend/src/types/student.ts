@@ -83,4 +83,6 @@ export type StudentModuleKey =
   | 'certificates'
   | 'passport'
   | 'messages'
+  | 'notifications'
+  | 'reviews'
   | 'settings'
