@@ -37,6 +37,17 @@ const {
   validateAssessmentEvaluationInputs,
   validateCollegeReviewInput,
 } = await import('../src/types/assessment.ts')
+const {
+  CERTIFICATE_ELIGIBILITY_STATUSES,
+  CERTIFICATE_SOURCES,
+  CERTIFICATE_STATUSES,
+  canDownloadCertificatePdf,
+  canIssueOrRevokeCertificates,
+  isRecipientEligibleForCertificate,
+  validateCertificateVerificationInput,
+  validateRevocationReason,
+} = await import('../src/types/certificate.ts')
+const { validatePassportDateRange } = await import('../src/types/passport.ts')
 const { buildApiQuery } = await import('../src/services/serviceHelpers.ts')
 const {
   ATTENDANCE_STATUSES,
@@ -657,4 +668,83 @@ test('confirmed backend paths exist in bookingService, requestService, paymentSe
   assert.match(assessmentSrc, /\/college\/bookings\/\$\{bookingId\}\/assessments\$\{query\}/)
   assert.match(assessmentSrc, /\/college\/sessions\/\$\{sessionId\}\/assessments\/summary/)
   assert.match(assessmentSrc, /\/college\/assessments\/\$\{assessmentId\}\/review/)
+
+  const certificateSrc = readFileSync(resolve(servicesDir, 'certificateService.ts'), 'utf8')
+  const passportSrc = readFileSync(resolve(servicesDir, 'passportService.ts'), 'utf8')
+
+  // 16 V13 certificate endpoints (Industry 8 + Student 4 + College 3 + Public 1)
+  assert.match(certificateSrc, /\/industry\/certificates\/eligibility\$\{query\}/)
+  assert.match(certificateSrc, /\/industry\/certificates\$\{query\}/)
+  assert.match(certificateSrc, /\/industry\/certificates\/summary\$\{query\}/)
+  assert.match(certificateSrc, /'\/industry\/certificates'/)
+  assert.match(certificateSrc, /\/industry\/certificates\/\$\{certificateId\}\/reissue/)
+  assert.match(certificateSrc, /\/industry\/certificates\/\$\{certificateId\}\/revoke/)
+  assert.match(certificateSrc, /\/student\/certificates\$\{query\}/)
+  assert.match(certificateSrc, /'\/student\/certificates\/eligibility'/)
+  assert.match(certificateSrc, /\/college\/certificates\$\{query\}/)
+  assert.match(certificateSrc, /\/\$\{portal\}\/certificates\/\$\{certificateId\}`/)
+  assert.match(certificateSrc, /\/\$\{portal\}\/certificates\/\$\{certificateId\}\/download`/)
+  assert.match(certificateSrc, /\/public\/certificates\/verify\$\{query\}/)
+
+  // 5 V13 passport and college credential endpoints
+  assert.match(passportSrc, /\/student\/passport\$\{query\}/)
+  assert.match(passportSrc, /\/student\/passport\/exposures\$\{query\}/)
+  assert.match(passportSrc, /'\/student\/passport\/preferences'/)
+  assert.match(passportSrc, /\/college\/credentials\/exposures\$\{query\}/)
+  assert.match(passportSrc, /'\/college\/credentials\/summary'/)
+})
+
+test('certificate eligibility, role permissions, verification validation, and passport date checks match V13', () => {
+  assert.deepEqual([...CERTIFICATE_STATUSES], ['ISSUED', 'REISSUED', 'REVOKED', 'EXPIRED'])
+  assert.deepEqual([...CERTIFICATE_SOURCES], ['GENERATED'])
+  assert.deepEqual([...CERTIFICATE_ELIGIBILITY_STATUSES], ['ELIGIBLE', 'INELIGIBLE', 'ISSUED'])
+
+  assert.equal(canIssueOrRevokeCertificates(['INDUSTRY_ADMIN']), true)
+  assert.equal(canIssueOrRevokeCertificates(['INDUSTRY_SUPERVISOR']), false)
+  assert.equal(canIssueOrRevokeCertificates(['INDUSTRY_MENTOR']), false)
+  assert.equal(canIssueOrRevokeCertificates(['COLLEGE_ADMIN']), false)
+  assert.equal(canIssueOrRevokeCertificates(['STUDENT']), false)
+
+  assert.equal(
+    isRecipientEligibleForCertificate({
+      attendanceVerified: true,
+      attendanceFinalized: true,
+      paymentSettled: true,
+      assessmentPublished: true,
+      collegeApproved: true,
+      eligibilityStatus: 'ELIGIBLE',
+    }),
+    true,
+  )
+  assert.equal(
+    isRecipientEligibleForCertificate({
+      attendanceVerified: true,
+      attendanceFinalized: false,
+      paymentSettled: true,
+      assessmentPublished: true,
+      collegeApproved: true,
+      eligibilityStatus: 'INELIGIBLE',
+    }),
+    false,
+  )
+  assert.equal(
+    isRecipientEligibleForCertificate({
+      attendanceVerified: true,
+      attendanceFinalized: true,
+      paymentSettled: false,
+      assessmentPublished: true,
+      collegeApproved: true,
+      eligibilityStatus: 'ELIGIBLE',
+    }),
+    false,
+  )
+
+  assert.equal(canDownloadCertificatePdf({ downloadAvailable: true }), true)
+  assert.equal(canDownloadCertificatePdf({ downloadAvailable: false }), false)
+  assert.ok(validateRevocationReason('bad'))
+  assert.equal(validateRevocationReason('Issued against wrong participant record.'), null)
+  assert.ok(validateCertificateVerificationInput('ab'))
+  assert.equal(validateCertificateVerificationInput('EXP-CERT-2026-1234ABCD'), null)
+  assert.ok(validatePassportDateRange('2026-12-15', '2026-12-01'))
+  assert.equal(validatePassportDateRange('2026-12-01', '2026-12-15'), null)
 })

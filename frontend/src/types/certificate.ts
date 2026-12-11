@@ -3,7 +3,7 @@ import type { ExposureType, FieldErrors } from './opportunity'
 export const CERTIFICATE_STATUSES = ['ISSUED', 'REISSUED', 'REVOKED', 'EXPIRED'] as const
 export type CertificateStatus = (typeof CERTIFICATE_STATUSES)[number]
 
-export const CERTIFICATE_SOURCES = ['GENERATED', 'UPLOADED'] as const
+export const CERTIFICATE_SOURCES = ['GENERATED'] as const
 export type CertificateSource = (typeof CERTIFICATE_SOURCES)[number]
 
 export const CERTIFICATE_ELIGIBILITY_STATUSES = ['ELIGIBLE', 'INELIGIBLE', 'ISSUED'] as const
@@ -16,14 +16,16 @@ export type CertificateVerificationOutcome =
   | 'NOT_FOUND'
   | 'UNAVAILABLE'
 
-export const CERTIFICATE_FILE_ACCEPT = '.pdf,.png,.jpg,.jpeg'
 export const MAX_CERTIFICATE_TITLE_LENGTH = 160
+export const MAX_CERTIFICATE_NOTES_LENGTH = 500
 export const MAX_REVOCATION_REASON_LENGTH = 500
 
 export type CertificateRecord = {
   id: number
   serialNumber: string
   title: string
+  bookingParticipantId: number
+  bookingId: number
   opportunityId: number
   opportunityTitle: string
   exposureType: ExposureType
@@ -32,12 +34,23 @@ export type CertificateRecord = {
   studentId: number
   studentName: string
   studentEmail: string | null
+  rollNumber?: string | null
   collegeId: number | null
   collegeName: string | null
   departmentId: number | null
   departmentName: string | null
   sessionId: number | null
-  sessionLabel: string | null
+  sessionTitle?: string | null
+  sessionLabel?: string | null
+  sessionStartAt?: string | null
+  sessionEndAt?: string | null
+  scheduledDurationMinutes?: number | null
+  verifiedDurationMinutes?: number | null
+  assessmentVersion?: number | null
+  overallScore?: number | null
+  overallPercentage?: number | null
+  grade?: string | null
+  skillsSummary?: string | null
   source: CertificateSource
   completionDate: string | null
   issuedAt: string
@@ -45,16 +58,16 @@ export type CertificateRecord = {
   status: CertificateStatus
   revokedAt: string | null
   revocationReason: string | null
+  replacesCertificateId?: number | null
   issuedByName: string | null
+  notes?: string | null
   downloadAvailable: boolean
   verificationToken: string | null
   verificationUrl: string | null
   verificationQrDataUrl: string | null
+  underlyingEvidenceValid?: boolean
   eligibilityCriteriaSummary: string | null
   attendanceVerified: boolean
-  projectRequired: boolean
-  projectCompleted: boolean | null
-  assessmentRequired: boolean
   assessmentApproved: boolean | null
 }
 
@@ -70,18 +83,28 @@ export type CertificateEligibilityRecipient = {
   studentId: number
   studentName: string
   studentEmail: string | null
+  collegeId?: number | null
   collegeName: string | null
+  departmentId?: number | null
   departmentName: string | null
   attendanceVerified: boolean
-  projectRequired: boolean
-  projectCompleted: boolean | null
-  assessmentRequired: boolean
-  assessmentApproved: boolean | null
-  completionStatus: string
+  attendanceFinalized: boolean
+  paymentSettled: boolean
+  assessmentPublished: boolean
+  assessmentApproved?: boolean | null
+  collegeApproved: boolean
   eligibilityStatus: CertificateEligibilityStatus
   ineligibleReason: string | null
   existingCertificateId: number | null
+  existingCertificateSerial?: string | null
   existingCertificateStatus: CertificateStatus | null
+}
+
+export type CertificateSummaryMetrics = {
+  totalIssued: number
+  activeValid: number
+  revokedCount: number
+  eligiblePendingIssuance: number
 }
 
 export type CertificateFilterParams = {
@@ -120,12 +143,15 @@ export type CertificateVerificationResult = {
   opportunityTitle: string | null
   exposureType: ExposureType | null
   issuingOrganization: string | null
+  collegeName: string | null
   recipientLabel: string | null
+  completionDate: string | null
   issuedAt: string | null
   expiresAt: string | null
   status: CertificateStatus | null
   revokedAt: string | null
   revocationReason: string | null
+  underlyingEvidenceValid?: boolean
   message: string
 }
 
@@ -141,22 +167,46 @@ export type CertificateServiceResult<T> =
   | { status: 'available'; data: T }
   | { status: 'unavailable'; reason: string }
 
+export type CertificatePortalScope = 'student' | 'industry' | 'college'
+
 export function certificateSourceLabel(source: CertificateSource): string {
-  return source === 'UPLOADED' ? 'Uploaded document' : 'Digitally generated'
+  return source === 'GENERATED' ? 'Digitally generated' : String(source)
 }
 
 export function certificateCriteriaDescription(exposureType: ExposureType): string {
   switch (exposureType) {
     case 'INDUSTRIAL_VISIT':
-      return 'Verified attendance check-in/check-out and confirmed visit completion required.'
+      return 'Verified attendance inside a finalized session window, settled booking payment, published evaluation, and college approval required.'
     case 'LIVE_INDUSTRY_PROJECT':
-      return 'Verified attendance, completed project deliverables, and approved evaluation required.'
+      return 'Verified attendance inside a finalized session window, settled payment, published assessment, and college approval required.'
     case 'PRACTICAL_TRAINING':
     case 'SUPERVISED_EQUIPMENT_USAGE':
-      return 'Verified attendance and approved practical assessment/supervisor sign-off required.'
+      return 'Verified attendance inside a finalized session window, settled payment, published practical assessment, and college approval required.'
     case 'PROFESSIONAL_SHADOWING':
-      return 'Verified attendance and mentor completion confirmation required.'
+      return 'Verified attendance inside a finalized session window, settled payment, published mentor evaluation, and college approval required.'
   }
+}
+
+export function canIssueOrRevokeCertificates(roles: readonly string[]): boolean {
+  return roles.includes('INDUSTRY_ADMIN')
+}
+
+export function isRecipientEligibleForCertificate(recipient: Pick<
+  CertificateEligibilityRecipient,
+  'attendanceVerified' | 'attendanceFinalized' | 'paymentSettled' | 'assessmentPublished' | 'collegeApproved' | 'eligibilityStatus'
+>): boolean {
+  return (
+    recipient.eligibilityStatus === 'ELIGIBLE' &&
+    recipient.attendanceVerified &&
+    recipient.attendanceFinalized &&
+    recipient.paymentSettled &&
+    recipient.assessmentPublished &&
+    recipient.collegeApproved
+  )
+}
+
+export function canDownloadCertificatePdf(certificate: Pick<CertificateRecord, 'downloadAvailable'>): boolean {
+  return Boolean(certificate.downloadAvailable)
 }
 
 export function validateCertificateIssueForm(
@@ -173,11 +223,14 @@ export function validateCertificateIssueForm(
     errors.participantId = 'Select an eligible participant.'
   }
   const title = values.title.trim()
-  if (title.length < 3 || title.length > MAX_CERTIFICATE_TITLE_LENGTH) {
+  if (title.length > 0 && (title.length < 3 || title.length > MAX_CERTIFICATE_TITLE_LENGTH)) {
     errors.title = `Certificate title must be between 3 and ${MAX_CERTIFICATE_TITLE_LENGTH} characters.`
   }
   if (!CERTIFICATE_SOURCES.includes(values.source)) {
     errors.source = 'Choose a valid certificate source.'
+  }
+  if (values.notes.trim().length > MAX_CERTIFICATE_NOTES_LENGTH) {
+    errors.notes = `Notes must be ${MAX_CERTIFICATE_NOTES_LENGTH} characters or fewer.`
   }
   return errors
 }

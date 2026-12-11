@@ -2,7 +2,7 @@ import { BadgeCheck, Building2, CheckCircle2, Clock, FolderKanban, GraduationCap
 import { Status, panel } from '../../pages/admin/AdminComponents'
 import { humanize } from '../../pages/admin/adminData'
 import { EXPOSURE_TYPES } from '../../types/opportunity'
-import type { PassportSummaryMetrics } from '../../types/passport'
+import type { PassportStudentIdentity, PassportSummaryMetrics } from '../../types/passport'
 import type { StudentOverview, StudentProfile } from '../../types/student'
 
 function metricDisplay(value: number | null): string {
@@ -12,20 +12,22 @@ function metricDisplay(value: number | null): string {
 export default function PassportSummary({
   profile,
   overview,
+  studentIdentity = null,
   summary,
   historyApiAvailable,
 }: {
   profile: StudentProfile | null
   overview: StudentOverview | null
+  studentIdentity?: PassportStudentIdentity | null
   summary: PassportSummaryMetrics
   historyApiAvailable: boolean
 }) {
-  const fullName = profile?.fullName ?? overview?.fullName ?? null
-  const collegeName = profile?.collegeName ?? overview?.collegeName ?? null
-  const departmentName = profile?.departmentName ?? overview?.departmentName ?? null
-  const rollNumber = profile?.rollNumber ?? overview?.rollNumber ?? null
-  const verificationStatus = profile?.verificationStatus ?? overview?.verificationStatus ?? null
-  const email = profile?.email ?? overview?.email ?? null
+  const fullName = studentIdentity?.studentName ?? profile?.fullName ?? overview?.fullName ?? null
+  const collegeName = studentIdentity?.collegeName ?? profile?.collegeName ?? overview?.collegeName ?? null
+  const departmentName = studentIdentity?.departmentName ?? profile?.departmentName ?? overview?.departmentName ?? null
+  const rollNumber = studentIdentity?.rollNumber ?? profile?.rollNumber ?? overview?.rollNumber ?? null
+  const verificationStatus = profile?.verificationStatus ?? overview?.verificationStatus ?? (studentIdentity ? 'VERIFIED' : null)
+  const email = studentIdentity?.studentEmail ?? profile?.email ?? overview?.email ?? null
 
   return (
     <div className="space-y-6">
@@ -87,6 +89,11 @@ export default function PassportSummary({
             <dd className="mt-1 text-2xl font-bold text-slate-900">
               {metricDisplay(summary.verifiedExposureHours)}
             </dd>
+            {summary.scheduledExposureHours != null && (
+              <dd className="mt-0.5 text-xs text-slate-500">
+                Scheduled: {summary.scheduledExposureHours}h
+              </dd>
+            )}
           </div>
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
             <dt className="text-xs font-medium text-slate-500">Certificates earned</dt>

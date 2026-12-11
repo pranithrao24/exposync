@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Award, CheckCircle2, RefreshCw, ShieldAlert } from 'lucide-react'
 import {
   Filters,
@@ -14,9 +14,11 @@ import {
 import { dateTime } from '../../pages/admin/adminData'
 import {
   downloadCertificateFile,
+  getCertificateDetail,
   listStudentCertificateEligibility,
   listStudentCertificates,
 } from '../../services/certificateService'
+import { formatApiError } from '../../services/serviceHelpers'
 import {
   CERTIFICATE_STATUSES,
   certificateCriteriaDescription,
@@ -108,18 +110,40 @@ export default function StudentCertificatePanel({
   const [notice, setNotice] = useState('')
 
   const resource = useStudentCertificatesData(filters, revision)
+  const detailSeqRef = useRef(0)
+
+  async function openDetail(certificate: CertificateRecord) {
+    setSelectedCertificate(certificate)
+    setNotice('')
+    const seq = ++detailSeqRef.current
+    try {
+      const result = await getCertificateDetail(certificate.id, 'student')
+      if (detailSeqRef.current !== seq) return
+      if (result.status === 'available') {
+        setSelectedCertificate(result.data)
+      }
+    } catch (failure) {
+      if (detailSeqRef.current !== seq) return
+      setNotice(formatApiError(failure, 'Loaded cached certificate details.'))
+    }
+  }
 
   async function handleDownload(certificate: CertificateRecord) {
     setNotice('')
-    const result = await downloadCertificateFile(certificate.id)
-    if (result.status === 'unavailable') {
-      setNotice(result.reason)
-      return
+    try {
+      const result = await downloadCertificateFile(certificate.id, 'student', certificate.serialNumber)
+      if (result.status === 'unavailable') {
+        setNotice(result.reason)
+        return
+      }
+      const anchor = document.createElement('a')
+      anchor.href = result.data.blobUrl
+      anchor.download = result.data.fileName
+      anchor.click()
+      window.setTimeout(() => URL.revokeObjectURL(result.data.blobUrl), 1000)
+    } catch (failure) {
+      setNotice(formatApiError(failure, 'Could not download certificate PDF.'))
     }
-    const anchor = document.createElement('a')
-    anchor.href = result.data.blobUrl
-    anchor.download = result.data.fileName
-    anchor.click()
   }
 
   if (selectedCertificate) {
@@ -299,10 +323,10 @@ export default function StudentCertificatePanel({
                               />
                             </td>
                             <td>
-                              <button
+                                <button
                                 type="button"
                                 className={secondary + ' text-xs'}
-                                onClick={() => setSelectedCertificate(item)}
+                                onClick={() => void openDetail(item)}
                               >
                                 Preview
                               </button>
@@ -344,8 +368,8 @@ export default function StudentCertificatePanel({
                           'Opportunity & booking ref',
                           'Exposure type',
                           'Attendance',
-                          'Project',
-                          'Assessment',
+                          'Payment',
+                          'Assessment & college',
                           'Eligibility',
                         ]}
                         empty="No completed or in-progress bookings evaluated for certification yet."
@@ -358,9 +382,21 @@ export default function StudentCertificatePanel({
                                 <p className="font-mono text-xs text-slate-500">{item.bookingReference}</p>
                               </td>
                               <td>{exposureTypeLabel(item.exposureType)}</td>
-                              <td>{item.attendanceVerified ? 'Verified' : 'Pending'}</td>
-                              <td>{item.projectRequired ? (item.projectCompleted ? 'Completed' : 'Required') : 'Not required'}</td>
-                              <td>{item.assessmentRequired ? (item.assessmentApproved ? 'Approved' : 'Required') : 'Not required'}</td>
+                              <td>
+                                {item.attendanceVerified && item.attendanceFinalized
+                                  ? 'Verified & finalized'
+                                  : item.attendanceVerified
+                                    ? 'Verified (window open)'
+                                    : 'Pending'}
+                              </td>
+                              <td>{item.paymentSettled ? 'Settled' : 'Pending'}</td>
+                              <td>
+                                {item.assessmentPublished && item.collegeApproved
+                                  ? 'Published & approved'
+                                  : item.assessmentPublished
+                                    ? 'Awaiting college approval'
+                                    : 'Pending'}
+                              </td>
                               <td>
                                 <Status
                                   value={

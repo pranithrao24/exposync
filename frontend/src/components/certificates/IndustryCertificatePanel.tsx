@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Award, CheckCircle2, RefreshCw, ShieldAlert } from 'lucide-react'
 import {
@@ -18,18 +18,21 @@ import type { Action } from '../../pages/admin/AdminComponents'
 import { dateTime } from '../../pages/admin/adminData'
 import {
   downloadCertificateFile,
+  getCertificateDetail,
+  getIndustryCertificateSummary,
   issueIndustryCertificate,
   listEligibleCertificateRecipients,
   listIndustryCertificates,
   reissueIndustryCertificate,
   revokeIndustryCertificate,
 } from '../../services/certificateService'
+import { formatApiError } from '../../services/serviceHelpers'
 import {
-  CERTIFICATE_FILE_ACCEPT,
   CERTIFICATE_SOURCES,
   CERTIFICATE_STATUSES,
   DEFAULT_CERTIFICATE_ISSUE_FORM,
   certificateSourceLabel,
+  isRecipientEligibleForCertificate,
   validateCertificateIssueForm,
 } from '../../types/certificate'
 import type {
@@ -40,6 +43,7 @@ import type {
   CertificateRecord,
   CertificateServiceResult,
   CertificateSource,
+  CertificateSummaryMetrics,
 } from '../../types/certificate'
 import { EXPOSURE_TYPES, exposureTypeLabel } from '../../types/opportunity'
 import CertificateDetailView from './CertificateDetailView'
@@ -116,6 +120,7 @@ function useIndustryCertificatesData(filters: CertificateFilterParams, revision:
   const [data, setData] = useState<{
     issued: CertificateServiceResult<CertificatePage<CertificateRecord>>
     eligible: CertificateServiceResult<CertificatePage<CertificateEligibilityRecipient>>
+    summary: CertificateServiceResult<CertificateSummaryMetrics>
   } | undefined>(undefined)
   const [failed, setFailed] = useState(false)
   const [retryCount, setRetryCount] = useState(0)
@@ -126,15 +131,17 @@ function useIndustryCertificatesData(filters: CertificateFilterParams, revision:
       listIndustryCertificates(filters),
       listEligibleCertificateRecipients({
         search: filters.search,
+        exposureType: filters.exposureType,
         opportunityId: filters.opportunityId,
         sessionId: filters.sessionId,
         page: filters.page,
         size: filters.size,
       }),
+      getIndustryCertificateSummary(filters.opportunityId, filters.sessionId),
     ])
-      .then(([issued, eligible]) => {
+      .then(([issued, eligible, summary]) => {
         if (!active) return
-        setData({ issued, eligible })
+        setData({ issued, eligible, summary })
         setFailed(false)
       })
       .catch(() => {
@@ -181,6 +188,23 @@ export default function IndustryCertificatePanel({
 
   const resource = useIndustryCertificatesData(filters, revision)
   const formErrors = validateCertificateIssueForm(formValues)
+  const detailSeqRef = useRef(0)
+
+  async function openDetail(certificate: CertificateRecord) {
+    setSelectedCertificate(certificate)
+    setActionMessage('')
+    const seq = ++detailSeqRef.current
+    try {
+      const result = await getCertificateDetail(certificate.id, 'industry')
+      if (detailSeqRef.current !== seq) return
+      if (result.status === 'available') {
+        setSelectedCertificate(result.data)
+      }
+    } catch (failure) {
+      if (detailSeqRef.current !== seq) return
+      setActionMessage(formatApiError(failure, 'Loaded cached certificate details.'))
+    }
+  }
 
   function handleIssueSubmit(event: FormEvent) {
     event.preventDefault()
@@ -207,8 +231,8 @@ export default function IndustryCertificatePanel({
         setRevision(value => value + 1)
         setActionMessage(`Certificate ${response.data.serialNumber} issued successfully.`)
       }
-    } catch {
-      setActionMessage('Certificate issuance failed due to duplicate record or backend error.')
+    } catch (failure) {
+      setActionMessage(formatApiError(failure, 'Certificate issuance failed due to duplicate record or eligibility rules.'))
     } finally {
       setIssueBusy(false)
       setConfirmIssueOpen(false)
@@ -228,6 +252,8 @@ export default function IndustryCertificatePanel({
         setSelectedCertificate(response.data)
         setActionMessage(`Certificate ${response.data.serialNumber} reissued.`)
       }
+    } catch (failure) {
+      setActionMessage(formatApiError(failure, 'Could not reissue certificate.'))
     } finally {
       setMutationBusy(false)
       setReissueTarget(null)
@@ -252,15 +278,21 @@ export default function IndustryCertificatePanel({
   }
 
   async function handleDownload(certificate: CertificateRecord) {
-    const result = await downloadCertificateFile(certificate.id)
-    if (result.status === 'unavailable') {
-      setActionMessage(result.reason)
-      return
+    setActionMessage('')
+    try {
+      const result = await downloadCertificateFile(certificate.id, 'industry', certificate.serialNumber)
+      if (result.status === 'unavailable') {
+        setActionMessage(result.reason)
+        return
+      }
+      const anchor = document.createElement('a')
+      anchor.href = result.data.blobUrl
+      anchor.download = result.data.fileName
+      anchor.click()
+      window.setTimeout(() => URL.revokeObjectURL(result.data.blobUrl), 1000)
+    } catch (failure) {
+      setActionMessage(formatApiError(failure, 'Could not download certificate PDF.'))
     }
-    const anchor = document.createElement('a')
-    anchor.href = result.data.blobUrl
-    anchor.download = result.data.fileName
-    anchor.click()
   }
 
   const issuedResult = resource.data?.issued
@@ -352,6 +384,27 @@ export default function IndustryCertificatePanel({
                       : 'Industry certificate endpoints are pending Developer 1 implementation.'
                 }
               />
+            )}
+
+            {resource.data?.summary.status === 'available' && (
+              <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div className={panel + ' p-4'}>
+                  <dt className="text-xs font-medium text-slate-500">Total issued</dt>
+                  <dd className="mt-1 text-2xl font-bold text-slate-900">{resource.data.summary.data.totalIssued}</dd>
+                </div>
+                <div className={panel + ' p-4'}>
+                  <dt className="text-xs font-medium text-slate-500">Active valid</dt>
+                  <dd className="mt-1 text-2xl font-bold text-emerald-700">{resource.data.summary.data.activeValid}</dd>
+                </div>
+                <div className={panel + ' p-4'}>
+                  <dt className="text-xs font-medium text-slate-500">Revoked</dt>
+                  <dd className="mt-1 text-2xl font-bold text-rose-700">{resource.data.summary.data.revokedCount}</dd>
+                </div>
+                <div className={panel + ' p-4'}>
+                  <dt className="text-xs font-medium text-slate-500">Eligible pending issuance</dt>
+                  <dd className="mt-1 text-2xl font-bold text-teal-700">{resource.data.summary.data.eligiblePendingIssuance}</dd>
+                </div>
+              </dl>
             )}
 
             {subTab === 'directory' && (
@@ -471,7 +524,7 @@ export default function IndustryCertificatePanel({
                               <button
                                 type="button"
                                 className={secondary + ' text-xs'}
-                                onClick={() => setSelectedCertificate(item)}
+                                onClick={() => void openDetail(item)}
                               >
                                 Details
                               </button>
@@ -535,14 +588,22 @@ export default function IndustryCertificatePanel({
                                 </p>
                               </td>
                               <td className="space-y-0.5 text-xs text-slate-700">
-                                <p>Attendance: {item.attendanceVerified ? 'Verified' : 'Pending'}</p>
                                 <p>
-                                  Project:{' '}
-                                  {item.projectRequired ? (item.projectCompleted ? 'Completed' : 'Pending') : 'N/A'}
+                                  Attendance:{' '}
+                                  {item.attendanceVerified && item.attendanceFinalized
+                                    ? 'Verified & finalized'
+                                    : item.attendanceVerified
+                                      ? 'Verified (window open)'
+                                      : 'Pending'}
                                 </p>
+                                <p>Payment: {item.paymentSettled ? 'Settled' : 'Pending'}</p>
                                 <p>
-                                  Assessment:{' '}
-                                  {item.assessmentRequired ? (item.assessmentApproved ? 'Approved' : 'Pending') : 'N/A'}
+                                  Assessment & college:{' '}
+                                  {item.assessmentPublished && item.collegeApproved
+                                    ? 'Published & approved'
+                                    : item.assessmentPublished
+                                      ? 'Awaiting college approval'
+                                      : 'Pending'}
                                 </p>
                               </td>
                               <td>
@@ -553,11 +614,14 @@ export default function IndustryCertificatePanel({
                                       : 'PENDING'
                                   }
                                 />
+                                {item.ineligibleReason && (
+                                  <p className="mt-1 text-xs text-slate-500">{item.ineligibleReason}</p>
+                                )}
                               </td>
                               <td>
                                 <button
                                   type="button"
-                                  disabled={!canIssue || apiUnavailable || item.eligibilityStatus !== 'ELIGIBLE'}
+                                  disabled={!canIssue || apiUnavailable || !isRecipientEligibleForCertificate(item)}
                                   className={secondary + ' text-xs'}
                                   onClick={() => {
                                     setFormValues({
@@ -670,16 +734,6 @@ export default function IndustryCertificatePanel({
                         ))}
                       </select>
                     </label>
-
-                    {formValues.source === 'UPLOADED' && (
-                      <label className="block text-sm">
-                        <span className="mb-1 block font-medium text-slate-800">Certificate file ({CERTIFICATE_FILE_ACCEPT})</span>
-                        <input type="file" accept={CERTIFICATE_FILE_ACCEPT} disabled className={field + ' disabled:opacity-60'} />
-                        <span className="mt-1 block text-xs text-amber-800">
-                          Uploaded certificate file attachment requires backend object storage support.
-                        </span>
-                      </label>
-                    )}
 
                     <label className="block text-sm">
                       <span className="mb-1 block font-medium text-slate-800">Certificate title *</span>

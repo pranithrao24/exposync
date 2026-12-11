@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Award, RefreshCw, ShieldAlert } from 'lucide-react'
 import {
   Filters,
@@ -13,8 +13,17 @@ import {
   secondary,
 } from '../../pages/admin/AdminComponents'
 import { dateTime } from '../../pages/admin/adminData'
-import { downloadCertificateFile, listCollegeCertificates } from '../../services/certificateService'
+import {
+  downloadCertificateFile,
+  getCertificateDetail,
+  listCollegeCertificates,
+} from '../../services/certificateService'
+import {
+  getCollegeCredentialSummary,
+  listCollegeCredentialExposures,
+} from '../../services/passportService'
 import { fetchCollegeDepartmentsForRequests } from '../../services/requestService'
+import { formatApiError } from '../../services/serviceHelpers'
 import { CERTIFICATE_STATUSES } from '../../types/certificate'
 import type {
   CertificateFilterParams,
@@ -23,11 +32,16 @@ import type {
   CertificateServiceResult,
 } from '../../types/certificate'
 import { EXPOSURE_TYPES, exposureTypeLabel } from '../../types/opportunity'
+import type {
+  CollegeCredentialOverviewResponse,
+  CollegeCredentialSummary,
+  PassportServiceResult,
+} from '../../types/passport'
 import type { CollegeDepartmentOption } from '../../types/request'
 import CertificateDetailView from './CertificateDetailView'
 import CertificateVerificationPanel from './CertificateVerificationPanel'
 
-type CollegeCertTab = 'directory' | 'verify'
+type CollegeCertTab = 'directory' | 'exposures' | 'verify'
 
 const DEFAULT_FILTERS: CertificateFilterParams = {
   search: '',
@@ -59,6 +73,8 @@ function useCollegeCertificatesData(
 ) {
   const [data, setData] = useState<{
     certificates: CertificateServiceResult<CertificatePage<CertificateRecord>>
+    exposures: PassportServiceResult<CollegeCredentialOverviewResponse>
+    summary: PassportServiceResult<CollegeCredentialSummary>
     departments: CollegeDepartmentOption[]
     departmentsError: boolean
   } | undefined>(undefined)
@@ -69,16 +85,28 @@ function useCollegeCertificatesData(
     let active = true
     Promise.all([
       listCollegeCertificates(filters),
+      listCollegeCredentialExposures({
+        search: filters.search,
+        exposureType: filters.exposureType,
+        departmentId: filters.departmentId,
+        opportunityId: filters.opportunityId,
+        sessionId: filters.sessionId,
+        page: filters.page,
+        size: filters.size,
+      }),
+      getCollegeCredentialSummary(),
       collegeAdmin
         ? fetchCollegeDepartmentsForRequests()
           .then(items => ({ items, error: false }))
           .catch(() => ({ items: [] as CollegeDepartmentOption[], error: true }))
         : Promise.resolve({ items: [] as CollegeDepartmentOption[], error: false }),
     ])
-      .then(([certificates, departments]) => {
+      .then(([certificates, exposures, summary, departments]) => {
         if (!active) return
         setData({
           certificates,
+          exposures,
+          summary,
           departments: departments.items,
           departmentsError: departments.error,
         })
@@ -111,18 +139,40 @@ export default function CollegeCertificatePanel({ collegeAdmin }: { collegeAdmin
   const [notice, setNotice] = useState('')
 
   const resource = useCollegeCertificatesData(filters, collegeAdmin, revision)
+  const detailSeqRef = useRef(0)
+
+  async function openDetail(certificate: CertificateRecord) {
+    setSelectedCertificate(certificate)
+    setNotice('')
+    const seq = ++detailSeqRef.current
+    try {
+      const result = await getCertificateDetail(certificate.id, 'college')
+      if (detailSeqRef.current !== seq) return
+      if (result.status === 'available') {
+        setSelectedCertificate(result.data)
+      }
+    } catch (failure) {
+      if (detailSeqRef.current !== seq) return
+      setNotice(formatApiError(failure, 'Loaded cached certificate details.'))
+    }
+  }
 
   async function handleDownload(certificate: CertificateRecord) {
     setNotice('')
-    const result = await downloadCertificateFile(certificate.id)
-    if (result.status === 'unavailable') {
-      setNotice(result.reason)
-      return
+    try {
+      const result = await downloadCertificateFile(certificate.id, 'college', certificate.serialNumber)
+      if (result.status === 'unavailable') {
+        setNotice(result.reason)
+        return
+      }
+      const anchor = document.createElement('a')
+      anchor.href = result.data.blobUrl
+      anchor.download = result.data.fileName
+      anchor.click()
+      window.setTimeout(() => URL.revokeObjectURL(result.data.blobUrl), 1000)
+    } catch (failure) {
+      setNotice(formatApiError(failure, 'Could not download certificate PDF.'))
     }
-    const anchor = document.createElement('a')
-    anchor.href = result.data.blobUrl
-    anchor.download = result.data.fileName
-    anchor.click()
   }
 
   const certResult = resource.data?.certificates
@@ -164,6 +214,15 @@ export default function CollegeCertificatePanel({ collegeAdmin }: { collegeAdmin
         <button
           type="button"
           role="tab"
+          aria-selected={subTab === 'exposures'}
+          className={subTab === 'exposures' ? button : secondary}
+          onClick={() => setSubTab('exposures')}
+        >
+          Verified exposures
+        </button>
+        <button
+          type="button"
+          role="tab"
           aria-selected={subTab === 'verify'}
           className={subTab === 'verify' ? button : secondary}
           onClick={() => setSubTab('verify')}
@@ -189,6 +248,27 @@ export default function CollegeCertificatePanel({ collegeAdmin }: { collegeAdmin
       ) : (
         <Loading result={resource}>
           <div className="space-y-6">
+            {resource.data?.summary.status === 'available' && (
+              <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div className={panel + ' p-4'}>
+                  <dt className="text-xs font-medium text-slate-500">Verified exposures</dt>
+                  <dd className="mt-1 text-2xl font-bold text-slate-900">{resource.data.summary.data.verifiedExposuresCount}</dd>
+                </div>
+                <div className={panel + ' p-4'}>
+                  <dt className="text-xs font-medium text-slate-500">Unique students</dt>
+                  <dd className="mt-1 text-2xl font-bold text-slate-900">{resource.data.summary.data.uniqueStudentsCount}</dd>
+                </div>
+                <div className={panel + ' p-4'}>
+                  <dt className="text-xs font-medium text-slate-500">Valid certificates</dt>
+                  <dd className="mt-1 text-2xl font-bold text-emerald-700">{resource.data.summary.data.issuedValidCertificatesCount}</dd>
+                </div>
+                <div className={panel + ' p-4'}>
+                  <dt className="text-xs font-medium text-slate-500">Revoked certificates</dt>
+                  <dd className="mt-1 text-2xl font-bold text-rose-700">{resource.data.summary.data.revokedCertificatesCount}</dd>
+                </div>
+              </dl>
+            )}
+
             {certResult?.status === 'unavailable' && subTab === 'directory' && (
               <PendingNotice message={certResult.reason} />
             )}
@@ -300,7 +380,7 @@ export default function CollegeCertificatePanel({ collegeAdmin }: { collegeAdmin
                               <button
                                 type="button"
                                 className={secondary + ' text-xs'}
-                                onClick={() => setSelectedCertificate(item)}
+                                onClick={() => void openDetail(item)}
                               >
                                 View
                               </button>
@@ -323,6 +403,80 @@ export default function CollegeCertificatePanel({ collegeAdmin }: { collegeAdmin
                   <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-sm text-slate-600">
                     Student certificate monitoring records will populate once Developer 1 implements college certificate endpoints.
                   </div>
+                )}
+              </section>
+            )}
+
+            {subTab === 'exposures' && (
+              <section className={panel + ' space-y-5 p-6'}>
+                <div>
+                  <h2 className="text-lg font-semibold text-slate-900">Verified credential exposures</h2>
+                  <p className="mt-1 text-sm text-slate-600">
+                    Students who completed verified attendance, college-approved assessments, and credential eligibility checks.
+                  </p>
+                </div>
+                {resource.data?.exposures.status === 'available' ? (
+                  <>
+                    <Table
+                      headers={[
+                        'Student & department',
+                        'Opportunity & industry',
+                        'Verified hours',
+                        'Assessment',
+                        'Certificate',
+                      ]}
+                      empty="No verified credential exposures found."
+                    >
+                      {resource.data.exposures.data.exposures.items.length > 0
+                        ? resource.data.exposures.data.exposures.items.map(entry => (
+                          <tr key={entry.bookingParticipantId}>
+                            <td>
+                              <p className="font-semibold text-slate-900">{entry.studentName}</p>
+                              <p className="text-xs text-slate-500">
+                                {entry.departmentName ?? '—'}
+                                {entry.rollNumber ? ` · ${entry.rollNumber}` : ''}
+                              </p>
+                            </td>
+                            <td>
+                              <p className="font-medium text-slate-900">{entry.opportunityTitle}</p>
+                              <p className="text-xs text-slate-500">
+                                {entry.industryName} · {exposureTypeLabel(entry.exposureType)}
+                              </p>
+                            </td>
+                            <td>
+                              {entry.verifiedDurationMinutes != null
+                                ? `${Number((entry.verifiedDurationMinutes / 60).toFixed(2))}h`
+                                : 'Manual'}
+                            </td>
+                            <td>
+                              {entry.grade ?? 'Published'}
+                              {entry.overallScore != null ? ` (${entry.overallScore})` : ''}
+                            </td>
+                            <td className="font-mono text-xs">
+                              {entry.certificateSerialNumber ?? 'Eligible (pending issue)'}
+                            </td>
+                          </tr>
+                        ))
+                        : null}
+                    </Table>
+                    <Pagination
+                      data={{
+                        items: resource.data.exposures.data.exposures.items,
+                        page: resource.data.exposures.data.exposures.page,
+                        size: resource.data.exposures.data.exposures.size,
+                        total: resource.data.exposures.data.exposures.totalElements,
+                      }}
+                      onPage={page => setFilters(current => ({ ...current, page }))}
+                    />
+                  </>
+                ) : (
+                  <PendingNotice
+                    message={
+                      resource.data?.exposures.status === 'unavailable'
+                        ? resource.data.exposures.reason
+                        : 'College credential exposures endpoint is unavailable.'
+                    }
+                  />
                 )}
               </section>
             )}

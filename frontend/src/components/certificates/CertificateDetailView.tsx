@@ -130,6 +130,9 @@ export default function CertificateDetailView({
                 {certificate.studentEmail && (
                   <dd className="text-xs text-slate-500">{certificate.studentEmail}</dd>
                 )}
+                {certificate.rollNumber && (
+                  <dd className="font-mono text-xs text-slate-500">Roll No: {certificate.rollNumber}</dd>
+                )}
               </div>
               <div>
                 <dt className="text-slate-500">College & department</dt>
@@ -158,7 +161,7 @@ export default function CertificateDetailView({
               </div>
               <div>
                 <dt className="text-slate-500">Scheduled session</dt>
-                <dd className="mt-1 font-medium text-slate-900">{certificate.sessionLabel ?? '—'}</dd>
+                <dd className="mt-1 font-medium text-slate-900">{certificate.sessionLabel ?? certificate.sessionTitle ?? '—'}</dd>
               </div>
               <div>
                 <dt className="text-slate-500">Issued by</dt>
@@ -175,14 +178,15 @@ export default function CertificateDetailView({
                 <span className="rounded-full border border-slate-200 bg-white px-3 py-1 font-medium text-slate-700">
                   Attendance: {certificate.attendanceVerified ? 'Verified' : 'Not verified'}
                 </span>
-                {certificate.projectRequired && (
+                {certificate.assessmentApproved !== null && (
                   <span className="rounded-full border border-slate-200 bg-white px-3 py-1 font-medium text-slate-700">
-                    Project: {certificate.projectCompleted ? 'Completed' : 'Pending'}
+                    Assessment & college: {certificate.assessmentApproved ? 'Approved' : 'Pending'}
                   </span>
                 )}
-                {certificate.assessmentRequired && (
+                {certificate.grade && (
                   <span className="rounded-full border border-slate-200 bg-white px-3 py-1 font-medium text-slate-700">
-                    Assessment: {certificate.assessmentApproved ? 'Approved' : 'Pending'}
+                    Grade: {certificate.grade}
+                    {certificate.overallScore != null ? ` (${certificate.overallScore})` : ''}
                   </span>
                 )}
               </div>

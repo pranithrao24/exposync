@@ -24,6 +24,7 @@ If `VITE_API_URL` points to a separate API origin (for example `https://api.exam
 - Backend CORS must explicitly allow the frontend origin (no wildcard `*` with credentials) and `Access-Control-Allow-Credentials: true`.
 - Backend CORS must allow custom request headers including `Authorization`, `Content-Type`, and `X-ExpoSync-Auth`.
 - Refresh cookies must use `Secure` + `SameSite=None` over HTTPS.
+- Set `EXPOSYNC_PUBLIC_VERIFY_BASE_URL=https://<frontend-domain>/verify-certificate` on the backend so QR verification links inside generated certificates resolve to the deployed frontend instead of `http://localhost:5173/verify-certificate`.
 
 ## 3. SPA History Fallback
 
