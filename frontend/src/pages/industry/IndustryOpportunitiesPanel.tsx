@@ -7,8 +7,11 @@ import {
   listIndustryOpportunities,
   listOpportunitySessions,
   updateIndustryOpportunity,
+  updateIndustryOpportunityStatus,
   updateOpportunitySession,
+  updateOpportunitySessionStatus,
 } from '../../services/opportunityService'
+import { formatApiError } from '../../services/serviceHelpers'
 import {
   DEFAULT_OPPORTUNITY_FORM,
   DEFAULT_SESSION_FORM,
@@ -252,8 +255,8 @@ function OpportunityFormView({
         return
       }
       onSaved()
-    } catch {
-      setSubmitError('The opportunity could not be saved. Review the details and try again.')
+    } catch (failure) {
+      setSubmitError(formatApiError(failure, 'The opportunity could not be saved. Review the details and try again.'))
     } finally {
       setBusy(false)
     }
@@ -620,8 +623,8 @@ function ScheduledSessionsView({
       setValues(toSessionFormValues(null, selectedOpportunity.id))
       setShowAllErrors(false)
       setRevision(value => value + 1)
-    } catch {
-      setSubmitError('The scheduled session could not be saved. Try again.')
+    } catch (failure) {
+      setSubmitError(formatApiError(failure, 'The scheduled session could not be saved. Try again.'))
     } finally {
       setBusy(false)
     }
@@ -679,17 +682,45 @@ function ScheduledSessionsView({
               <td>{session.pricingType === 'FREE' ? 'Free' : `${session.currency} ${session.price}`}</td>
               <td><Status value={session.state} /></td>
               <td>
-                <button
-                  type="button"
-                  className={secondary}
-                  disabled={!editable || sessionsApiUnavailable}
-                  onClick={() => {
-                    setEditingSession(session)
-                    setValues(toSessionFormValues(session, session.opportunityId))
-                  }}
-                >
-                  Edit
-                </button>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    className={secondary}
+                    disabled={!editable || sessionsApiUnavailable}
+                    onClick={() => {
+                      setEditingSession(session)
+                      setValues(toSessionFormValues(session, session.opportunityId))
+                    }}
+                  >
+                    Edit
+                  </button>
+                  {editable && session.state === 'SCHEDULED' && (
+                    <button
+                      type="button"
+                      className={secondary}
+                      onClick={() => {
+                        void updateOpportunitySessionStatus(session.opportunityId, session.id, 'OPEN')
+                          .then(() => setRevision(value => value + 1))
+                          .catch(failure => setSubmitError(formatApiError(failure, 'Could not open session.')))
+                      }}
+                    >
+                      Open
+                    </button>
+                  )}
+                  {editable && ['SCHEDULED', 'OPEN', 'FULL'].includes(session.state) && (
+                    <button
+                      type="button"
+                      className={secondary}
+                      onClick={() => {
+                        void updateOpportunitySessionStatus(session.opportunityId, session.id, 'CANCELLED')
+                          .then(() => setRevision(value => value + 1))
+                          .catch(failure => setSubmitError(formatApiError(failure, 'Could not cancel session.')))
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  )}
+                </div>
               </td>
             </tr>
           ))}
@@ -1054,6 +1085,38 @@ export default function IndustryOpportunitiesPanel({ editable }: { editable: boo
                         >
                           <Pencil size={14} aria-hidden="true" />
                           Edit
+                        </button>
+                      )}
+                      {editable && item.status !== 'PUBLISHED' && item.status !== 'ARCHIVED' && (
+                        <button
+                          type="button"
+                          className={secondary}
+                          onClick={() => {
+                            void updateIndustryOpportunityStatus(item.id, 'PUBLISHED')
+                              .then(() => {
+                                setBanner(`Published "${item.title}".`)
+                                setRevision(value => value + 1)
+                              })
+                              .catch(failure => setBanner(formatApiError(failure, 'Could not publish opportunity.')))
+                          }}
+                        >
+                          Publish
+                        </button>
+                      )}
+                      {editable && item.status === 'PUBLISHED' && (
+                        <button
+                          type="button"
+                          className={secondary}
+                          onClick={() => {
+                            void updateIndustryOpportunityStatus(item.id, 'PAUSED')
+                              .then(() => {
+                                setBanner(`Paused "${item.title}".`)
+                                setRevision(value => value + 1)
+                              })
+                              .catch(failure => setBanner(formatApiError(failure, 'Could not pause opportunity.')))
+                          }}
+                        >
+                          Pause
                         </button>
                       )}
                       <button

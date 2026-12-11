@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ArrowLeft, CalendarCheck, Plus, ShieldAlert } from 'lucide-react'
 import {
-  ActionDialog,
   Filters,
   Loading,
   Pagination,
@@ -14,13 +13,13 @@ import {
   panel,
   secondary,
 } from '../../pages/admin/AdminComponents'
-import type { Action } from '../../pages/admin/AdminComponents'
 import { dateTime, humanize } from '../../pages/admin/adminData'
 import {
   listStudentParticipationRequests,
   submitStudentParticipationRequest,
   withdrawStudentParticipationRequest,
 } from '../../services/requestService'
+import { formatApiError } from '../../services/serviceHelpers'
 import { EXPOSURE_TYPES, exposureTypeLabel } from '../../types/opportunity'
 import type { Opportunity, OpportunitySession } from '../../types/opportunity'
 import {
@@ -102,8 +101,28 @@ function ParticipationDetailView({
   onBack: () => void
   onChanged: () => void
 }) {
-  const [action, setAction] = useState<Action | null>(null)
+  const [confirmOpen, setConfirmOpen] = useState(false)
+  const [withdrawBusy, setWithdrawBusy] = useState(false)
+  const [withdrawError, setWithdrawError] = useState('')
   const canWithdraw = ['SUBMITTED', 'UNDER_REVIEW'].includes(request.status) && !apiUnavailable
+
+  async function confirmWithdraw() {
+    setWithdrawBusy(true)
+    setWithdrawError('')
+    try {
+      const result = await withdrawStudentParticipationRequest(request.id)
+      if (result.status === 'unavailable') {
+        setWithdrawError(result.reason)
+        return
+      }
+      setConfirmOpen(false)
+      onChanged()
+    } catch (failure) {
+      setWithdrawError(formatApiError(failure, 'Could not withdraw this participation request.'))
+    } finally {
+      setWithdrawBusy(false)
+    }
+  }
 
   return (
     <div className="space-y-5">
@@ -111,6 +130,8 @@ function ParticipationDetailView({
         <ArrowLeft size={16} aria-hidden="true" />
         Back to participation requests
       </button>
+
+      {withdrawError && <p role="alert" className="text-sm text-rose-800">{withdrawError}</p>}
 
       <section className={panel + ' p-6'}>
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -131,16 +152,10 @@ function ParticipationDetailView({
             <button
               type="button"
               className={secondary}
-              onClick={() =>
-                setAction({
-                  title: 'Withdraw participation request',
-                  description: `Withdraw your request for ${request.opportunityTitle}.`,
-                  run: async () => {
-                    const result = await withdrawStudentParticipationRequest(request.id)
-                    if (result.status === 'unavailable') throw new Error(result.reason)
-                  },
-                })
-              }
+              onClick={() => {
+                setWithdrawError('')
+                setConfirmOpen(true)
+              }}
             >
               Withdraw request
             </button>
@@ -200,15 +215,37 @@ function ParticipationDetailView({
         )}
       </section>
 
-      {action && (
-        <ActionDialog
-          action={action}
-          close={() => setAction(null)}
-          completed={() => {
-            setAction(null)
-            onChanged()
-          }}
-        />
+      {confirmOpen && (
+        <dialog
+          open
+          aria-labelledby="withdraw-request-title"
+          className="fixed inset-0 z-50 m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl backdrop:bg-slate-950/50"
+        >
+          <h2 id="withdraw-request-title" className="text-lg font-semibold text-slate-900">
+            Withdraw participation request
+          </h2>
+          <p className="mt-2 text-sm text-slate-600">
+            Withdraw your submitted request for <strong>{request.opportunityTitle}</strong>? You may re-apply later if seats remain available.
+          </p>
+          <div className="mt-5 flex justify-end gap-2">
+            <button
+              type="button"
+              className={secondary}
+              disabled={withdrawBusy}
+              onClick={() => setConfirmOpen(false)}
+            >
+              Keep request
+            </button>
+            <button
+              type="button"
+              className={button}
+              disabled={withdrawBusy}
+              onClick={() => void confirmWithdraw()}
+            >
+              {withdrawBusy ? 'Withdrawing…' : 'Confirm withdraw'}
+            </button>
+          </div>
+        </dialog>
       )}
     </div>
   )
@@ -311,8 +348,8 @@ function ParticipationRequestForm({
         return
       }
       onSubmitted()
-    } catch {
-      setSubmitError('Participation request could not be submitted. Please try again.')
+    } catch (failure) {
+      setSubmitError(formatApiError(failure, 'Participation request could not be submitted. Please try again.'))
     } finally {
       setBusy(false)
     }
@@ -432,7 +469,7 @@ function ParticipationRequestForm({
             className={field + ' mt-1'}
             name="learningObjectives"
             rows={3}
-            maxLength={1000}
+            maxLength={1500}
             value={values.learningObjectives}
             onChange={event => setField('learningObjectives', event.target.value)}
             onBlur={() => markTouched('learningObjectives')}
@@ -451,7 +488,7 @@ function ParticipationRequestForm({
             className={field + ' mt-1'}
             name="additionalNotes"
             rows={2}
-            maxLength={500}
+            maxLength={1000}
             value={values.additionalNotes}
             onChange={event => setField('additionalNotes', event.target.value)}
             onBlur={() => markTouched('additionalNotes')}
@@ -665,9 +702,9 @@ export default function StudentParticipationPanel({
           </Loading>
 
           <section className={panel + ' p-5'}>
-            <h3 className="text-base font-semibold">College-managed bookings (Phase 5)</h3>
+            <h3 className="text-base font-semibold">College-managed bookings</h3>
             <p className="mt-1 text-sm text-slate-600">
-              Confirmed college bookings, simulated payment receipts and seat allocations will appear here in Phase 5 once College Booking APIs are implemented.
+              Approved participation requests can be allocated by your college into scheduled bookings under the Bookings tab.
             </p>
           </section>
         </div>

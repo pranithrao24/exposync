@@ -24,6 +24,7 @@ import { EXPOSURE_TYPES, exposureTypeLabel } from '../../types/opportunity'
 import { CUSTOM_REQUEST_STATUSES, PARTICIPATION_STATUSES } from '../../types/request'
 import type {
   CustomExposureRequest,
+  ParticipationDecisionAction,
   ParticipationRequest,
   RequestDecisionAction,
   RequestFilterParams,
@@ -173,7 +174,7 @@ export default function RequestReviewPanel({
   portal: 'college' | 'industry'
   canApprove: boolean
 }) {
-  const [queueTab, setQueueTab] = useState<IndustryQueueTab>(portal === 'industry' ? 'custom' : 'participation')
+  const [queueTab, setQueueTab] = useState<IndustryQueueTab>('participation')
   const [filters, setFilters] = useState<RequestFilterParams>(DEFAULT_FILTERS)
   const [revision, setRevision] = useState(0)
   const [selectedCustom, setSelectedCustom] = useState<CustomExposureRequest | null>(null)
@@ -294,7 +295,33 @@ export default function RequestReviewPanel({
   }
 
   if (selectedParticipation) {
-    const decided = !['SUBMITTED', 'UNDER_REVIEW', 'NOMINATED'].includes(selectedParticipation.status)
+    const collegeCanReview =
+      portal === 'college'
+      && ['SUBMITTED', 'UNDER_REVIEW', 'NOMINATED'].includes(selectedParticipation.status)
+    const industryCanReview =
+      portal === 'industry'
+      && selectedParticipation.status === 'NOMINATED'
+    const canDecideParticipation = collegeCanReview || industryCanReview
+
+    function openParticipationDecision(action: ParticipationDecisionAction, label: string) {
+      if (!selectedParticipation) return
+      setDialogAction({
+        title: `${label} participation request`,
+        description: `Record your remarks for ${
+          selectedParticipation.studentName ?? `Student #${selectedParticipation.studentUserId}`
+        }.`,
+        run: async remarks => {
+          const response = await decideParticipationRequest(
+            portal,
+            selectedParticipation.id,
+            action,
+            remarks,
+          )
+          if (response.status === 'unavailable') throw new Error(response.reason)
+        },
+      })
+    }
+
     return (
       <div className="space-y-5">
         <button type="button" className={secondary} onClick={() => setSelectedParticipation(null)}>
@@ -365,30 +392,57 @@ export default function RequestReviewPanel({
             </div>
           </div>
 
-          {!decided && (
-            <div className="mt-6 border-t border-slate-100 pt-4">
-              <ReviewActions
-                canApprove={canApprove}
-                apiUnavailable={apiUnavailable}
-                subjectLabel="participation"
-                onDecision={decision =>
-                  setDialogAction({
-                    title: `${decision === 'APPROVE' ? 'Approve' : 'Reject'} participation request`,
-                    description: `Record your review remarks for ${
-                      selectedParticipation.studentName ?? `Student #${selectedParticipation.studentUserId}`
-                    }.`,
-                    run: async remarks => {
-                      const response = await decideParticipationRequest(
-                        portal,
-                        selectedParticipation.id,
-                        decision,
-                        remarks,
-                      )
-                      if (response.status === 'unavailable') throw new Error(response.reason)
-                    },
-                  })
-                }
-              />
+          {!canDecideParticipation ? (
+            <div className="mt-6 border-t border-slate-100 pt-4 text-sm text-slate-600">
+              {portal === 'industry' && ['SUBMITTED', 'UNDER_REVIEW'].includes(selectedParticipation.status)
+                ? 'Industry review is only permitted once the student’s college nominates this request.'
+                : 'No further review transitions are permitted for this status.'}
+            </div>
+          ) : !canApprove ? (
+            <div className="mt-6 border-t border-slate-100 pt-4 text-sm text-slate-600">
+              Approval and rejection actions require an authorized reviewer role.
+            </div>
+          ) : (
+            <div className="mt-6 flex flex-wrap gap-3 border-t border-slate-100 pt-4">
+              {portal === 'college' && selectedParticipation.status === 'SUBMITTED' && (
+                <button
+                  type="button"
+                  className={secondary}
+                  disabled={apiUnavailable}
+                  onClick={() => openParticipationDecision('UNDER_REVIEW', 'Mark under review')}
+                >
+                  Mark under review
+                </button>
+              )}
+              {portal === 'college' && ['SUBMITTED', 'UNDER_REVIEW'].includes(selectedParticipation.status) && (
+                <button
+                  type="button"
+                  className={button}
+                  disabled={apiUnavailable}
+                  onClick={() => openParticipationDecision('NOMINATE', 'Nominate for industry')}
+                >
+                  <CheckCircle2 size={16} aria-hidden="true" />
+                  Nominate to industry
+                </button>
+              )}
+              <button
+                type="button"
+                className={button}
+                disabled={apiUnavailable}
+                onClick={() => openParticipationDecision('APPROVE', 'Approve')}
+              >
+                <CheckCircle2 size={16} aria-hidden="true" />
+                Approve participation
+              </button>
+              <button
+                type="button"
+                className={secondary}
+                disabled={apiUnavailable}
+                onClick={() => openParticipationDecision('REJECT', 'Reject')}
+              >
+                <XCircle size={16} aria-hidden="true" />
+                Reject participation
+              </button>
             </div>
           )}
         </section>

@@ -2,16 +2,22 @@ import axios from 'axios'
 import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import {
-  Award, Building2, BriefcaseBusiness, CalendarCheck, ChevronDown, ChevronRight, ClipboardCheck,
-  FolderKanban, Inbox, LayoutDashboard, LogOut, Menu, PanelLeftClose, QrCode, Settings, Users, X,
+  Award, Bell, Building2, BriefcaseBusiness, CalendarCheck, ChevronDown, ChevronRight, ClipboardCheck,
+  CreditCard, FolderKanban, Inbox, LayoutDashboard, LogOut, Menu, MessageSquare, PanelLeftClose,
+  QrCode, Settings, Star, Users, X,
 } from 'lucide-react'
 import { Link, NavLink, Navigate, useLocation, useNavigate } from 'react-router'
 import IndustryAssessmentPanel from '../../components/assessments/IndustryAssessmentPanel'
 import IndustryAttendancePanel from '../../components/attendance/IndustryAttendancePanel'
 import IndustryBookingPanel from '../../components/bookings/IndustryBookingPanel'
 import IndustryCertificatePanel from '../../components/certificates/IndustryCertificatePanel'
+import MessagingPanel from '../../components/messaging/MessagingPanel'
+import NotificationBell from '../../components/notifications/NotificationBell'
+import NotificationsPanel from '../../components/notifications/NotificationsPanel'
 import IndustryProjectPanel from '../../components/projects/IndustryProjectPanel'
 import RequestReviewPanel from '../../components/requests/RequestReviewPanel'
+import ReviewPanel from '../../components/reviews/ReviewPanel'
+import OrganizationSubscriptionPanel from '../../components/subscriptions/OrganizationSubscriptionPanel'
 import type { Booking } from '../../types/booking'
 import { authorized, homePortal, portalRoles } from '../../context/authSession'
 import { useAuth } from '../../context/useAuth'
@@ -69,8 +75,12 @@ const sections = [
   { key: 'projects', title: 'Projects', icon: FolderKanban },
   { key: 'assessments', title: 'Assessments', icon: ClipboardCheck },
   { key: 'certificates', title: 'Certificates', icon: Award },
+  { key: 'reviews', title: 'Reviews & Feedback', icon: Star },
+  { key: 'messages', title: 'Messages', icon: MessageSquare },
+  { key: 'notifications', title: 'Notifications', icon: Bell },
   { key: 'requests', title: 'Requests', icon: Inbox, adminOnly: true },
   { key: 'staff', title: 'Supervisors & Mentors', icon: Users, adminOnly: true },
+  { key: 'subscription', title: 'Subscription', icon: CreditCard, adminOnly: true },
   { key: 'settings', title: 'Account Settings', icon: Settings },
 ]
 
@@ -418,8 +428,38 @@ function IndustryDashboardContent({ account }: { account: NonNullable<ReturnType
         />
       )
       break
+    case 'reviews':
+      content = <ReviewPanel roleMode="industry" canRespond={industryAdmin} />
+      break
+    case 'messages':
+      content = (
+        <MessagingPanel
+          portal="industry"
+          onOpenContext={contextType => {
+            if (contextType === 'PROJECT') navigate(`${root}/projects`)
+            else if (contextType === 'OPPORTUNITY') navigate(`${root}/opportunities`)
+            else navigate(`${root}/bookings`)
+          }}
+        />
+      )
+      break
+    case 'notifications':
+      content = (
+        <NotificationsPanel
+          onNavigateType={type => {
+            if (type === 'SUBSCRIPTION_UPDATE' && industryAdmin) navigate(`${root}/subscription`)
+            else if (type === 'INCOMING_MESSAGE') navigate(`${root}/messages`)
+            else if (type === 'CUSTOM_REQUEST' && industryAdmin) navigate(`${root}/requests`)
+            else navigate(`${root}/bookings`)
+          }}
+        />
+      )
+      break
     case 'requests': content = <RequestReviewPanel portal="industry" canApprove={industryAdmin} />; break
     case 'staff': content = <StaffPanel />; break
+    case 'subscription':
+      content = <OrganizationSubscriptionPanel portal="industry" canManage={industryAdmin} />
+      break
     case 'settings': content = <AccountSettings overview={overviewResult.data} account={account} />; break
     default: content = <OverviewPanel result={overviewResult} />
   }
@@ -452,7 +492,9 @@ function IndustryDashboardContent({ account }: { account: NonNullable<ReturnType
             onClick={() => setCollapsed(!collapsed)}><PanelLeftClose size={20} /></button>
           <span className="truncate text-sm font-semibold text-slate-700">{overviewResult.data?.industryName ?? 'Industry portal'}</span>
         </div>
-        <details className="relative">
+        <div className="flex items-center gap-2">
+          <NotificationBell notificationsPath={root + '/notifications'} />
+          <details className="relative">
           <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-2 py-1 text-sm font-semibold hover:bg-slate-100">
             <span className="grid size-8 place-items-center rounded-full bg-teal-100 text-xs text-teal-900">IN</span>
             <span className="hidden max-w-40 truncate sm:inline">{overviewResult.data?.accountName ?? 'Industry account'}</span><ChevronDown size={15} />
@@ -466,6 +508,7 @@ function IndustryDashboardContent({ account }: { account: NonNullable<ReturnType
             </button>
           </div>
         </details>
+        </div>
       </header>
       <main id="industry-content" className="mx-auto w-full max-w-[94rem] px-4 py-7 sm:px-8">
         <nav aria-label="Breadcrumb" className="mb-3 flex items-center gap-2 text-sm text-slate-500">

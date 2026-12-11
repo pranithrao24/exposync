@@ -86,7 +86,34 @@ export default function BookingConfirmationView({
             <p className="mt-1 whitespace-pre-line text-slate-700">{booking.additionalRequirements}</p>
           </div>
         )}
+
+        {booking.decisionReason && (
+          <div className="mt-4 border-t border-slate-100 pt-4 text-sm">
+            <h4 className="font-semibold text-slate-800">Latest decision remarks</h4>
+            <p className="mt-1 whitespace-pre-line text-slate-700">{booking.decisionReason}</p>
+            {booking.decisionAt && (
+              <p className="mt-1 text-xs text-slate-500">Recorded: {dateTime(booking.decisionAt)}</p>
+            )}
+          </div>
+        )}
       </section>
+
+      {booking.statusHistory && booking.statusHistory.length > 0 && (
+        <section className="space-y-3">
+          <h4 className="text-base font-semibold">Booking status history</h4>
+          <Table headers={['To status', 'From status', 'Actor', 'Reason', 'Timestamp']} empty="">
+            {booking.statusHistory.map(entry => (
+              <tr key={entry.id}>
+                <td><Status value={entry.toStatus} /></td>
+                <td>{entry.fromStatus ? <Status value={entry.fromStatus} /> : '—'}</td>
+                <td>{entry.actorName}</td>
+                <td>{entry.reason ?? '—'}</td>
+                <td className="whitespace-nowrap">{dateTime(entry.occurredAt)}</td>
+              </tr>
+            ))}
+          </Table>
+        </section>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <section className={panel + ' p-6'}>

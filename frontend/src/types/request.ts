@@ -25,6 +25,8 @@ export type CustomRequestStatus =
   | 'SCHEDULED'
   | 'WITHDRAWN'
 
+export type ParticipationDecisionAction = 'UNDER_REVIEW' | 'NOMINATE' | 'APPROVE' | 'REJECT'
+
 export type RequestDecisionAction = 'APPROVE' | 'REJECT'
 
 export type ParticipationRequest = {
@@ -41,6 +43,7 @@ export type ParticipationRequest = {
   studentUserId: number
   studentName: string | null
   studentEmail: string | null
+  collegeId: number
   collegeName: string | null
   departmentName: string | null
   rollNumber: string | null
@@ -205,12 +208,12 @@ export function validateParticipationRequestForm(
   const objectives = values.learningObjectives.trim()
   if (objectives.length < 10) {
     errors.learningObjectives = 'Describe your learning objectives (at least 10 characters).'
-  } else if (objectives.length > 1000) {
-    errors.learningObjectives = 'Learning objectives must be 1000 characters or fewer.'
+  } else if (objectives.length > 1500) {
+    errors.learningObjectives = 'Learning objectives must be 1500 characters or fewer.'
   }
 
-  if (values.additionalNotes.trim().length > 500) {
-    errors.additionalNotes = 'Additional notes must be 500 characters or fewer.'
+  if (values.additionalNotes.trim().length > 1000) {
+    errors.additionalNotes = 'Additional notes must be 1000 characters or fewer.'
   }
 
   if (options.requireEligibilityAck && !values.eligibilityConfirmed) {

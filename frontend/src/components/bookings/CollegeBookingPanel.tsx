@@ -20,9 +20,13 @@ import {
   cancelBooking,
   fetchApprovedCollegeStudents,
   fetchCollegeDepartmentsForBooking,
+  getCollegeBooking,
   listCollegeBookings,
   submitCollegeBooking,
+  submitCollegeDraftBooking,
+  updateCollegeBookingParticipants,
 } from '../../services/bookingService'
+import { formatApiError } from '../../services/serviceHelpers'
 import {
   BOOKING_STATUSES,
   DEFAULT_COLLEGE_BOOKING_FORM,
@@ -253,8 +257,8 @@ function CreateCollegeBookingForm({
         return
       }
       onSubmitted()
-    } catch {
-      setSubmitError('The booking could not be created. Review session capacity and try again.')
+    } catch (failure) {
+      setSubmitError(formatApiError(failure, 'The booking could not be created. Review session capacity and try again.'))
     } finally {
       setBusy(false)
     }
@@ -513,6 +517,19 @@ function CreateCollegeBookingForm({
             Client-side fee estimate only. Authoritative capacity and total amount are confirmed by the backend upon submission.
           </p>
 
+          <label className="mt-3 flex items-start gap-3 text-sm">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={values.submitImmediately}
+              onChange={event => setField('submitImmediately', event.target.checked)}
+              disabled={!canManageBookings || busy}
+            />
+            <span>
+              Submit immediately and reserve {validCount || 1} seat(s). Uncheck to save as a draft without reserving session capacity yet.
+            </span>
+          </label>
+
           <label className="mt-4 flex items-start gap-3 text-sm">
             <input
               type="checkbox"
@@ -582,17 +599,75 @@ export default function CollegeBookingPanel({
   const [dialogAction, setDialogAction] = useState<Action | null>(null)
   const [notice, setNotice] = useState('')
 
+  const [rosterEditing, setRosterEditing] = useState(false)
+  const [draftRosterIds, setDraftRosterIds] = useState<number[]>([])
+  const [rosterBusy, setRosterBusy] = useState(false)
+  const [detailBusy, setDetailBusy] = useState(false)
+
   const state = useCollegeBookingResources(filters, revision)
   const bookingService = state.data?.bookings
   const apiUnavailable = bookingService?.status === 'unavailable'
   const pageData = bookingService?.status === 'available' ? bookingService.data : null
   const bookings = pageData?.items ?? []
 
+  async function openBookingDetails(item: Booking) {
+    setSelectedBooking(item)
+    setRosterEditing(false)
+    setDraftRosterIds(item.participants.map(p => p.userId))
+    setNotice('')
+    try {
+      const fresh = await getCollegeBooking(item.id)
+      setSelectedBooking(fresh)
+      setDraftRosterIds(fresh.participants.map(p => p.userId))
+    } catch (failure) {
+      setNotice(formatApiError(failure, 'Loaded cached booking details.'))
+    }
+  }
+
+  async function handleSubmitDraft() {
+    if (!selectedBooking || detailBusy || apiUnavailable) return
+    setDetailBusy(true)
+    setNotice('')
+    try {
+      const updated = await submitCollegeDraftBooking(selectedBooking.id)
+      setSelectedBooking(updated)
+      setNotice(`Draft booking ${updated.bookingReference} submitted and seats reserved.`)
+      setRevision(value => value + 1)
+    } catch (failure) {
+      setNotice(formatApiError(failure, 'Could not submit draft booking.'))
+    } finally {
+      setDetailBusy(false)
+    }
+  }
+
+  async function handleSaveRoster() {
+    if (!selectedBooking || rosterBusy || apiUnavailable) return
+    setRosterBusy(true)
+    setNotice('')
+    try {
+      const updated = await updateCollegeBookingParticipants(selectedBooking.id, draftRosterIds)
+      setSelectedBooking(updated)
+      setRosterEditing(false)
+      setNotice('Participant roster updated.')
+      setRevision(value => value + 1)
+    } catch (failure) {
+      setNotice(formatApiError(failure, 'Could not update participant roster.'))
+    } finally {
+      setRosterBusy(false)
+    }
+  }
+
   if (selectedBooking) {
     const canCancel =
       canManageBookings
       && ['DRAFT', 'REQUESTED', 'APPROVED', 'CONFIRMED'].includes(selectedBooking.bookingStatus)
       && !apiUnavailable
+    const canSubmitDraft = canManageBookings && selectedBooking.bookingStatus === 'DRAFT' && !apiUnavailable
+    const canEditRoster =
+      canManageBookings
+      && ['DRAFT', 'REQUESTED', 'APPROVED'].includes(selectedBooking.bookingStatus)
+      && !apiUnavailable
+    const rosterStudents = state.data?.students ?? []
     return (
       <div className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -601,6 +676,28 @@ export default function CollegeBookingPanel({
             Back to bookings
           </button>
           <div className="flex flex-wrap gap-2">
+            {canSubmitDraft && (
+              <button
+                type="button"
+                className={button}
+                disabled={detailBusy}
+                onClick={() => void handleSubmitDraft()}
+              >
+                {detailBusy ? 'Submitting draft…' : 'Submit draft & reserve seats'}
+              </button>
+            )}
+            {canEditRoster && (
+              <button
+                type="button"
+                className={secondary}
+                onClick={() => {
+                  setDraftRosterIds(selectedBooking.participants.map(p => p.userId))
+                  setRosterEditing(current => !current)
+                }}
+              >
+                {rosterEditing ? 'Close roster editor' : 'Edit participants'}
+              </button>
+            )}
             {selectedBooking.pricingType === 'PAID' && (
               <button
                 type="button"
@@ -612,7 +709,7 @@ export default function CollegeBookingPanel({
                 }}
               >
                 <CreditCard size={16} aria-hidden="true" />
-                Manage simulated payment
+                Manage payment
               </button>
             )}
             <button
@@ -634,6 +731,48 @@ export default function CollegeBookingPanel({
             </button>
           </div>
         </div>
+
+        {notice && <p role="status" className="text-sm font-medium text-teal-800">{notice}</p>}
+
+        {rosterEditing && (
+          <section className={panel + ' space-y-3 p-5'}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h4 className="text-sm font-semibold text-slate-900">
+                Update booking participants ({draftRosterIds.length} / {selectedBooking.participantCount} max)
+              </h4>
+              <button
+                type="button"
+                className={button + ' text-xs'}
+                disabled={rosterBusy || draftRosterIds.length > selectedBooking.participantCount}
+                onClick={() => void handleSaveRoster()}
+              >
+                {rosterBusy ? 'Saving roster…' : 'Save participant roster'}
+              </button>
+            </div>
+            <div className="max-h-48 space-y-2 overflow-y-auto rounded border border-slate-200 bg-slate-50 p-3">
+              {rosterStudents.map(student => (
+                <label key={student.id} className="flex items-center justify-between gap-3 text-sm">
+                  <span className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={draftRosterIds.includes(student.id)}
+                      onChange={() =>
+                        setDraftRosterIds(current =>
+                          current.includes(student.id)
+                            ? current.filter(id => id !== student.id)
+                            : [...current, student.id],
+                        )
+                      }
+                    />
+                    <span className="font-medium text-slate-900">{student.name}</span>
+                    <span className="text-xs text-slate-500">{student.rollNumber ?? student.email}</span>
+                  </span>
+                  <span className="text-xs text-slate-500">{student.departmentName ?? 'Unassigned'}</span>
+                </label>
+              ))}
+            </div>
+          </section>
+        )}
 
         <BookingConfirmationView booking={selectedBooking} onOpenAttendance={onOpenAttendance} />
 
@@ -787,7 +926,7 @@ export default function CollegeBookingPanel({
                       <td><Status value={item.bookingStatus} /></td>
                       <td><Status value={item.paymentStatus} /></td>
                       <td>
-                        <button type="button" className={secondary} onClick={() => setSelectedBooking(item)}>
+                        <button type="button" className={secondary} onClick={() => void openBookingDetails(item)}>
                           Details
                         </button>
                       </td>
