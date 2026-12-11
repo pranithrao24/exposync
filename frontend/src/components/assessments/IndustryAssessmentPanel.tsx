@@ -220,7 +220,7 @@ function PublishAssessmentDialog({
         event.preventDefault()
         if (!busy) onCancel()
       }}
-      className="m-auto w-full max-w-md rounded-xl border border-slate-200 p-6 text-slate-900 shadow-2xl"
+      className="m-auto w-[calc(100%-2rem)] max-w-md max-h-[90dvh] overflow-y-auto rounded-xl border border-slate-200 p-6 text-slate-900 shadow-2xl backdrop:bg-slate-950/50"
     >
       <h2 id="publish-assessment-title" className="text-lg font-bold">Publish assessment results</h2>
       <p className="mt-2 text-sm text-slate-700">

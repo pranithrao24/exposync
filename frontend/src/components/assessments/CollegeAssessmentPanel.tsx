@@ -154,7 +154,7 @@ function CollegeReviewModal({
         event.preventDefault()
         if (!busy) onCancel()
       }}
-      className="m-auto w-full max-w-lg rounded-xl border border-slate-200 p-6 text-slate-900 shadow-2xl"
+      className="m-auto w-[calc(100%-2rem)] max-w-lg max-h-[90dvh] overflow-y-auto rounded-xl border border-slate-200 p-6 text-slate-900 shadow-2xl backdrop:bg-slate-950/50"
     >
       <h2 id="college-review-dialog-title" className="text-lg font-bold">
         {decision === 'APPROVED'
