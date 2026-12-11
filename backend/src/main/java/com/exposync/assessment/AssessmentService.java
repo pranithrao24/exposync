@@ -949,7 +949,6 @@ public class AssessmentService implements AssessmentOperations {
         }
         if (filters.sessionId() != null) {
             if (filters.sessionId() <= 0) throw new ResponseStatusException(BAD_REQUEST, "Invalid session filter.");
-            ensureIndustrySessionVisible(scope, actorId, filters.sessionId());
             where.append(" AND a.session_id = ?");
             params.add(filters.sessionId());
         }

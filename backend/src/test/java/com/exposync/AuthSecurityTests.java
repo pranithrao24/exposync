@@ -109,7 +109,9 @@ class AuthSecurityTests {
                 "/api/v1/student/bookings", "/api/v1/student/bookings/1",
                 "/api/v1/student/payments", "/api/v1/student/bookings/1/payment",
                 "/api/v1/student/attendance", "/api/v1/student/attendance/1",
-                "/api/v1/student/assessments", "/api/v1/student/assessments/1", "/api/v1/student/skills")) {
+                "/api/v1/student/assessments", "/api/v1/student/assessments/1", "/api/v1/student/skills",
+                "/api/v1/student/passport", "/api/v1/student/passport/exposures",
+                "/api/v1/student/certificates", "/api/v1/student/certificates/eligibility")) {
             mvc.perform(get(path)).andExpect(status().isUnauthorized());
             for (RoleCode role : List.of(RoleCode.COLLEGE_ADMIN, RoleCode.FACULTY_COORDINATOR,
                     RoleCode.INDUSTRY_ADMIN, RoleCode.INDUSTRY_SUPERVISOR, RoleCode.INDUSTRY_MENTOR,
@@ -130,7 +132,9 @@ class AuthSecurityTests {
                 "/api/v1/college/payments", "/api/v1/college/bookings/1/payment",
                 "/api/v1/college/attendance", "/api/v1/college/bookings/1/attendance",
                 "/api/v1/college/assessments", "/api/v1/college/assessments/1",
-                "/api/v1/college/bookings/1/assessments")) {
+                "/api/v1/college/bookings/1/assessments",
+                "/api/v1/college/credentials/exposures", "/api/v1/college/credentials/summary",
+                "/api/v1/college/certificates")) {
             mvc.perform(get(path)).andExpect(status().isUnauthorized());
             when(auth.accessAccount("10", SESSION)).thenReturn(Optional.of(account(RoleCode.STUDENT)));
             mvc.perform(get(path).header("Authorization", bearer())).andExpect(status().isForbidden());
@@ -150,7 +154,8 @@ class AuthSecurityTests {
                 "/api/v1/industry/payments", "/api/v1/industry/bookings/1/payment",
                 "/api/v1/industry/attendance/roster", "/api/v1/industry/sessions/1/attendance",
                 "/api/v1/industry/assessments", "/api/v1/industry/assessments/1",
-                "/api/v1/industry/assessments/candidates", "/api/v1/industry/sessions/1/assessments/summary")) {
+                "/api/v1/industry/assessments/candidates", "/api/v1/industry/sessions/1/assessments/summary",
+                "/api/v1/industry/certificates", "/api/v1/industry/certificates/eligibility")) {
             mvc.perform(get(path)).andExpect(status().isUnauthorized());
             when(auth.accessAccount("10", SESSION)).thenReturn(Optional.of(account(RoleCode.STUDENT)));
             mvc.perform(get(path).header("Authorization", bearer())).andExpect(status().isForbidden());
@@ -159,6 +164,7 @@ class AuthSecurityTests {
                 mvc.perform(get(path).header("Authorization", bearer())).andExpect(status().isNotFound());
             }
         }
+        mvc.perform(get("/api/v1/public/certificates/verify?reference=EXP-CERT-TEST")).andExpect(status().isNotFound());
     }
 
     @Test

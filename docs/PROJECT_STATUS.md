@@ -474,7 +474,40 @@ The existing overall project completion percentage is unchanged.
 
 - API contract: `docs/ASSESSMENT_API_CONTRACT.md`
 - Isolated verification: `scripts/verify_v12_assessments.py`
-- Development branch: `feature/backend` (committed after pre-commit security and verification review)
+- Development branch: `feature/backend` (committed at `4c8997a`)
+
+## Phase 7 - Exposure Passports and Certificates (Isolated Backend)
+
+### Stage-gating authorization
+
+- Operator-approved limited exception to `AGENTS.md` Rule 19 and `PROTOTYPE_SCOPE.md` release discipline applies exclusively to Phase 7 isolated backend development and verification while Stage 2.4 and Phase 2–6 live acceptance remain pending.
+- Live backend restart, live `V8`–`V13` database migrations, and frontend edits were withheld under this authorization.
+
+### Backend implementation status
+
+- Implemented database-backed **Exposure Passports** (`com.exposync.passport`) and **Certificates / Public Verification / PDF & QR Generation** (`com.exposync.certificate`) aligned with `DATABASE_ARCHITECTURE.md` and `origin/feature/frontend` (`91488a9`).
+- Flyway `V13__exposure_passports_and_certificates.sql` adds `exposure_passports` (`public_recipient_name_consent` default `FALSE`), `certificates` (with frozen credential snapshots, `active_lock_participant_id` generated unique constraint `uq_cert_active_participant`, `uq_cert_serial`, persisted `verification_token` + SHA-256 `uq_cert_token_digest`, `replaces_certificate_id` reissuance lineage), and `credential_audit_events`.
+- Enforced strict live eligibility across all Passport and Certificate queries: active booking participant (`CONFIRMED` or `COMPLETED`), non-`CANCELLED` session, settled payment (`FREE`/`NOT_REQUIRED` or `PAID`/`SUCCEEDED`), individual `AttendanceStatus.VERIFIED`, finalized `AttendanceWindowStatus.FINALIZED`, current `AssessmentStatus.PUBLISHED` (`results_published = TRUE`), and recorded College `APPROVED` review.
+- Distinguished scheduled session minutes from `verifiedDurationMinutes` (derived strictly when `check_in_at` and `check_out_at` timestamps exist; `null` for manual attendance without timestamps) and prevented duplicate duration/skill counting across revised assessments or reissued certificates.
+- Built A4 landscape PDF generation with declared `org.apache.pdfbox:pdfbox:3.0.8` (`CertificatePdfService`, adaptive sizing, Windows/Linux system font probing + `Helvetica` fallback, `REVOKED - INVALID CREDENTIAL` banner) and pure-Java ISO/IEC 18004 Byte-mode Error-Correction-Level-M QR generation (`QrCodeEncoder`, V1–V10 with 4-module quiet zones, offline fallback because no external QR JAR exists in the local cache; not a cryptographic PDF signature).
+- Restricted certificate issuance, reissuance, and revocation to `INDUSTRY_ADMIN` (`403` for supervisor/mentor), suppressed `rollNumber` from Industry/PDF/public views, exposed public verification (`GET /api/v1/public/certificates/verify?reference=...`) with default masked `recipientLabel` (`"A*** M***"`), `Cache-Control: no-store`, live evidence revalidation, and `60 req/min/IP` rate limiting keyed from `request.getRemoteAddr()` (ignoring `X-Forwarded-For`, capped at `10,000` active IP buckets per JVM).
+- Fixed a stale-compile typo in `AssessmentService.queryCollegeAssessments` caught during clean rebuild from empty `backend/target`.
+- 21 new Phase 7 API endpoints implemented across `/api/v1/student`, `/api/v1/college`, `/api/v1/industry`, and `/api/v1/public`.
+
+### Verification evidence
+
+- Maven automated tests (after final source edits and clean `target/` rebuild): **236 passed** (`0` failures, `0` errors, `0` skipped — including `CertificatePdfAndQrTests` (3), `CredentialControllerTests` (17), `CredentialServiceTests` (3), and `AuthSecurityTests` (17)).
+- Backend JAR packaging (`backend/target/exposync-0.1.0.jar`, embedding `pdfbox-3.0.8.jar`, `pdfbox-io-3.0.8.jar`, `fontbox-3.0.8.jar`, `commons-logging-1.4.0.jar`): successful.
+- Disposable MySQL V12 backup, restoration, and record-content comparison: passed.
+- Isolated Flyway V13 migration and V12 record-content preservation: passed (`scripts/verify_v13_credentials.py`, exit code `0`).
+- Passport aggregation, non-duplicate v2/duration/skill counting, `null` duration for timestamp-less manual verification, Industry Admin role lock, 2-thread concurrent issuance lock (`201` x 1, `409` x 1), snapshot immutability, Faculty Coordinator department isolation (`404`), Student/Industry privacy (`rollNumber` suppressed for Industry), PDFBox 3.0.8 page/Unicode/160-char overflow inspection, independent pixel-by-pixel GF(256)/BCH decoding across V1–V10 PNG QR and PDF-embedded 300-DPI vector QR, public masking vs opt-in consent, untrusted `X-Forwarded-For` + bounded rate-limiter verification, revocation + PDF banner + reissuance lineage: passed.
+- **Pending limitations**: External standard QR decoder (ZXing/OpenCV) verification, standalone passport public share links, public internet verification (`localhost` only tested), multi-instance rate limiting, live `V8`–`V13` migrations, live backend restart, `feature/frontend` wiring, and live browser acceptance remain pending.
+
+### Documentation and reproducibility
+
+- API contracts: `docs/PASSPORT_API_CONTRACT.md`, `docs/CERTIFICATE_API_CONTRACT.md`
+- Isolated verification: `scripts/verify_v13_credentials.py`
+- Development branch: `feature/backend`
 
 Official verified project completion remains **36%** until live migrations and integrated browser acceptance pass.
 
