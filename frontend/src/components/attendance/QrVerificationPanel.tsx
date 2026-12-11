@@ -3,9 +3,9 @@ import type { FormEvent } from 'react'
 import { Camera, CameraOff, CheckCircle2, QrCode, ShieldAlert, XCircle } from 'lucide-react'
 import { Status, button, field, panel, secondary } from '../../pages/admin/AdminComponents'
 import { dateTime } from '../../pages/admin/adminData'
-import { verifyAttendanceQrToken } from '../../services/attendanceService'
+import { submitStudentSessionQr, verifyAttendanceQrToken } from '../../services/attendanceService'
 import { validateQrVerificationInput } from '../../types/attendance'
-import type { QrVerificationErrorCode, QrVerificationResult } from '../../types/attendance'
+import type { QrAction, QrVerificationErrorCode, QrVerificationResult } from '../../types/attendance'
 
 type BarcodeDetectorLike = {
   detect: (source: HTMLVideoElement) => Promise<{ rawValue?: string }[]>
@@ -19,10 +19,16 @@ function errorLabel(code: QrVerificationErrorCode): string {
       return 'Invalid QR token'
     case 'EXPIRED_TOKEN':
       return 'Expired QR token'
+    case 'REVOKED_TOKEN':
+      return 'Revoked QR token'
     case 'DUPLICATE_CHECK_IN':
-      return 'Duplicate check-in'
+      return 'Duplicate attendance action'
     case 'WRONG_SESSION':
       return 'Wrong session'
+    case 'WINDOW_CLOSED':
+      return 'Attendance window closed'
+    case 'INELIGIBLE':
+      return 'Not eligible for attendance'
     case 'UNAUTHORIZED':
       return 'Unauthorized verification'
     default:
@@ -31,12 +37,14 @@ function errorLabel(code: QrVerificationErrorCode): string {
 }
 
 export default function QrVerificationPanel({
-  selectedSessionId,
+  mode = 'industry',
+  selectedSessionId = '',
   canVerify,
   apiUnavailable,
   onVerified,
 }: {
-  selectedSessionId: string
+  mode?: 'industry' | 'student'
+  selectedSessionId?: string
   canVerify: boolean
   apiUnavailable: boolean
   onVerified: () => void
@@ -44,7 +52,7 @@ export default function QrVerificationPanel({
   const [token, setToken] = useState('')
   const [touched, setTouched] = useState(false)
   const [showErrors, setShowErrors] = useState(false)
-  const [busyAction, setBusyAction] = useState<'CHECK_IN' | 'CHECK_OUT' | null>(null)
+  const [busyAction, setBusyAction] = useState<QrAction | null>(null)
   const [result, setResult] = useState<QrVerificationResult | null>(null)
   const [validationNotice, setValidationNotice] = useState('')
 
@@ -53,8 +61,12 @@ export default function QrVerificationPanel({
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const timerRef = useRef<number | null>(null)
+  const mountedRef = useRef(true)
+  const scanAttemptRef = useRef(0)
+  const submitLockRef = useRef(false)
 
   function releaseCamera() {
+    scanAttemptRef.current += 1
     if (timerRef.current !== null) {
       window.clearInterval(timerRef.current)
       timerRef.current = null
@@ -69,7 +81,9 @@ export default function QrVerificationPanel({
   }
 
   useEffect(() => {
+    mountedRef.current = true
     return () => {
+      mountedRef.current = false
       releaseCamera()
     }
   }, [])
@@ -82,21 +96,33 @@ export default function QrVerificationPanel({
 
   async function openCameraScanner() {
     setCameraMessage('')
-    const detectorCtor = (window as unknown as { BarcodeDetector?: BarcodeDetectorCtor }).BarcodeDetector
-    if (!navigator.mediaDevices?.getUserMedia || !detectorCtor) {
+    if (!window.isSecureContext) {
       setCameraMessage(
-        'Camera QR decoding is not supported natively in this browser without external QR libraries. Enter the QR token manually below.',
+        'Camera access requires HTTPS or localhost. Enter or paste the backend QR token manually below.',
       )
       return
     }
+    const detectorCtor = (window as unknown as { BarcodeDetector?: BarcodeDetectorCtor }).BarcodeDetector
+    if (!navigator.mediaDevices?.getUserMedia || !detectorCtor) {
+      setCameraMessage(
+        'Native camera BarcodeDetector QR scanning is unavailable in this browser. Paste or type the backend-issued QR token below.',
+      )
+      return
+    }
+    const attemptId = ++scanAttemptRef.current
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: 'environment' },
       })
+      if (!mountedRef.current || scanAttemptRef.current !== attemptId) {
+        stream.getTracks().forEach(track => track.stop())
+        return
+      }
       streamRef.current = stream
       setScannerOpen(true)
       const detector = new detectorCtor({ formats: ['qr_code'] })
       window.setTimeout(() => {
+        if (!mountedRef.current || scanAttemptRef.current !== attemptId) return
         if (videoRef.current) {
           videoRef.current.srcObject = stream
           void videoRef.current.play().catch(() => {})
@@ -104,51 +130,62 @@ export default function QrVerificationPanel({
       }, 0)
       timerRef.current = window.setInterval(() => {
         const video = videoRef.current
-        if (!video || video.readyState < 2) return
+        if (!mountedRef.current || !video || video.readyState < 2) return
         void detector.detect(video).then(codes => {
+          if (!mountedRef.current || scanAttemptRef.current !== attemptId) return
           const decoded = codes.find(item => item.rawValue)?.rawValue?.trim()
           if (decoded) {
             setToken(decoded)
-            setCameraMessage('QR value captured. Submit below for authoritative backend verification.')
+            setCameraMessage('QR value captured cleanly. Submit check-in or check-out below for backend verification.')
             setScannerOpen(false)
           }
         }).catch(() => {})
       }, 500)
     } catch {
+      if (!mountedRef.current) return
       releaseCamera()
       setScannerOpen(false)
-      setCameraMessage('Camera permission denied or unavailable. Enter the QR token manually below.')
+      setCameraMessage('Camera permission was denied or no camera device is available. Enter the QR token manually below.')
     }
   }
 
-  const errors = validateQrVerificationInput(selectedSessionId, token)
+  const requireSession = mode === 'industry'
+  const errors = validateQrVerificationInput(selectedSessionId, token, { requireSession })
   const hasErrors = Object.keys(errors).length > 0
-  const verificationDisabled = !canVerify || apiUnavailable || busyAction !== null || !selectedSessionId
+  const verificationDisabled =
+    !canVerify
+    || apiUnavailable
+    || busyAction !== null
+    || (requireSession && !selectedSessionId)
 
   function validateNow() {
     setShowErrors(true)
     setResult(null)
     if (hasErrors) {
-      setValidationNotice('Resolve the validation issues below before verifying.')
+      setValidationNotice('Resolve the validation issues below before submitting.')
     } else {
       setValidationNotice(
         apiUnavailable
-          ? 'Session and token format are valid. Backend verification remains disabled until the Attendance Verification API is implemented.'
-          : 'Ready to verify against the backend.',
+          ? 'Token format is valid. Attendance submission is currently disabled.'
+          : 'Token format is valid and ready for authoritative backend verification.',
       )
     }
   }
 
-  async function submitVerification(action: 'CHECK_IN' | 'CHECK_OUT', event?: FormEvent) {
+  async function submitVerification(action: QrAction, event?: FormEvent) {
     event?.preventDefault()
     setShowErrors(true)
     setValidationNotice('')
     setResult(null)
-    if (hasErrors || verificationDisabled) return
+    if (submitLockRef.current || hasErrors || verificationDisabled) return
 
+    submitLockRef.current = true
     setBusyAction(action)
     try {
-      const response = await verifyAttendanceQrToken(Number(selectedSessionId), token.trim(), action)
+      const response = mode === 'student'
+        ? await submitStudentSessionQr(token.trim(), action)
+        : await verifyAttendanceQrToken(Number(selectedSessionId), token.trim(), action)
+      if (!mountedRef.current) return
       setResult(response)
       if (response.verified) {
         setToken('')
@@ -157,13 +194,17 @@ export default function QrVerificationPanel({
         onVerified()
       }
     } catch {
+      if (!mountedRef.current) return
       setResult({
         verified: false,
         code: 'UNAVAILABLE',
         message: 'Verification request failed. Check connectivity and try again.',
       })
     } finally {
-      setBusyAction(null)
+      submitLockRef.current = false
+      if (mountedRef.current) {
+        setBusyAction(null)
+      }
     }
   }
 
@@ -173,10 +214,12 @@ export default function QrVerificationPanel({
         <div>
           <h3 className="flex items-center gap-2 text-lg font-semibold">
             <QrCode size={18} className="text-teal-800" aria-hidden="true" />
-            QR attendance verification
+            {mode === 'student' ? 'Scan or enter host session QR' : 'Verify participant QR pass'}
           </h3>
           <p className="mt-1 text-sm text-slate-600">
-            Scan a participant QR pass or enter the backend-issued token to record check-in or check-out.
+            {mode === 'student'
+              ? 'Scan or paste the host industry session QR token to record your check-in or check-out.'
+              : 'Scan or enter a student participant QR pass to verify check-in or check-out for the selected session.'}
           </p>
         </div>
 
@@ -201,7 +244,7 @@ export default function QrVerificationPanel({
       {!canVerify && (
         <div role="status" className="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-950">
           <ShieldAlert size={18} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
-          <p>Your current role cannot verify or modify attendance records.</p>
+          <p>Your current role or booking state cannot submit QR attendance verification.</p>
         </div>
       )}
 
@@ -211,18 +254,18 @@ export default function QrVerificationPanel({
         <div className="rounded-lg border border-slate-200 bg-slate-950 p-3 text-white">
           <video ref={videoRef} className="mx-auto max-h-64 w-full max-w-md rounded object-cover" muted playsInline />
           <p className="mt-2 text-center text-xs text-slate-300">
-            Camera stream stops automatically when closed or when navigating away. Decoded tokens still require backend verification.
+            Camera access requires HTTPS or localhost and stops automatically when closed or navigating away.
           </p>
         </div>
       )}
 
       <form className="space-y-4" onSubmit={event => void submitVerification('CHECK_IN', event)} noValidate>
-        {(showErrors || !selectedSessionId) && errors.sessionId && (
+        {requireSession && (showErrors || !selectedSessionId) && errors.sessionId && (
           <p role="alert" className="text-xs text-rose-800">{errors.sessionId}</p>
         )}
 
         <label className="block text-sm font-medium">
-          QR attendance token
+          {mode === 'student' ? 'Session QR token' : 'Participant QR token'}
           <input
             className={field + ' mt-1 font-mono text-xs'}
             name="attendanceToken"
@@ -236,7 +279,11 @@ export default function QrVerificationPanel({
             onBlur={() => setTouched(true)}
             disabled={!canVerify || busyAction !== null}
             aria-invalid={Boolean((showErrors || touched) && errors.token)}
-            placeholder="Paste or scan backend-issued attendance token"
+            placeholder={
+              mode === 'student'
+                ? 'Paste or scan host session QR token'
+                : 'Paste or scan student participant QR token'
+            }
           />
           {(showErrors || touched) && errors.token && (
             <span role="alert" className="mt-1 block text-xs text-rose-800">{errors.token}</span>
@@ -274,7 +321,7 @@ export default function QrVerificationPanel({
 
         <div className="flex flex-wrap items-center gap-3">
           <button type="submit" className={button} disabled={verificationDisabled}>
-            {busyAction === 'CHECK_IN' ? 'Verifying check-in…' : 'Verify check-in'}
+            {busyAction === 'CHECK_IN' ? 'Checking in…' : mode === 'student' ? 'Check in' : 'Verify check-in'}
           </button>
           <button
             type="button"
@@ -282,7 +329,7 @@ export default function QrVerificationPanel({
             disabled={verificationDisabled}
             onClick={() => void submitVerification('CHECK_OUT')}
           >
-            {busyAction === 'CHECK_OUT' ? 'Verifying check-out…' : 'Verify check-out'}
+            {busyAction === 'CHECK_OUT' ? 'Checking out…' : mode === 'student' ? 'Check out' : 'Verify check-out'}
           </button>
           {canVerify && (
             <button type="button" className={secondary} onClick={validateNow} disabled={busyAction !== null}>

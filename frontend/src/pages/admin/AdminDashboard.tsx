@@ -1,20 +1,27 @@
-﻿import { useState } from 'react'
+﻿import { lazy, useState } from 'react'
 import { Link, NavLink, Navigate, useLocation, useNavigate } from 'react-router'
 import {
   Activity, ArrowUpRight, Bell, Building2, ChevronDown, ChevronRight, ClipboardCheck, CreditCard, Factory, GraduationCap,
   LayoutDashboard, LogOut, Menu, PanelLeftClose, Settings, ShieldCheck, Star, Users, X,
 } from 'lucide-react'
 import NotificationBell from '../../components/notifications/NotificationBell'
-import NotificationsPanel from '../../components/notifications/NotificationsPanel'
-import ReviewPanel from '../../components/reviews/ReviewPanel'
-import AdminSubscriptionPanel from '../../components/subscriptions/AdminSubscriptionPanel'
+import { RouteLoadGuard } from '../../components/RouteLoadGuard'
 import { homePortal } from '../../context/authSession'
 import { useAuth } from '../../context/useAuth'
 import { GoogleConnection } from '../../layouts/PortalShell'
 import { Loading, Pagination, Status, Table, panel, secondary } from './AdminComponents'
 import { dateTime, humanize, useAdminData } from './adminData'
 import type { Audit, Overview, Page, Person } from './adminData'
-import { Organizations, People } from './Directories'
+
+const NotificationsPanel = lazy(() => import('../../components/notifications/NotificationsPanel'))
+const ReviewPanel = lazy(() => import('../../components/reviews/ReviewPanel'))
+const AdminSubscriptionPanel = lazy(() => import('../../components/subscriptions/AdminSubscriptionPanel'))
+const Organizations = lazy(() =>
+  import('./Directories').then(module => ({ default: module.Organizations })),
+)
+const People = lazy(() =>
+  import('./Directories').then(module => ({ default: module.People })),
+)
 
 const root = '/portals/admin'
 const sections = [
@@ -222,7 +229,9 @@ export default function AdminDashboard() {
         {logoutError && <div className="mb-4 flex items-center gap-3" role="alert">
           <p>Server sign-out could not be confirmed.</p><button className={secondary} onClick={() => void signOut()}>Retry sign out</button>
         </div>}
-        {content}
+        <RouteLoadGuard compact label={`Loading ${section.title.toLowerCase()}…`}>
+          {content}
+        </RouteLoadGuard>
       </main>
     </div>
   </div>

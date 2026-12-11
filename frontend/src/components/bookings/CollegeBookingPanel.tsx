@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { lazy, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ArrowLeft, CalendarCheck, CreditCard, Plus, ShieldAlert } from 'lucide-react'
+import { RouteLoadGuard } from '../RouteLoadGuard'
 import {
   ActionDialog,
   Filters,
@@ -45,8 +46,9 @@ import type {
 import { EXPOSURE_TYPES, exposureTypeLabel } from '../../types/opportunity'
 import type { Opportunity, OpportunitySession } from '../../types/opportunity'
 import type { CollegeDepartmentOption } from '../../types/request'
-import PaymentSummaryPanel from '../payments/PaymentSummaryPanel'
 import BookingConfirmationView from './BookingConfirmationView'
+
+const PaymentSummaryPanel = lazy(() => import('../payments/PaymentSummaryPanel'))
 
 type SubTab = 'history' | 'create' | 'payments'
 
@@ -825,7 +827,7 @@ export default function CollegeBookingPanel({
             onClick={() => setTab('payments')}
           >
             <CreditCard size={16} aria-hidden="true" />
-            Simulated Payments
+            Payments
           </button>
         </div>
         <button type="button" className={secondary} onClick={onBrowseOpportunities}>
@@ -836,12 +838,26 @@ export default function CollegeBookingPanel({
       {notice && <p role="status" className="text-sm font-medium text-teal-800">{notice}</p>}
 
       {tab === 'payments' ? (
-        <PaymentSummaryPanel
-          mode="college"
-          canSettlePayments={canSettlePayments}
-          selectedBooking={paymentBooking}
-          onClearBooking={() => setPaymentBooking(null)}
-        />
+        <RouteLoadGuard compact label="Loading payments…">
+          <PaymentSummaryPanel
+            mode="college"
+            canSettlePayments={canSettlePayments}
+            selectedBooking={paymentBooking}
+            onClearBooking={() => setPaymentBooking(null)}
+            onPaymentUpdated={updated => {
+              setRevision(value => value + 1)
+              setPaymentBooking(current =>
+                current && current.id === updated.bookingId
+                  ? {
+                    ...current,
+                    paymentStatus: updated.paymentStatus,
+                    bookingStatus: updated.bookingStatus ?? current.bookingStatus,
+                  }
+                  : current,
+              )
+            }}
+          />
+        </RouteLoadGuard>
       ) : (
         <Loading result={state}>
           {state.data && (

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
   ArrowUpRight, Award, BadgeCheck, Bell, Briefcase, CalendarCheck, ChevronDown, ChevronRight,
@@ -6,19 +6,21 @@ import {
   PanelLeftClose, QrCode, Settings, ShieldAlert, Star, User, X,
 } from 'lucide-react'
 import { Link, NavLink, Navigate, useLocation, useNavigate } from 'react-router'
-import StudentAssessmentPanel from '../../components/assessments/StudentAssessmentPanel'
-import StudentAttendancePanel from '../../components/attendance/StudentAttendancePanel'
-import StudentBookingPanel from '../../components/bookings/StudentBookingPanel'
-import StudentCertificatePanel from '../../components/certificates/StudentCertificatePanel'
-import MessagingPanel from '../../components/messaging/MessagingPanel'
 import NotificationBell from '../../components/notifications/NotificationBell'
-import NotificationsPanel from '../../components/notifications/NotificationsPanel'
-import OpportunityCatalogPanel from '../../components/opportunities/OpportunityCatalogPanel'
-import StudentPassportPanel from '../../components/passport/StudentPassportPanel'
-import PaymentSummaryPanel from '../../components/payments/PaymentSummaryPanel'
-import StudentProjectPanel from '../../components/projects/StudentProjectPanel'
-import StudentParticipationPanel from '../../components/requests/StudentParticipationPanel'
-import ReviewPanel from '../../components/reviews/ReviewPanel'
+import { RouteLoadGuard } from '../../components/RouteLoadGuard'
+
+const StudentAssessmentPanel = lazy(() => import('../../components/assessments/StudentAssessmentPanel'))
+const StudentAttendancePanel = lazy(() => import('../../components/attendance/StudentAttendancePanel'))
+const StudentBookingPanel = lazy(() => import('../../components/bookings/StudentBookingPanel'))
+const StudentCertificatePanel = lazy(() => import('../../components/certificates/StudentCertificatePanel'))
+const MessagingPanel = lazy(() => import('../../components/messaging/MessagingPanel'))
+const NotificationsPanel = lazy(() => import('../../components/notifications/NotificationsPanel'))
+const OpportunityCatalogPanel = lazy(() => import('../../components/opportunities/OpportunityCatalogPanel'))
+const StudentPassportPanel = lazy(() => import('../../components/passport/StudentPassportPanel'))
+const PaymentSummaryPanel = lazy(() => import('../../components/payments/PaymentSummaryPanel'))
+const StudentProjectPanel = lazy(() => import('../../components/projects/StudentProjectPanel'))
+const StudentParticipationPanel = lazy(() => import('../../components/requests/StudentParticipationPanel'))
+const ReviewPanel = lazy(() => import('../../components/reviews/ReviewPanel'))
 import { homePortal, portalRoles } from '../../context/authSession'
 import { useAuth } from '../../context/useAuth'
 import { GoogleConnection } from '../../layouts/PortalShell'
@@ -478,10 +480,6 @@ function ProfilePanel({
   )
 }
 
-function StudentModuleHeaderCleanupPlaceholderRemoved() {
-  return null
-}
-
 function AccountSettingsPanel({
   account,
   collegeName,
@@ -721,7 +719,7 @@ function StudentDashboardContent({ account }: { account: AuthAccount }) {
       content = <AccountSettingsPanel account={account} collegeName={dashboardState.data?.collegeName ?? null} />
       break
     default:
-      content = <StudentModuleHeaderCleanupPlaceholderRemoved />
+      content = null
   }
 
   const overviewData = dashboardState.data?.overview.status === 'available'
@@ -861,7 +859,9 @@ function StudentDashboardContent({ account }: { account: AuthAccount }) {
               <button type="button" className={secondary} onClick={() => void signOut()}>Retry sign out</button>
             </div>
           )}
-          {content}
+          <RouteLoadGuard compact label={`Loading ${section.title.toLowerCase()}…`}>
+            {content}
+          </RouteLoadGuard>
         </main>
       </div>
     </div>

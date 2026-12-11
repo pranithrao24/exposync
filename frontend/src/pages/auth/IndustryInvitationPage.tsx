@@ -5,7 +5,8 @@ import { Link } from 'react-router'
 import { authorized } from '../../context/authSession'
 import { useAuth } from '../../context/useAuth'
 import { api } from '../../services/api'
-import { action, AuthLayout, field } from './AuthPages'
+import { AuthLayout } from './AuthPages'
+import { action, field } from './authShared'
 
 type Mode = 'new' | 'existing'
 

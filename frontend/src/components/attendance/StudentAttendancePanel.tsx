@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Calendar, ShieldAlert } from 'lucide-react'
 import {
   Filters,
@@ -13,9 +13,12 @@ import {
 import { dateTime, humanize } from '../../pages/admin/adminData'
 import {
   getStudentAttendanceQr,
+  getStudentAttendanceRecord,
+  issueStudentAttendanceQr,
   listStudentAttendanceRecords,
   refreshStudentAttendanceQr,
 } from '../../services/attendanceService'
+import { formatApiError } from '../../services/serviceHelpers'
 import {
   ATTENDANCE_STATUSES,
   isBookingEligibleForAttendance,
@@ -30,6 +33,7 @@ import type {
 import type { Booking } from '../../types/booking'
 import { EXPOSURE_TYPES, exposureTypeLabel } from '../../types/opportunity'
 import AttendanceQrView from './AttendanceQrView'
+import QrVerificationPanel from './QrVerificationPanel'
 
 const DEFAULT_FILTERS: AttendanceFilterParams = {
   search: '',
@@ -92,38 +96,119 @@ function useStudentAttendance(filters: AttendanceFilterParams, revision: number)
 function StudentAttendanceDetail({
   record,
   onBack,
+  onSubmittedQr,
 }: {
   record: StudentAttendanceRecord
   onBack: () => void
+  onSubmittedQr: () => void
 }) {
+  const [detail, setDetail] = useState<StudentAttendanceRecord>(record)
+  const [detailError, setDetailError] = useState('')
   const [qrState, setQrState] = useState<AttendanceServiceResult<AttendanceQrToken> | undefined>(undefined)
-  const [refreshBusy, setRefreshBusy] = useState(false)
-
-  const eligibility = record.eligibleForAttendance
-    ? isBookingEligibleForAttendance(record.bookingStatus, record.paymentStatus)
-    : { eligible: false, reason: record.ineligibilityReason ?? 'Ineligible booking status.' }
+  const [qrBusy, setQrBusy] = useState(false)
+  const [qrActionError, setQrActionError] = useState('')
+  const [detailRevision, setDetailRevision] = useState(0)
+  const mountedRef = useRef(true)
+  const qrSeqRef = useRef(0)
+  const qrLockRef = useRef(false)
 
   useEffect(() => {
-    if (!eligibility.eligible) return
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
+
+  const liveMutationEligibility =
+    detail.eligibleForAttendance
+      ? isBookingEligibleForAttendance(detail.bookingStatus, detail.paymentStatus, undefined, {
+        allowCompletedRead: false,
+      })
+      : { eligible: false, reason: detail.ineligibilityReason ?? 'This booking is not eligible for live QR attendance.' }
+
+  const canIssueQr = liveMutationEligibility.eligible && detail.windowStatus !== 'FINALIZED' && detail.windowStatus !== 'CLOSED'
+
+  useEffect(() => {
     let active = true
-    getStudentAttendanceQr(record.bookingId, record.sessionId)
-      .then(res => { if (active) setQrState(res) })
-      .catch(() => {
-        if (active) {
-          setQrState({ status: 'unavailable', reason: 'Could not load attendance QR.' })
-        }
+    getStudentAttendanceRecord(record.id)
+      .then(fresh => {
+        if (!active) return
+        setDetail(fresh)
+        setDetailError('')
+      })
+      .catch(failure => {
+        if (!active) return
+        setDetailError(formatApiError(failure, 'Showing summary record; full detail could not be refreshed.'))
       })
     return () => { active = false }
-  }, [eligibility.eligible, record.bookingId, record.sessionId])
+  }, [record.id, detailRevision])
 
-  async function refreshQr() {
-    if (!eligibility.eligible || refreshBusy) return
-    setRefreshBusy(true)
+  useEffect(() => {
+    const seq = ++qrSeqRef.current
+    if (!canIssueQr) return
+    let active = true
+    getStudentAttendanceQr(detail.bookingId, detail.sessionId)
+      .then(res => {
+        if (active && mountedRef.current && qrSeqRef.current === seq) {
+          setQrState(res)
+        }
+      })
+      .catch(failure => {
+        if (active && mountedRef.current && qrSeqRef.current === seq) {
+          setQrState({
+            status: 'unavailable',
+            reason: formatApiError(failure, 'Could not load attendance QR status.'),
+          })
+        }
+      })
+    return () => {
+      active = false
+    }
+  }, [canIssueQr, detail.bookingId, detail.sessionId])
+
+  async function handleGenerateQr() {
+    if (!canIssueQr || qrBusy || qrLockRef.current) return
+    qrLockRef.current = true
+    const seq = ++qrSeqRef.current
+    setQrBusy(true)
+    setQrActionError('')
     try {
-      const res = await refreshStudentAttendanceQr(record.bookingId, record.sessionId)
-      setQrState(res)
+      const res = await issueStudentAttendanceQr(detail.bookingId, detail.sessionId)
+      if (mountedRef.current && qrSeqRef.current === seq) {
+        setQrState(res)
+      }
+    } catch (failure) {
+      if (mountedRef.current && qrSeqRef.current === seq) {
+        setQrActionError(formatApiError(failure, 'Could not generate participant QR pass.'))
+      }
     } finally {
-      setRefreshBusy(false)
+      qrLockRef.current = false
+      if (mountedRef.current) {
+        setQrBusy(false)
+      }
+    }
+  }
+
+  async function handleRefreshQr() {
+    if (!canIssueQr || qrBusy || qrLockRef.current) return
+    qrLockRef.current = true
+    const seq = ++qrSeqRef.current
+    setQrBusy(true)
+    setQrActionError('')
+    try {
+      const res = await refreshStudentAttendanceQr(detail.bookingId, detail.sessionId)
+      if (mountedRef.current && qrSeqRef.current === seq) {
+        setQrState(res)
+      }
+    } catch (failure) {
+      if (mountedRef.current && qrSeqRef.current === seq) {
+        setQrActionError(formatApiError(failure, 'Could not refresh participant QR pass.'))
+      }
+    } finally {
+      qrLockRef.current = false
+      if (mountedRef.current) {
+        setQrBusy(false)
+      }
     }
   }
 
@@ -134,24 +219,32 @@ function StudentAttendanceDetail({
         Back to attendance records
       </button>
 
+      {detailError && <PendingNotice message={detailError} />}
+
       <section className={panel + ' p-6'}>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-block rounded-full bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-900">
-                {exposureTypeLabel(record.exposureType)}
+                {exposureTypeLabel(detail.exposureType)}
               </span>
-              <Status value={record.attendanceStatus} />
+              <Status value={detail.attendanceStatus} />
+              <Status value={detail.windowStatus} />
             </div>
-            <h3 className="mt-3 text-xl font-bold">{record.opportunityTitle}</h3>
+            <h3 className="mt-3 text-xl font-bold">{detail.opportunityTitle}</h3>
             <p className="mt-1 text-sm text-slate-600">
-              {record.industryName ?? `Industry #${record.industryId}`} · Ref {record.bookingReference}
+              {detail.industryName ?? `Industry #${detail.industryId}`} · Ref {detail.bookingReference}
+              {detail.location ? ` · ${detail.location}` : ''}
             </p>
           </div>
           <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm">
-            <p className="text-xs text-slate-500">Attendance eligibility</p>
+            <p className="text-xs text-slate-500">Attendance state</p>
             <p className="mt-1 font-semibold text-slate-900">
-              {eligibility.eligible ? 'Eligible' : 'Not eligible'}
+              {detail.bookingStatus === 'COMPLETED'
+                ? 'Completed (read-only history)'
+                : liveMutationEligibility.eligible
+                  ? 'Eligible for check-in/out'
+                  : 'Ineligible for check-in'}
             </p>
           </div>
         </div>
@@ -160,35 +253,87 @@ function StudentAttendanceDetail({
           <div>
             <dt className="text-slate-500">Session schedule</dt>
             <dd className="mt-1 font-medium">
-              {record.sessionStartAt ? dateTime(record.sessionStartAt) : record.sessionTitle ?? '—'}
+              {detail.sessionStartAt ? dateTime(detail.sessionStartAt) : detail.sessionTitle ?? '—'}
             </dd>
           </div>
           <div>
             <dt className="text-slate-500">Verification method</dt>
-            <dd className="mt-1 font-medium">{record.methodUsed ? humanize(record.methodUsed) : '—'}</dd>
+            <dd className="mt-1 font-medium">{detail.methodUsed ? humanize(detail.methodUsed) : '—'}</dd>
           </div>
           <div>
             <dt className="text-slate-500">Check-in timestamp</dt>
-            <dd className="mt-1 font-medium">{record.checkInAt ? dateTime(record.checkInAt) : 'Not checked in'}</dd>
+            <dd className="mt-1 font-medium">{detail.checkInAt ? dateTime(detail.checkInAt) : 'Not checked in'}</dd>
           </div>
           <div>
-            <dt className="text-slate-500">Check-out timestamp</dt>
-            <dd className="mt-1 font-medium">{record.checkOutAt ? dateTime(record.checkOutAt) : 'Not checked out'}</dd>
+            <dt className="text-slate-500">Check-out / verification</dt>
+            <dd className="mt-1 font-medium">
+              {detail.verifiedAt
+                ? `Verified ${dateTime(detail.verifiedAt)}`
+                : detail.checkOutAt
+                  ? `Checked out ${dateTime(detail.checkOutAt)}`
+                  : 'Not checked out'}
+            </dd>
           </div>
         </dl>
       </section>
 
-      <AttendanceQrView
-        title="Participant attendance QR"
-        description="Present your backend-issued QR pass to the host industry supervisor for check-in or check-out."
-        qrToken={qrState?.status === 'available' ? qrState.data : null}
-        unavailableReason={qrState?.status === 'unavailable' ? qrState.reason : null}
-        eligible={eligibility.eligible}
-        ineligibilityReason={eligibility.reason}
-        loading={eligibility.eligible && qrState === undefined}
-        onRefresh={() => void refreshQr()}
-        refreshBusy={refreshBusy}
-      />
+      {qrActionError && (
+        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">
+          {qrActionError}
+        </div>
+      )}
+
+      {detail.bookingStatus === 'COMPLETED' || detail.windowStatus === 'FINALIZED' ? (
+        <PendingNotice message="Attendance for this session is completed and locked. Historical timestamps and your audit trail remain preserved below." />
+      ) : (
+        <div className="grid gap-6 xl:grid-cols-2">
+          <AttendanceQrView
+            title="Participant attendance QR"
+            description="Generate and present your personal QR pass to the host industry supervisor for check-in or check-out."
+            qrToken={canIssueQr && qrState?.status === 'available' ? qrState.data : null}
+            unavailableReason={qrState?.status === 'unavailable' ? qrState.reason : null}
+            eligible={liveMutationEligibility.eligible}
+            ineligibilityReason={liveMutationEligibility.reason}
+            loading={canIssueQr && qrState === undefined}
+            onGenerate={() => void handleGenerateQr()}
+            generateLabel="Generate QR pass"
+            onRefresh={() => void handleRefreshQr()}
+            refreshLabel="Refresh QR pass"
+            actionBusy={qrBusy}
+            canMutate={canIssueQr}
+          />
+
+          <QrVerificationPanel
+            mode="student"
+            canVerify={canIssueQr}
+            apiUnavailable={false}
+            onVerified={() => {
+              setDetailRevision(value => value + 1)
+              onSubmittedQr()
+            }}
+          />
+        </div>
+      )}
+
+      <section className="space-y-3">
+        <h4 className="text-base font-semibold">Attendance audit history</h4>
+        <Table
+          headers={['Event', 'Previous status', 'New status', 'Method', 'Actor', 'Remarks', 'Timestamp']}
+          empty="No attendance events have been recorded for this session yet."
+        >
+          {!!detail.auditHistory?.length && detail.auditHistory.map(entry => (
+            <tr key={entry.id}>
+              <td className="font-medium">{humanize(entry.eventType)}</td>
+              <td>{entry.previousStatus ? <Status value={entry.previousStatus} /> : '—'}</td>
+              <td><Status value={entry.newStatus} /></td>
+              <td>{entry.methodUsed ? humanize(entry.methodUsed) : '—'}</td>
+              <td>{entry.actorName}</td>
+              <td>{entry.reason ?? '—'}</td>
+              <td className="whitespace-nowrap">{dateTime(entry.occurredAt)}</td>
+            </tr>
+          ))}
+        </Table>
+      </section>
     </div>
   )
 }
@@ -203,9 +348,21 @@ export default function StudentAttendancePanel({
   onViewBookings?: () => void
 }) {
   const [filters, setFilters] = useState<AttendanceFilterParams>(DEFAULT_FILTERS)
-  const [revision] = useState(0)
+  const [revision, setRevision] = useState(0)
   const [selectedRecord, setSelectedRecord] = useState<StudentAttendanceRecord | null>(null)
   const [contextQrState, setContextQrState] = useState<AttendanceServiceResult<AttendanceQrToken> | undefined>(undefined)
+  const [contextQrBusy, setContextQrBusy] = useState(false)
+  const [contextQrError, setContextQrError] = useState('')
+  const panelMountedRef = useRef(true)
+  const contextQrSeqRef = useRef(0)
+  const contextQrLockRef = useRef(false)
+
+  useEffect(() => {
+    panelMountedRef.current = true
+    return () => {
+      panelMountedRef.current = false
+    }
+  }, [])
 
   const state = useStudentAttendance(filters, revision)
   const serviceResponse = state.data
@@ -214,24 +371,70 @@ export default function StudentAttendancePanel({
   const records = pageData?.items ?? []
 
   const contextEligibility = selectedBookingContext
-    ? isBookingEligibleForAttendance(selectedBookingContext.bookingStatus, selectedBookingContext.paymentStatus)
+    ? isBookingEligibleForAttendance(
+      selectedBookingContext.bookingStatus,
+      selectedBookingContext.paymentStatus,
+      selectedBookingContext.pricingType,
+      { allowCompletedRead: false },
+    )
     : null
 
   useEffect(() => {
+    const seq = ++contextQrSeqRef.current
     if (!selectedBookingContext || !contextEligibility?.eligible || !selectedBookingContext.sessionId) {
       return
     }
     let active = true
     getStudentAttendanceQr(selectedBookingContext.id, selectedBookingContext.sessionId)
-      .then(res => { if (active) setContextQrState(res) })
-      .catch(() => {
-        if (active) setContextQrState({ status: 'unavailable', reason: 'Could not load attendance QR.' })
+      .then(res => {
+        if (active && panelMountedRef.current && contextQrSeqRef.current === seq) {
+          setContextQrState(res)
+        }
+      })
+      .catch(failure => {
+        if (active && panelMountedRef.current && contextQrSeqRef.current === seq) {
+          setContextQrState({
+            status: 'unavailable',
+            reason: formatApiError(failure, 'Could not load attendance QR status.'),
+          })
+        }
       })
     return () => { active = false }
   }, [selectedBookingContext, contextEligibility?.eligible])
 
+  async function handleContextIssueQr(refresh: boolean) {
+    if (!selectedBookingContext?.sessionId || !contextEligibility?.eligible || contextQrBusy || contextQrLockRef.current) return
+    contextQrLockRef.current = true
+    const seq = ++contextQrSeqRef.current
+    setContextQrBusy(true)
+    setContextQrError('')
+    try {
+      const res = refresh
+        ? await refreshStudentAttendanceQr(selectedBookingContext.id, selectedBookingContext.sessionId)
+        : await issueStudentAttendanceQr(selectedBookingContext.id, selectedBookingContext.sessionId)
+      if (panelMountedRef.current && contextQrSeqRef.current === seq) {
+        setContextQrState(res)
+      }
+    } catch (failure) {
+      if (panelMountedRef.current && contextQrSeqRef.current === seq) {
+        setContextQrError(formatApiError(failure, 'Could not generate attendance QR pass.'))
+      }
+    } finally {
+      contextQrLockRef.current = false
+      if (panelMountedRef.current) {
+        setContextQrBusy(false)
+      }
+    }
+  }
+
   if (selectedRecord) {
-    return <StudentAttendanceDetail record={selectedRecord} onBack={() => setSelectedRecord(null)} />
+    return (
+      <StudentAttendanceDetail
+        record={selectedRecord}
+        onBack={() => setSelectedRecord(null)}
+        onSubmittedQr={() => setRevision(value => value + 1)}
+      />
+    )
   }
 
   return (
@@ -265,9 +468,15 @@ export default function StudentAttendancePanel({
             </div>
           </section>
 
+          {contextQrError && (
+            <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">
+              {contextQrError}
+            </div>
+          )}
+
           <AttendanceQrView
-            title="Booking attendance QR"
-            description="Only confirmed and payment-settled bookings are eligible for QR attendance check-in."
+            title="Booking participant QR pass"
+            description="Only confirmed and payment-settled bookings are eligible for live attendance QR check-in."
             qrToken={contextQrState?.status === 'available' ? contextQrState.data : null}
             unavailableReason={
               contextEligibility.eligible
@@ -279,8 +488,16 @@ export default function StudentAttendancePanel({
                 : null
             }
             eligible={contextEligibility.eligible}
-            ineligibilityReason={contextEligibility.reason}
+            ineligibilityReason={
+              selectedBookingContext.bookingStatus === 'COMPLETED'
+                ? 'This booking is completed. Select its record in the table below to view your preserved attendance history.'
+                : contextEligibility.reason
+            }
             loading={contextEligibility.eligible && Boolean(selectedBookingContext.sessionId) && contextQrState === undefined}
+            onGenerate={() => void handleContextIssueQr(false)}
+            onRefresh={() => void handleContextIssueQr(true)}
+            actionBusy={contextQrBusy}
+            canMutate={contextEligibility.eligible && Boolean(selectedBookingContext.sessionId)}
           />
         </div>
       )}
@@ -288,9 +505,9 @@ export default function StudentAttendancePanel({
       {!selectedBookingContext && (
         <section className={panel + ' flex flex-wrap items-center justify-between gap-4 p-5'}>
           <div>
-            <h3 className="text-base font-semibold">Upcoming confirmed sessions & QR eligibility</h3>
+            <h3 className="text-base font-semibold">Confirmed sessions & QR check-in</h3>
             <p className="mt-1 text-sm text-slate-600">
-              Cancelled, rejected, expired or unpaid bookings are excluded from attendance QR check-in.
+              Cancelled, rejected, expired or unsettled bookings are excluded from live QR attendance. Historical records remain viewable after booking completion.
             </p>
           </div>
           {onViewBookings && (
@@ -300,6 +517,13 @@ export default function StudentAttendancePanel({
           )}
         </section>
       )}
+
+      <QrVerificationPanel
+        mode="student"
+        canVerify={!apiUnavailable}
+        apiUnavailable={apiUnavailable}
+        onVerified={() => setRevision(value => value + 1)}
+      />
 
       <Filters onSearch={value => setFilters(prev => ({ ...prev, search: value, page: 0 }))}>
         <SelectFilter
@@ -336,14 +560,17 @@ export default function StudentAttendancePanel({
           ]}
           empty={
             apiUnavailable
-              ? 'No attendance records can be loaded yet. Confirmed exposure sessions, QR tokens and check-in history will appear here once Developer 1 completes the Attendance APIs.'
+              ? 'No attendance records could be loaded from the current backend.'
               : 'No attendance records match these filters.'
           }
         >
           {!!records.length && records.map(item => {
-            const eligibility = item.eligibleForAttendance
-              ? isBookingEligibleForAttendance(item.bookingStatus, item.paymentStatus)
-              : { eligible: false, reason: item.ineligibilityReason }
+            const readEligibility = isBookingEligibleForAttendance(
+              item.bookingStatus,
+              item.paymentStatus,
+              undefined,
+              { allowCompletedRead: true },
+            )
             return (
               <tr key={item.id} className="hover:bg-slate-50">
                 <td className="min-w-44">
@@ -355,7 +582,13 @@ export default function StudentAttendancePanel({
                   {item.sessionStartAt ? dateTime(item.sessionStartAt) : item.sessionTitle ?? '—'}
                 </td>
                 <td className="font-mono text-xs font-semibold">{item.bookingReference}</td>
-                <td>{eligibility.eligible ? 'Eligible' : 'Ineligible'}</td>
+                <td>
+                  {item.bookingStatus === 'COMPLETED'
+                    ? 'Completed (History)'
+                    : item.eligibleForAttendance && readEligibility.eligible
+                      ? 'Eligible'
+                      : 'Ineligible'}
+                </td>
                 <td className="whitespace-nowrap">{item.checkInAt ? dateTime(item.checkInAt) : '—'}</td>
                 <td className="whitespace-nowrap">{item.checkOutAt ? dateTime(item.checkOutAt) : '—'}</td>
                 <td><Status value={item.attendanceStatus} /></td>

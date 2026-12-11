@@ -1,5 +1,5 @@
 import axios from 'axios'
-import { useEffect, useState } from 'react'
+import { lazy, useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import {
   Award, Bell, Building2, BriefcaseBusiness, CalendarCheck, ChevronDown, ChevronRight, ClipboardCheck,
@@ -7,24 +7,27 @@ import {
   QrCode, Settings, Star, Users, X,
 } from 'lucide-react'
 import { Link, NavLink, Navigate, useLocation, useNavigate } from 'react-router'
-import IndustryAssessmentPanel from '../../components/assessments/IndustryAssessmentPanel'
-import IndustryAttendancePanel from '../../components/attendance/IndustryAttendancePanel'
-import IndustryBookingPanel from '../../components/bookings/IndustryBookingPanel'
-import IndustryCertificatePanel from '../../components/certificates/IndustryCertificatePanel'
-import MessagingPanel from '../../components/messaging/MessagingPanel'
 import NotificationBell from '../../components/notifications/NotificationBell'
-import NotificationsPanel from '../../components/notifications/NotificationsPanel'
-import IndustryProjectPanel from '../../components/projects/IndustryProjectPanel'
-import RequestReviewPanel from '../../components/requests/RequestReviewPanel'
-import ReviewPanel from '../../components/reviews/ReviewPanel'
-import OrganizationSubscriptionPanel from '../../components/subscriptions/OrganizationSubscriptionPanel'
+import { RouteLoadGuard } from '../../components/RouteLoadGuard'
+
+const IndustryAssessmentPanel = lazy(() => import('../../components/assessments/IndustryAssessmentPanel'))
+const IndustryAttendancePanel = lazy(() => import('../../components/attendance/IndustryAttendancePanel'))
+const IndustryBookingPanel = lazy(() => import('../../components/bookings/IndustryBookingPanel'))
+const IndustryCertificatePanel = lazy(() => import('../../components/certificates/IndustryCertificatePanel'))
+const MessagingPanel = lazy(() => import('../../components/messaging/MessagingPanel'))
+const NotificationsPanel = lazy(() => import('../../components/notifications/NotificationsPanel'))
+const IndustryProjectPanel = lazy(() => import('../../components/projects/IndustryProjectPanel'))
+const RequestReviewPanel = lazy(() => import('../../components/requests/RequestReviewPanel'))
+const ReviewPanel = lazy(() => import('../../components/reviews/ReviewPanel'))
+const OrganizationSubscriptionPanel = lazy(() => import('../../components/subscriptions/OrganizationSubscriptionPanel'))
 import type { Booking } from '../../types/booking'
 import { authorized, homePortal, portalRoles } from '../../context/authSession'
 import { useAuth } from '../../context/useAuth'
 import { GoogleConnection } from '../../layouts/PortalShell'
 import { Filters, Loading, SelectFilter, Status, Table, button, field, panel, secondary } from '../admin/AdminComponents'
 import { dateTime, humanize, useAdminData } from '../admin/adminData'
-import IndustryOpportunitiesPanel from './IndustryOpportunitiesPanel'
+
+const IndustryOpportunitiesPanel = lazy(() => import('./IndustryOpportunitiesPanel'))
 
 const root = '/portals/industry'
 
@@ -417,6 +420,7 @@ function IndustryDashboardContent({ account }: { account: NonNullable<ReturnType
           canManageAssessments={canManageAssessments}
           canEvaluate
           canPublish={industryAdmin}
+          canLoadStaffDirectory={industryAdmin}
         />
       )
       break
@@ -519,7 +523,9 @@ function IndustryDashboardContent({ account }: { account: NonNullable<ReturnType
         {logoutError && <div className="mb-4 flex flex-wrap items-center gap-3" role="alert">
           <p>Server sign-out could not be confirmed.</p><button className={secondary} onClick={() => void signOut()}>Retry sign out</button>
         </div>}
-        {content}
+        <RouteLoadGuard compact label={`Loading ${section.title.toLowerCase()}…`}>
+          {content}
+        </RouteLoadGuard>
       </main>
     </div>
   </div>

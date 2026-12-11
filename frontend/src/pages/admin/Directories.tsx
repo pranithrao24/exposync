@@ -8,7 +8,7 @@ import {
 import type { Action } from './AdminComponents'
 import { dateTime, humanize, useAdminData } from './adminData'
 import type { Evidence, Organization, OrganizationDetails, Page, Person } from './adminData'
-import { documentTypes } from '../auth/AuthPages'
+import { documentTypes } from '../auth/authShared'
 
 const statuses = ['PENDING', 'VERIFIED', 'REJECTED', 'SUSPENDED']
 const accountStatuses = ['PENDING_VERIFICATION', 'ACTIVE', 'SUSPENDED', 'DISABLED']
