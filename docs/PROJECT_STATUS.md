@@ -415,7 +415,37 @@ The existing overall project completion percentage is unchanged.
 
 - API contract: `docs/PAYMENT_API_CONTRACT.md`
 - Isolated verification: `scripts/verify_v10_payments.py`
-- Development branch: `feature/backend` (uncommitted pending operator review)
+- Development branch: `feature/backend` (committed at `04c9232`)
+
+## Phase 5 - Attendance and QR Verification (Isolated Backend)
+
+### Stage-gating authorization
+
+- Operator-approved limited exception to `AGENTS.md` Rule 19 and `PROTOTYPE_SCOPE.md` release discipline applies exclusively to Phase 5 isolated backend development and verification while Stage 2.4 and Phase 2–4 live acceptance remain pending.
+- Live backend restart, live V8/V9/V10/V11 database migrations, and frontend edits were withheld under this authorization.
+
+### Backend implementation status
+
+- Preserved established lifecycle statuses (`EXPECTED`, `CHECKED_IN`, `CHECKED_OUT`, `VERIFIED`, `ABSENT`) and methods (`SESSION_QR`, `PARTICIPANT_QR`, `MANUAL`).
+- Cryptographically random opaque QR tokens (`AttendanceQrTokenService`, 32-byte `SecureRandom`, default 300s / configurable `[60..3600]s` TTL via `EXPOSYNC_ATTENDANCE_QR_TTL_SECONDS`) persisted exclusively as SHA-256 digests (`uq_attendance_qr_digest`) with bounded session timing windows (`EXPOSYNC_ATTENDANCE_EARLY_OPEN_MINUTES=30`, `EXPOSYNC_ATTENDANCE_LATE_CLOSE_MINUTES=60`).
+- Dual QR flows (`SESSION_QR` student submit with JWT-derived identity + `PARTICIPANT_QR` read-only `GET` metadata / `POST` issuance & industry scan verify, all with `Cache-Control: no-store`), attendance window lifecycle (`OPEN`, `CLOSED`, `FINALIZED`), audited manual marking/corrections (`attendance_audit_events` with student-side actor redaction), finalization guards (blocking premature finalization and sessions with unresolved `REQUESTED`/`APPROVED` bookings; preserving incomplete `CHECKED_IN` participants with `FINALIZATION_INCOMPLETE_CHECKIN` rather than auto-verifying; transitioning eligible `CONFIRMED -> COMPLETED` and `exposure_sessions.state -> COMPLETED` with seats & payment records untouched), and read-only college/department monitoring.
+- Flyway `V11__attendance_and_qr_verification.sql` adds `attendance_windows`, `attendance_qr_tokens`, `attendance_records`, and `attendance_audit_events`.
+- 19 API endpoints implemented across `/api/v1/student`, `/api/v1/college`, and `/api/v1/industry`.
+
+### Verification evidence
+
+- Maven automated tests: 191 passed (`0` failures, `0` errors, `0` skipped).
+- Backend JAR packaging (`backend/target/exposync-0.1.0.jar`): successful.
+- Disposable MySQL V10 backup, restoration, and record-content comparison: passed.
+- Isolated Flyway V11 migration and V10 record-content preservation: passed.
+- Confirmed `FREE` and settled `PAID` booking eligibility vs unsettled `PAID` rejection, `INDUSTRY_MENTOR` read-only / `INDUSTRY_SUPERVISOR` verify+manual / `INDUSTRY_ADMIN` finalization boundaries, and `FACULTY_COORDINATOR` department isolation: passed.
+- `SESSION_QR` and `PARTICIPANT_QR` issuance (`POST` vs read-only `GET`), cross-type token rejection (`400`), check-out before check-in rejection (`409`), session timing bounds & premature/unresolved finalization guards (`409`), SHA-256 digest-only DB storage, regeneration revocation, 2-thread concurrent check-in deduplication (`200` x 1, `409` x 1), expiry rejection, student privacy (`404`) & redacted audit actor labels, incomplete `CHECKED_IN` preservation, manual audit history, window closure, and finalization completion: passed.
+
+### Documentation and reproducibility
+
+- API contract: `docs/ATTENDANCE_API_CONTRACT.md`
+- Isolated verification: `scripts/verify_v11_attendance.py`
+- Development branch: `feature/backend` (committed after pre-commit security and verification review)
 
 Official verified project completion remains **36%** until live migrations and integrated browser acceptance pass.
 
