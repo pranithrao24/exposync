@@ -6,6 +6,7 @@ import {
   PanelLeftClose, QrCode, Settings, ShieldAlert, User, X,
 } from 'lucide-react'
 import { Link, NavLink, Navigate, useLocation, useNavigate } from 'react-router'
+import OpportunityCatalogPanel from '../../components/opportunities/OpportunityCatalogPanel'
 import { homePortal, portalRoles } from '../../context/authSession'
 import { useAuth } from '../../context/useAuth'
 import { GoogleConnection } from '../../layouts/PortalShell'
@@ -470,22 +471,9 @@ type ModuleSpec = {
 }
 
 const moduleSpecs: Record<
-  Exclude<StudentModuleKey, '' | 'profile' | 'settings'>,
+  Exclude<StudentModuleKey, '' | 'profile' | 'opportunities' | 'settings'>,
   ModuleSpec
 > = {
-  opportunities: {
-    heading: 'Industrial exposure opportunities',
-    summary:
-      'Browse scheduled programs across Industrial Visits, Practical Training, Professional Shadowing, Live Industry Projects and Supervised Equipment Usage.',
-    dependency: 'Pending Industry & Opportunity catalog endpoints from Developer 1.',
-    capabilities: [
-      'Filter by exposure type, date window and free or paid program status',
-      'Check department and prerequisite eligibility before requesting participation',
-      'Submit participation requests for college review and nomination',
-    ],
-    tableHeaders: ['Opportunity', 'Industry', 'Exposure type', 'Schedule', 'Eligibility'],
-    emptyMessage: 'No published industrial opportunities are available yet.',
-  },
   bookings: {
     heading: 'Participation requests & college bookings',
     summary:
@@ -695,6 +683,9 @@ function StudentDashboardContent({ account }: { account: AuthAccount }) {
       break
     case 'profile':
       content = <ProfilePanel account={account} result={dashboardState} />
+      break
+    case 'opportunities':
+      content = <OpportunityCatalogPanel audience="student" />
       break
     case 'settings':
       content = <AccountSettingsPanel account={account} collegeName={dashboardState.data?.collegeName ?? null} />

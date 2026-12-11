@@ -2,10 +2,11 @@ import axios from 'axios'
 import { useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import {
-  ArrowUpRight, Building2, ChevronDown, ChevronRight, ClipboardCheck, GraduationCap, LayoutDashboard,
-  LogOut, Menu, PanelLeftClose, Settings, Users, X,
+  ArrowUpRight, BriefcaseBusiness, Building2, ChevronDown, ChevronRight, ClipboardCheck, GraduationCap,
+  LayoutDashboard, LogOut, Menu, PanelLeftClose, Settings, Users, X,
 } from 'lucide-react'
 import { Link, NavLink, Navigate, useLocation, useNavigate } from 'react-router'
+import OpportunityCatalogPanel from '../../components/opportunities/OpportunityCatalogPanel'
 import { authorized, homePortal, portalRoles } from '../../context/authSession'
 import { useAuth } from '../../context/useAuth'
 import { GoogleConnection } from '../../layouts/PortalShell'
@@ -70,6 +71,7 @@ const allSections = [
   { key: 'coordinators', title: 'Faculty Coordinators', icon: Users, adminOnly: true },
   { key: 'students', title: 'Students', icon: GraduationCap },
   { key: 'verification', title: 'Student Verification', icon: ClipboardCheck },
+  { key: 'opportunities', title: 'Opportunities', icon: BriefcaseBusiness },
   { key: 'settings', title: 'Account Settings', icon: Settings },
 ]
 
@@ -690,6 +692,7 @@ function CollegeDashboardContent({ account }: { account: NonNullable<ReturnType<
     case 'coordinators': content = <CoordinatorPanel />; break
     case 'students': content = <StudentsPanel collegeAdmin={collegeAdmin} />; break
     case 'verification': content = <VerificationPanel />; break
+    case 'opportunities': content = <OpportunityCatalogPanel audience="college" />; break
     case 'settings': content = <AccountSettings overview={overviewResult.data} account={account} />; break
     default: content = <OverviewPanel overview={overviewResult.data} failed={overviewResult.failed} retry={overviewResult.retry} />
   }

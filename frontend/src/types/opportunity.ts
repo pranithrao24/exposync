@@ -53,6 +53,7 @@ export type OpportunitySession = {
 export type Opportunity = {
   id: number
   industryId: number
+  industryName?: string | null
   title: string
   exposureType: ExposureType
   description: string
@@ -65,7 +66,27 @@ export type Opportunity = {
   safetyNotes: string | null
   status: OpportunityStatus
   sessionCount: number
+  availableSessionsCount?: number | null
+  nextSessionStartAt?: string | null
   updatedAt: string
+}
+
+export type OpportunityDiscoveryFilters = {
+  search: string
+  exposureType: string
+  location: string
+  deliveryMode: string
+  pricingType: string
+  startDate: string
+  endDate: string
+  availability: string
+  page: number
+  size: number
+}
+
+export type OpportunityDetails = {
+  opportunity: Opportunity
+  sessions: OpportunitySession[]
 }
 
 export type OpportunityFormValues = {
