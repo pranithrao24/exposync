@@ -91,7 +91,7 @@ public class SecurityConfiguration {
                                 "/api/v1/auth/google/login/start", "/api/v1/auth/google/register/start").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/google/link/start").authenticated()
                         .requestMatchers("/api/v1/oauth2/authorization/**", "/api/v1/login/oauth2/code/**").permitAll()
-                        .requestMatchers("/api/v1/portals/student").hasRole("STUDENT")
+                        .requestMatchers("/api/v1/portals/student", "/api/v1/student/**").hasRole("STUDENT")
                         .requestMatchers("/api/v1/portals/college").hasAnyRole("COLLEGE_ADMIN", "FACULTY_COORDINATOR")
                         .requestMatchers("/api/v1/portals/industry").hasAnyRole("INDUSTRY_ADMIN", "INDUSTRY_SUPERVISOR", "INDUSTRY_MENTOR")
                         .requestMatchers("/api/v1/portals/admin", "/api/v1/admin/**", "/api/v1/verification/organizations/**").hasRole("PLATFORM_ADMIN")

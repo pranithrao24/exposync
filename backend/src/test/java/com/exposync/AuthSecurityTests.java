@@ -102,6 +102,21 @@ class AuthSecurityTests {
     }
 
     @Test
+    void studentDashboardRoutesRequireStudentRole() throws Exception {
+        for (String path : List.of("/api/v1/student/overview", "/api/v1/student/profile")) {
+            mvc.perform(get(path)).andExpect(status().isUnauthorized());
+            for (RoleCode role : List.of(RoleCode.COLLEGE_ADMIN, RoleCode.FACULTY_COORDINATOR,
+                    RoleCode.INDUSTRY_ADMIN, RoleCode.INDUSTRY_SUPERVISOR, RoleCode.INDUSTRY_MENTOR,
+                    RoleCode.PLATFORM_ADMIN)) {
+                when(auth.accessAccount("10", SESSION)).thenReturn(Optional.of(account(role)));
+                mvc.perform(get(path).header("Authorization", bearer())).andExpect(status().isForbidden());
+            }
+            when(auth.accessAccount("10", SESSION)).thenReturn(Optional.of(account(RoleCode.STUDENT)));
+            mvc.perform(get(path).header("Authorization", bearer())).andExpect(status().isNotFound());
+        }
+    }
+
+    @Test
     void collegeDashboardRoutesRequireACollegeRole() throws Exception {
         String path = "/api/v1/college/overview";
         mvc.perform(get(path)).andExpect(status().isUnauthorized());
