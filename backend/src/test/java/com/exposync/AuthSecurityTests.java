@@ -114,6 +114,18 @@ class AuthSecurityTests {
     }
 
     @Test
+    void industryDashboardRoutesRequireAnIndustryRole() throws Exception {
+        String path = "/api/v1/industry/overview";
+        mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        when(auth.accessAccount("10", SESSION)).thenReturn(Optional.of(account(RoleCode.STUDENT)));
+        mvc.perform(get(path).header("Authorization", bearer())).andExpect(status().isForbidden());
+        for (RoleCode role : List.of(RoleCode.INDUSTRY_ADMIN, RoleCode.INDUSTRY_SUPERVISOR, RoleCode.INDUSTRY_MENTOR)) {
+            when(auth.accessAccount("10", SESSION)).thenReturn(Optional.of(account(role)));
+            mvc.perform(get(path).header("Authorization", bearer())).andExpect(status().isNotFound());
+        }
+    }
+
+    @Test
     void authenticatedAccountReturnsOnlySafeAuthenticationMetadata() throws Exception {
         when(auth.accessAccount("10", SESSION)).thenReturn(Optional.of(
                 new AuthService.Account(10, 4L, List.of(RoleCode.STUDENT), true, false)));

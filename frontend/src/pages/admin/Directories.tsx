@@ -8,6 +8,7 @@ import {
 import type { Action } from './AdminComponents'
 import { dateTime, humanize, useAdminData } from './adminData'
 import type { Evidence, Organization, OrganizationDetails, Page, Person } from './adminData'
+import { documentTypes } from '../auth/AuthPages'
 
 const statuses = ['PENDING', 'VERIFIED', 'REJECTED', 'SUSPENDED']
 const accountStatuses = ['PENDING_VERIFICATION', 'ACTIVE', 'SUSPENDED', 'DISABLED']
@@ -62,12 +63,17 @@ function OrganizationDetail({ id, back, changed }: { id: number; back: () => voi
   const base = '/admin/organizations/' + id
   const result = useAdminData<OrganizationDetails>(base, revision)
   const details = result.data
+  const approvalReady = details && details.documents.length === (details.organization.kind === 'COLLEGE' ? 3 : 2)
+    && details.documents.every(document => document.accepted === true)
+    && details.representatives.some(person => person.emailVerified && person.status === 'PENDING_VERIFICATION')
 
   function decision(actionName: string, name: string) {
     setAction({
       title: humanize(actionName) + ' organization',
       description: actionName === 'SUSPEND' ? `Suspend ${name} and revoke its members’ active sessions.` : `Record this decision for ${name}.`,
-      run: reason => authorized('post', base + '/decision', { action: actionName, reason }),
+      run: reason => authorized('post', base + '/decision', {
+        action: actionName, reason, applicationRevision: details?.organization.applicationRevision,
+      }),
     })
   }
 
@@ -79,7 +85,7 @@ function OrganizationDetail({ id, back, changed }: { id: number; back: () => voi
       const url = URL.createObjectURL(file)
       const link = window.document.createElement('a')
       link.href = url
-      link.download = 'verification-' + document.id + '.png'
+      link.download = 'verification-' + document.id + (document.mediaType === 'application/pdf' ? '.pdf' : '.png')
       link.click()
       window.setTimeout(() => URL.revokeObjectURL(url), 1000)
     } catch {
@@ -101,7 +107,7 @@ function OrganizationDetail({ id, back, changed }: { id: number; back: () => voi
           </div>
           <div className="flex flex-wrap items-start gap-2">
             {details.organization.status === 'PENDING' && <>
-              <button className={secondary} onClick={() => decision('APPROVE', details.organization.name)}>Approve</button>
+              <button className={secondary} disabled={!approvalReady} onClick={() => decision('APPROVE', details.organization.name)}>Approve</button>
               <button className={secondary} onClick={() => decision('REJECT', details.organization.name)}>Reject</button>
             </>}
             {details.organization.status === 'VERIFIED' && <button className={secondary} onClick={() => decision('SUSPEND', details.organization.name)}>Suspend</button>}
@@ -116,6 +122,9 @@ function OrganizationDetail({ id, back, changed }: { id: number; back: () => voi
           </Table>
         </section>
         <section><h2 className="mb-3 font-semibold">Verification documents</h2>
+          {details.organization.status === 'PENDING' && !approvalReady && <p className="mb-3 text-sm text-slate-600">
+            Approval requires accepted documents and an email-verified representative.
+          </p>}
           {downloadError && <p role="alert" className="mb-2 text-rose-800">{downloadError}</p>}
           <Table headers={['Document', 'Review status', 'Actions']} empty="No documents are recorded for this organization.">
             {!!details.documents.length && details.documents.map(doc => <tr key={doc.id}>
@@ -137,6 +146,18 @@ function OrganizationDetail({ id, back, changed }: { id: number; back: () => voi
             <AttachEvidence college={details.organization.kind === 'COLLEGE'} path={base + '/documents'}
               completed={() => { setSaved(true); setRevision(x => x + 1); changed() }} />}
         </section>
+        {details.previousDocuments.length > 0 && <section>
+          <h2 className="mb-3 font-semibold">Previous evidence</h2>
+          <Table headers={['Submission', 'Document', 'Review status', 'Actions']} empty="No previous evidence.">
+            {details.previousDocuments.map(doc => <tr key={doc.id}>
+              <td>{doc.applicationRevision}</td><td>{humanize(doc.category)}</td>
+              <td><Status value={doc.accepted === null ? 'PENDING' : doc.accepted ? 'ACCEPTED' : 'REJECTED'} />
+                {doc.reviewReason && <p className="mt-1 max-w-56 break-words text-xs text-slate-600">{doc.reviewReason}</p>}</td>
+              <td><button className={secondary} onClick={() => void download(doc)} disabled={downloading !== null}>
+                <Download size={15} /> Download</button></td>
+            </tr>)}
+          </Table>
+        </section>}
       </div>}
     </Loading>
     {action && <ActionDialog action={action} close={() => setAction(null)} completed={() => {
@@ -156,19 +177,19 @@ function AttachEvidence({ college, path, completed }: { college: boolean; path: 
       await authorized('post', path, new FormData(event.currentTarget))
       completed()
     } catch {
-      setError('Upload failed. Use readable PNG or JPEG images up to 2 MB each.')
+      setError('Upload failed. Use readable PDF, JPG, JPEG or PNG files up to 2 MB each.')
       setBusy(false)
     }
   }
   return <form className={panel + ' mt-4 space-y-3 p-4'} onSubmit={event => void upload(event)}>
     <h3 className="font-semibold">Attach documents received from the applicant</h3>
-    <p className="text-sm text-slate-600">Use PNG or JPEG images, up to 2 MB each.</p>
+    <p className="text-sm text-slate-600">Use PDF, JPG, JPEG or PNG files up to 2 MB each.</p>
     {[
       ['institution', college ? 'Institutional recognition' : 'Business registration'],
       ...(college ? [['affiliation', 'Institutional affiliation']] : []),
       ['representative', 'Representative authorization'],
     ].map(([name, label]) => <label key={name} className="block text-sm font-medium">{label}
-      <input className={field + ' mt-1'} name={name} type="file" accept="image/png,image/jpeg" disabled={busy} required />
+      <input className={field + ' mt-1'} name={name} type="file" accept={documentTypes} disabled={busy} required />
     </label>)}
     {error && <p role="alert" className="text-sm text-rose-800">{error}</p>}
     <button className={secondary} disabled={busy}>{busy ? 'Uploading…' : 'Attach documents'}</button>

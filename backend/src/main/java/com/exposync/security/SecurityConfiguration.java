@@ -80,11 +80,14 @@ public class SecurityConfiguration {
                 .authorizeHttpRequests(rules -> rules
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/health", "/api/v1/health/db",
-                                "/api/v1/auth/colleges", "/api/v1/auth/google/status").permitAll()
+                                "/api/v1/auth/colleges", "/api/v1/auth/google/status", "/api/v1/auth/application").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register/*", "/api/v1/auth/login",
                                 "/api/v1/auth/refresh", "/api/v1/auth/logout",
                                 "/api/v1/auth/email/verify", "/api/v1/auth/email/resend",
                                 "/api/v1/auth/faculty-invitations/accept",
+                                "/api/v1/auth/industry-invitations/accept",
+                                "/api/v1/auth/application/login", "/api/v1/auth/application/submit",
+                                "/api/v1/auth/application/logout",
                                 "/api/v1/auth/google/login/start", "/api/v1/auth/google/register/start").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/google/link/start").authenticated()
                         .requestMatchers("/api/v1/oauth2/authorization/**", "/api/v1/login/oauth2/code/**").permitAll()
@@ -93,6 +96,7 @@ public class SecurityConfiguration {
                         .requestMatchers("/api/v1/portals/industry").hasAnyRole("INDUSTRY_ADMIN", "INDUSTRY_SUPERVISOR", "INDUSTRY_MENTOR")
                         .requestMatchers("/api/v1/portals/admin", "/api/v1/admin/**", "/api/v1/verification/organizations/**").hasRole("PLATFORM_ADMIN")
                         .requestMatchers("/api/v1/college/**").hasAnyRole("COLLEGE_ADMIN", "FACULTY_COORDINATOR")
+                        .requestMatchers("/api/v1/industry/**").hasAnyRole("INDUSTRY_ADMIN", "INDUSTRY_SUPERVISOR", "INDUSTRY_MENTOR")
                         .requestMatchers("/api/v1/verification/students/**").hasAnyRole("COLLEGE_ADMIN", "FACULTY_COORDINATOR")
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/me").authenticated()
                         .anyRequest().denyAll());

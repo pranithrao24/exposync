@@ -38,26 +38,28 @@ public class AuthService {
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Optional<Session> login(String email, String password) {
+        return passwordUserId(email, password).flatMap(this::lockAndLoadAccount).map(this::createSession);
+    }
+
+    Optional<Long> passwordUserId(String email, String password) {
         var candidate = jdbc.sql("SELECT id, password_hash FROM users WHERE email_normalized = ?")
                 .param(IdentityAccounts.normalize(email))
                 .query((row, n) -> new Credentials(row.getLong("id"), row.getString("password_hash"))).optional();
         String stored = candidate.map(Credentials::hash).orElse(null);
         boolean passwordValid = IdentityAccounts.validPassword(password);
         boolean matches = passwords.matches(passwordValid ? password : "", stored == null ? dummyHash : stored);
-        if (!passwordValid || stored == null || !matches) return Optional.empty();
-
-        long userId = candidate.orElseThrow().id();
-        var account = lockAndLoadAccount(userId);
-        if (account.isEmpty()) return Optional.empty();
-        return Optional.of(createSession(account.get()));
+        return passwordValid && stored != null && matches ? candidate.map(Credentials::id) : Optional.empty();
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Optional<Session> loginWithGoogle(String subject) {
+        return googleUserId(subject).flatMap(this::lockAndLoadAccount).map(this::createSession);
+    }
+
+    Optional<Long> googleUserId(String subject) {
         if (subject == null || !subject.matches("[A-Za-z0-9._~-]{1,255}")) return Optional.empty();
         return jdbc.sql("SELECT id FROM users WHERE google_subject = ? AND email_verified_at IS NOT NULL")
-                .param(subject).query(Long.class).optional()
-                .flatMap(this::lockAndLoadAccount).map(this::createSession);
+                .param(subject).query(Long.class).optional();
     }
 
     public boolean reauthenticateForGoogleLink(String subject, String sessionId, String password) {
@@ -148,12 +150,29 @@ public class AuthService {
                     ON fc.user_id = u.id AND fc.college_id = o.id AND fc.is_active = TRUE
                 LEFT JOIN college_departments fd
                     ON fd.id = fc.department_id AND fd.college_id = o.id AND fd.is_active = TRUE
+                LEFT JOIN industry_staff industry_membership
+                    ON industry_membership.industry_id = o.id AND industry_membership.user_id = u.id
+                        AND industry_membership.role_code = r.code
                 WHERE u.id = ? AND u.status = 'ACTIVE' AND u.email_verified_at IS NOT NULL
-                AND ((r.code = 'PLATFORM_ADMIN' AND a.user_id IS NULL)
-                     OR (a.verified_at IS NOT NULL AND o.verified_at IS NOT NULL AND o.suspended_at IS NULL
-                         AND ((o.kind = 'COLLEGE' AND (r.code IN ('STUDENT','COLLEGE_ADMIN')
-                                  OR (r.code = 'FACULTY_COORDINATOR' AND fd.id IS NOT NULL)))
-                              OR (o.kind = 'INDUSTRY' AND r.code IN ('INDUSTRY_ADMIN','INDUSTRY_SUPERVISOR','INDUSTRY_MENTOR')))))
+                AND (
+                    (r.code = 'PLATFORM_ADMIN' AND a.user_id IS NULL)
+                    OR (
+                        a.verified_at IS NOT NULL AND o.verified_at IS NOT NULL AND o.suspended_at IS NULL
+                        AND (
+                            (o.kind = 'COLLEGE' AND (
+                                r.code IN ('STUDENT','COLLEGE_ADMIN')
+                                OR (r.code = 'FACULTY_COORDINATOR' AND fd.id IS NOT NULL)
+                            ))
+                            OR (
+                                o.kind = 'INDUSTRY' AND (
+                                    r.code = 'INDUSTRY_ADMIN'
+                                    OR (r.code IN ('INDUSTRY_SUPERVISOR','INDUSTRY_MENTOR')
+                                        AND industry_membership.is_active = TRUE)
+                                )
+                            )
+                        )
+                    )
+                )
                 ORDER BY r.code
                 """).param(userId).query((row, n) -> new Account(row.getLong("id"),
                 row.getObject("organization_id", Long.class), List.of(RoleCode.valueOf(row.getString("code"))),

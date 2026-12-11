@@ -1,6 +1,6 @@
 # ExpoSync relational database architecture
 
-V1 implements **users**, **roles** and **user_roles**. V2 adds **organizations**, **account_registrations**, **auth_sessions** and **auth_refresh_tokens**. V3 adds **email_verification_tokens**. V4 adds Platform Admin organization status, evidence and audit records. V5 adds application revisions and evidence media types. V6 adds the College dashboard's profiles, departments, student metadata, faculty coordinator invitations/assignments, student review history and college audit events. Flyway manages its schema history table. V1–V6 have been applied and verified on the live database after a protected backup was restored to a disposable database. See [Authentication](AUTHENTICATION.md), [Platform Admin](PLATFORM_ADMIN.md) and [College dashboard](COLLEGE_DASHBOARD.md) for implemented workflows and migration boundaries.
+V1 implements **users**, **roles** and **user_roles**. V2 adds **organizations**, **account_registrations**, **auth_sessions** and **auth_refresh_tokens**. V3 adds **email_verification_tokens**. V4 adds Platform Admin organization status, evidence and audit records. V5 adds application revisions and evidence media types. V6 adds the College dashboard's profiles, departments, student metadata, faculty coordinator invitations/assignments, student review history and college audit events. V7 adds Industry profiles, supervisor/mentor memberships and invitations, and Industry audit events. Operator-supplied live Flyway history confirms V1–V7 succeeded. The protected pre-V7 backup was restored into a separate disposable instance; all 36 live post-migration aggregate values matched the restored source values. V7 reports one Industry profile for one Industry organization with no missing profile; the new Industry staff, invitation and audit tables currently contain zero rows. Industry UI acceptance remains unverified: the operator reports a foreground Spring/Maven process, but the latest terminal listener/health output shows no 8080 listener and unavailable health; agent/browser probes also show connection refusal/HTTP 502 and the shared browser at login. The backend bind address and Vite proxy target both use `127.0.0.1`; no address mismatch is evidenced. See [Authentication](AUTHENTICATION.md), [Platform Admin](PLATFORM_ADMIN.md), [College dashboard](COLLEGE_DASHBOARD.md) and [Industry dashboard](INDUSTRY_DASHBOARD.md) for implemented workflows and migration boundaries.
 
 ## Conventions and ownership
 
@@ -68,6 +68,19 @@ V6 adds the following college-scoped data:
 
 V6 adds a unique `(organization_id, user_id)` key to `account_registrations` to support the tenant-safe composite references. It backfills profile rows without changing existing organization identity, verification status, student identity or account registration decisions. College Admin management operations are authorized server-side; Faculty Coordinator access is limited to the active assigned department. The migration and data-preservation behavior passed isolated and live MySQL acceptance after protected backup restoration; V1–V6 are successful in live Flyway history.
 
+## Implemented Industry operations
+
+V7 adds the following Industry-scoped data:
+
+| Entity | Stage 2.3 additions |
+|---|---|
+| `industry_profiles` | One profile per Industry organization with editable type, description, address and contact fields. Organization identity and verification remain Platform Admin-controlled. Existing Industry organizations are backfilled. |
+| `industry_staff` | Industry-scoped active status for supervisor and mentor memberships, tied to the same-Industry account registration and existing role catalog. Existing supervisor/mentor role assignments are backfilled. |
+| `industry_staff_invitations` | Single-use invitation token digests, expiry, acceptance/revocation state, invitee and Industry Admin actor. Invitees establish their own password; no default credential is stored. |
+| `industry_audit_events` | Industry-scoped history of profile, staff and invitation administration. |
+
+Backend authorization derives Industry scope from persisted registration and organization records. Industry Admins manage staff; active supervisors/mentors receive only their permitted Industry portal access. V7 passed disposable MySQL migration/restore and API/browser acceptance and is applied live with Flyway success. The live backfill yielded one Industry profile and no missing Industry profiles; no pre-existing staff memberships required backfill in the current data. On 11 December 2026, application health, database readiness, Google OAuth status and the Vite health proxy returned HTTP 200; protected auth, Industry, Platform Admin and College API requests returned HTTP 401 without a session. The integrated browser remains at login despite the operator confirming sign-in, so authenticated live dashboard acceptance remains pending.
+
 ## Planned institutions and onboarding
 
 | Planned entity/workflow | Foreign keys and cardinality | Additional uniqueness, checks or indexes |
@@ -80,7 +93,7 @@ V6 adds a unique `(organization_id, user_id)` key to `account_registrations` to 
 | organization_memberships | FK user_id, organization_id, role_id and granted_by_user_id. Many roles across institutions per user. | Unique (organization_id, user_id, role_id), index (user_id, state), and expiry/revocation checks. Scoped roles must match institution kind. |
 | students | Student profile metadata is implemented in `college_student_profiles`, keyed by user_id and bound to the registration and optional department. | V6 supports a unique college roll number. The separate student-verification history design below remains planned; the prototype uses `college_student_verification_reviews`. |
 | student_verifications | Prototype decisions are implemented in `college_student_verification_reviews`; registration state remains on `account_registrations` and `users`. | V6 review rows are append-only and college-scoped with rejection reason. Future membership-based workflow states remain planned. |
-| faculty_coordinators, industry_supervisors, industry_mentors | College coordinator assignment is implemented in `college_faculty_coordinators`; industry supervisor/mentor membership remains planned. | Coordinator user, college and department consistency is enforced with foreign keys. |
+| faculty_coordinators, industry_supervisors, industry_mentors | College coordinator assignment is implemented in `college_faculty_coordinators`; Industry supervisor/mentor membership is implemented in `industry_staff` by V7. | Coordinator user, college and department consistency is enforced with foreign keys. |
 | Organization evidence revisions | Future extension of organization_verification_documents for multiple revisions. | A private storage key, checksum and retention controls may be added for managed object storage. |
 | college_onboarding_requests | FK college_id, requested_by_user_id and optional reviewed_by_user_id. Many requests over time. | Index (college_id, state, submitted_at). A unique generated nullable key limits each college to one open request. |
 

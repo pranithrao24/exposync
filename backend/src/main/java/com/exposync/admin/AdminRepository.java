@@ -19,7 +19,7 @@ public class AdminRepository {
                  WHEN o.verified_at IS NOT NULL THEN 'VERIFIED' ELSE 'PENDING' END
             """;
     private static final String ORGANIZATION = """
-            SELECT o.id, o.name, o.kind, %s AS status, o.verified_at,
+            SELECT o.id, o.name, o.kind, %s AS status, o.verified_at, o.application_revision,
                    (SELECT COUNT(DISTINCT a.user_id) FROM account_registrations a
                     JOIN user_roles ur ON ur.user_id=a.user_id JOIN roles r ON r.id=ur.role_id
                     WHERE a.organization_id=o.id AND r.code='STUDENT') AS student_count,
@@ -110,11 +110,48 @@ public class AdminRepository {
         return jdbc.sql(PEOPLE + PEOPLE_FROM + " WHERE u.id=?").param(id).query(Person.class).optional();
     }
 
-    List<Document> documents(long organization) {
+    List<Document> documents(long organization, int revision) {
         return jdbc.sql("""
-                SELECT id, category, created_at, accepted, reviewed_at, review_reason
-                FROM organization_verification_documents WHERE organization_id=? ORDER BY category
-                """).param(organization).query(Document.class).list();
+                SELECT id, category, created_at, accepted, reviewed_at, review_reason, media_type, application_revision
+                FROM organization_verification_documents WHERE organization_id=? AND application_revision=?
+                ORDER BY category
+                """).params(organization, revision).query(Document.class).list();
+    }
+
+    List<Document> previousDocuments(long organization, int revision) {
+        return jdbc.sql("""
+                SELECT id, category, created_at, accepted, reviewed_at, review_reason, media_type, application_revision
+                FROM organization_verification_documents WHERE organization_id=? AND application_revision<?
+                ORDER BY application_revision DESC, category
+                """).params(organization, revision).query(Document.class).list();
+    }
+
+    Optional<Application> application(long user) {
+        return jdbc.sql("""
+                SELECT o.id AS organization_id, o.kind, o.name AS organization_name, a.display_name,
+                       %s AS status, o.application_revision
+                FROM account_registrations a JOIN organizations o ON o.id=a.organization_id JOIN users u ON u.id=a.user_id
+                WHERE u.id=? AND u.status='PENDING_VERIFICATION' AND u.email_verified_at IS NOT NULL
+                  AND a.verified_at IS NULL AND o.verified_at IS NULL AND o.suspended_at IS NULL
+                  AND %s
+                """.formatted(STATUS, ROLE_TEST.formatted(
+                "CASE o.kind WHEN 'COLLEGE' THEN 'COLLEGE_ADMIN' ELSE 'INDUSTRY_ADMIN' END")))
+                .param(user).query(Application.class).optional();
+    }
+
+    List<String> rejectionReasons(long organization) {
+        return jdbc.sql("""
+                SELECT reason FROM admin_audit_events
+                WHERE target_type='ORGANIZATION' AND target_id=? AND action='ORGANIZATION_REJECT'
+                ORDER BY id DESC
+                """).param(organization).query(String.class).list();
+    }
+
+    void reviseApplication(long organization, long applicant, String organizationName, String displayName, int revision) {
+        jdbc.sql("UPDATE organizations SET name=?, rejected_at=NULL, application_revision=? WHERE id=?")
+                .params(organizationName, revision, organization).update();
+        jdbc.sql("UPDATE account_registrations SET display_name=? WHERE user_id=? AND organization_id=?")
+                .params(displayName, applicant, organization).update();
     }
 
     Page<Audit> audit(int page, int size) {
@@ -155,24 +192,34 @@ public class AdminRepository {
                 """).params(actor, action, type, target, outcome, reason).update();
     }
 
-    void attachEvidence(long organization, long actor, VerificationEvidence.Document document) {
+    void attachEvidence(long organization, long actor, VerificationEvidence.Document document, int revision) {
         jdbc.sql("""
-                INSERT INTO organization_verification_documents (organization_id, uploaded_by, category, content)
-                VALUES (?, ?, ?, ?)
-                """).params(organization, actor, document.category(), document.content()).update();
+                INSERT INTO organization_verification_documents
+                    (organization_id, uploaded_by, category, content, media_type, application_revision)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """).params(organization, actor, document.category(), document.content(), document.mediaType(), revision).update();
     }
 
-    Optional<byte[]> documentContent(long organization, long document) {
-        return jdbc.sql("SELECT content FROM organization_verification_documents WHERE organization_id=? AND id=?")
-                .params(organization, document).query((row, index) -> row.getBytes(1)).optional();
+    void carryForwardEvidence(long organization, long document, int revision) {
+        jdbc.sql("""
+                INSERT INTO organization_verification_documents
+                    (organization_id, uploaded_by, category, content, media_type, application_revision)
+                SELECT organization_id, uploaded_by, category, content, media_type, ?
+                FROM organization_verification_documents WHERE organization_id=? AND id=?
+                """).params(revision, organization, document).update();
     }
 
-    boolean reviewDocument(long organization, long document, long actor, boolean accepted, String reason) {
+    Optional<DocumentContent> documentContent(long organization, long document) {
+        return jdbc.sql("SELECT content, media_type FROM organization_verification_documents WHERE organization_id=? AND id=?")
+                .params(organization, document).query((row, index) -> new DocumentContent(row.getBytes(1), row.getString(2))).optional();
+    }
+
+    boolean reviewDocument(long organization, long document, long actor, boolean accepted, String reason, int revision) {
         return jdbc.sql("""
                 UPDATE organization_verification_documents
                 SET accepted=?, reviewed_at=UTC_TIMESTAMP(6), reviewed_by=?, review_reason=?
-                WHERE organization_id=? AND id=?
-                """).params(accepted, actor, reason, organization, document).update() == 1;
+                WHERE organization_id=? AND id=? AND application_revision=?
+                """).params(accepted, actor, reason, organization, document, revision).update() == 1;
     }
 
     boolean lockOrganization(long id) {

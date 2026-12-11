@@ -19,6 +19,8 @@ export default function GoogleCallbackPage() {
   const result = query.get('result')
   const reason = query.get('reason') ?? ''
 
+  if (result === 'application') return <Navigate to="/application" replace />
+
   if (result === 'success') {
     if (loading) return <p role="status" className="p-8">Completing sign-in…</p>
     if (account) return <Navigate to={`/portals/${homePortal(account.roles)}`} replace />

@@ -8,13 +8,14 @@ import { api } from '../../services/api'
 
 export const field = 'mt-1 w-full rounded border border-slate-300 bg-white px-3 py-2 text-slate-900'
 export const action = 'rounded bg-teal-700 px-4 py-2 font-semibold text-white hover:bg-teal-800 disabled:opacity-50'
+export const documentTypes = '.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png'
 const types = ['student', 'college', 'industry'] as const
 type Kind = typeof types[number]
 type College = { id: number; name: string }
 type GoogleStatus = { enabled: boolean; browserOrigin: string }
 type GoogleAvailability = { loading: boolean; status: GoogleStatus | null }
 
-function useGoogleAvailability(): GoogleAvailability {
+export function useGoogleAvailability(): GoogleAvailability {
   const [availability, setAvailability] = useState<GoogleAvailability>({ loading: true, status: null })
   useEffect(() => {
     const controller = new AbortController()
@@ -26,7 +27,7 @@ function useGoogleAvailability(): GoogleAvailability {
   return availability
 }
 
-async function beginGoogleFlow(path: string, body?: object) {
+export async function beginGoogleFlow(path: string, body?: object) {
   const { data } = await api.post<{ authorizationUrl: string }>(path, body ?? {})
   const target = new URL(data.authorizationUrl, window.location.origin)
   if (target.origin !== window.location.origin
@@ -45,7 +46,7 @@ function withEvidence(details: object, fields: FormData, kind: Kind) {
   for (const name of documents) {
     const file = fields.get(name)
     if (!(file instanceof File) || file.size === 0 || file.size > 2 * 1024 * 1024) {
-      throw new Error('Select an image up to 2 MB for every required document.')
+      throw new Error('Select a PDF, JPG, JPEG or PNG up to 2 MB for every required document.')
     }
     evidence.append(name, file)
   }
@@ -129,6 +130,7 @@ export function LoginPage() {
         <GoogleAvailabilityMessage availability={google} />
       </div>
       <p className="mt-5"><Link className="text-teal-800 underline" to="/register">Create an account</Link></p>
+      <p className="mt-3"><Link className="text-teal-800 underline" to="/application">Review or update an organization application</Link></p>
       <p className="mt-3"><Link className="text-teal-800 underline" to="/verify-email">Resend verification email</Link></p>
     </AuthLayout>
   )
@@ -220,15 +222,15 @@ export function RegistrationPage() {
           </label> : <label className="block">Organization name<input className={field} name="organizationName" autoComplete="organization" maxLength={160} required /></label>}
           {kind !== 'student' && <fieldset className="space-y-3 rounded-lg border border-slate-200 p-4">
             <legend className="px-1 font-semibold">Verification documents</legend>
-            <p className="text-sm text-slate-600">Upload clear PNG or JPEG images, up to 2 MB each. Only authorized reviewers can access them.</p>
+            <p className="text-sm text-slate-600">Upload PDF, JPG, JPEG or PNG files up to 2 MB each. Only authorized reviewers can access them.</p>
             <label className="block">{kind === 'college' ? 'Institutional recognition' : 'Business registration'}
-              <input key={kind} className={field} name="institution" type="file" accept="image/png,image/jpeg" required />
+              <input key={kind} className={field} name="institution" type="file" accept={documentTypes} required />
             </label>
             {kind === 'college' && <label className="block">Institutional affiliation
-              <input className={field} name="affiliation" type="file" accept="image/png,image/jpeg" required />
+              <input className={field} name="affiliation" type="file" accept={documentTypes} required />
             </label>}
             <label className="block">Representative authorization
-              <input className={field} name="representative" type="file" accept="image/png,image/jpeg" required />
+              <input className={field} name="representative" type="file" accept={documentTypes} required />
             </label>
           </fieldset>}
           {error && <p role="alert" className="text-red-700">{error}</p>}

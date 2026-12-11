@@ -91,7 +91,10 @@ public class AuthController {
     ResponseEntity<?> login(@Valid @RequestBody Login body, HttpServletRequest request) {
         requireAuthHeader(request);
         recordAttempt("login:" + request.getRemoteAddr());
-        return auth.login(body.email(), body.password()).<ResponseEntity<?>>map(this::sessionResponse)
+        return auth.login(body.email(), body.password()).<ResponseEntity<?>>map(session -> {
+                    ApplicantSession.clear(request);
+                    return sessionResponse(session);
+                })
                 .orElseGet(() -> ResponseEntity.status(HttpStatus.UNAUTHORIZED).cacheControl(CacheControl.noStore())
                         .body(Map.of("message", "Invalid credentials or account awaiting verification.")));
     }
@@ -108,6 +111,7 @@ public class AuthController {
     @PostMapping("/logout")
     ResponseEntity<Void> logout(@CookieValue(name = COOKIE, required = false) String token, HttpServletRequest request) {
         requireAuthHeader(request);
+        ApplicantSession.clear(request);
         auth.logout(token);
         return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, cookies.clearRefresh().toString())
                 .cacheControl(CacheControl.noStore()).build();

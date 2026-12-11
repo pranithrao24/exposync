@@ -15,7 +15,7 @@ An organization suspension preserves its approval date and member account status
 3. Download the evidence and verify it against the applicable official records. Record a reason for each acceptance or rejection. Approval requires acceptance of every required document and an email-verified pending representative. The decision activates the representative and verifies their organization and registration in one transaction. Rejection requires a reason and leaves the original account and submission available for review.
 4. Audit logs record the actor ID, action, target, UTC timestamp, outcome and reason for recorded reviews and decisions. Successful downloads are also recorded. Audit rows have no update or delete API. Preexisting organizations keep their approval state and have evidence and audit history only when actually recorded.
 
-Evidence accepts PNG or JPEG images up to 2 MB per file and 12 megapixels. The server identifies and decodes image content and saves normalized PNG bytes. The normalized copy must also fit within 2 MB. A download is scoped to its parent organization and returns a private, no-store attachment for an authenticated administrator. The application does not publish file paths, original file names or permanent download URLs. Google uploads remain in the bounded-duration OAuth intent until registration completes.
+Evidence accepts PNG or JPEG images up to 2 MB per file and 12 megapixels, and readable PDFs up to 2 MB. The server identifies and decodes image content and saves normalized PNG bytes. The normalized copy must also fit within 2 MB. PDF handling performs basic structural checks and rejects encrypted, interactive, embedded-file and oversized-page-count documents; it does not inspect the truth of claims or provide advanced document analysis. A download is scoped to its parent organization and returns a private, no-store attachment for an authenticated administrator. The application does not publish file paths, original file names or permanent download URLs. Google uploads remain in the bounded-duration OAuth intent until registration completes.
 
 ## API
 
@@ -28,7 +28,7 @@ All paths below start with `/api/v1`. Directory and audit pagination accepts zer
 | GET `/admin/organizations/{id}` | Organization, representative and evidence review metadata |
 | POST `/admin/organizations/{id}/decision` | `APPROVE`, `REJECT`, `SUSPEND` or `REACTIVATE` with a reason |
 | POST `/admin/organizations/{id}/documents` | Attach multipart evidence to a pending application with no attached evidence |
-| GET `/admin/organizations/{id}/documents/{documentId}` | Download the private, normalized PNG |
+| GET `/admin/organizations/{id}/documents/{documentId}` | Download the private normalized PNG or accepted PDF |
 | POST `/admin/organizations/{id}/documents/{documentId}/review` | Record `accepted` and review `reason` |
 | GET `/admin/users` | Directory with optional `role`, `status` and `search` |
 | GET `/admin/users/{id}` | Account status, roles, institution and email/Google verification flags |
@@ -41,7 +41,7 @@ Multipart password and Google organization registrations use their existing endp
 
 ## Database
 
-Flyway V4 adds organization rejection and suspension timestamps and a directory index. It adds the private `organization_verification_documents` and `admin_audit_events` tables. The migration leaves V1?V3 intact and adds no historical documents, actors or audit events.
+Flyway V4 adds organization rejection and suspension timestamps and a directory index. It adds the private `organization_verification_documents` and `admin_audit_events` tables. V5 adds application revision and evidence media-type columns to support the current working-tree evidence representation. Both migrations leave earlier identity migrations intact and add no fabricated historical documents or audit events. The current admin repository expects the V5 columns; a V4-only schema is not sufficient for this working tree.
 
 ## Test and manual acceptance
 
@@ -56,7 +56,7 @@ node --test scripts/test-google-linking.cjs
 
 The separate Google linking fixture uses a running Vite server. The disposable test serves the production build through its own preview server and exercises the same-origin API through it.
 
-For live acceptance, first authorize the V4 deployment to your existing ExpoSync schema and a backend restart. After the prior backend has been stopped with approval, run the existing private startup command if Gmail and Google are authorized.
+For live acceptance, verify the existing Flyway history and backup/restore first. The current working tree contains V4 and V5, and both are required by the current admin repository; do not assume the live database has either migration. Obtain explicit approval for the migration and backend service window. After the prior backend has been stopped with approval, run the existing private startup command if Gmail and Google are authorized.
 
 ```powershell
 Set-Location 'C:\Users\sajeed\OneDrive\Documents\expo'
@@ -70,4 +70,4 @@ Set-Location 'C:\Users\sajeed\OneDrive\Documents\expo'
 
 ## Limitations
 
-This stage supports normalized image evidence. PDF, automated validation of official records, applicant amendments after rejection, file replacement, and configurable retention are outside this stage. Enforce deployment-appropriate access controls and retention for database backups. Evidence review requires a human decision. No opportunity, booking, or College dashboard features are part of this stage.
+Automated validation of official records, advanced PDF inspection, complex evidence versioning, rejected-application resubmission workflows, file replacement and configurable retention are outside the required scope of this stage. Enforce deployment-appropriate access controls and retention for database backups. Evidence review requires a human decision. No opportunity, booking, or College dashboard features are part of this stage.

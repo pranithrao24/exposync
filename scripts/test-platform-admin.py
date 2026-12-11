@@ -21,6 +21,7 @@ MYSQL = Path(os.environ.get("EXPOSYNC_TEST_MYSQL_BIN", r"C:\Program Files\MySQL\
 WORK = ROOT / ".cache" / ("platform-admin-test-" + secrets.token_hex(6))
 PASSWORD = secrets.token_urlsafe(24)
 COORDINATOR_PASSWORD = secrets.token_urlsafe(24)
+INDUSTRY_STAFF_PASSWORD = secrets.token_urlsafe(24)
 SCHEMA = "platform_admin_fixture"
 
 
@@ -248,7 +249,8 @@ def main():
         app = start(3)
         wait_for(lambda: request("/health/db", 200), app)
         fixture_sql("INSERT INTO organizations (id,kind,name,verified_at) VALUES "
-                    "(1,'COLLEGE','Existing College',UTC_TIMESTAMP()),(2,'COLLEGE','Other College',UTC_TIMESTAMP());")
+                    "(1,'COLLEGE','Existing College',UTC_TIMESTAMP()),(2,'COLLEGE','Other College',UTC_TIMESTAMP()),"
+                    "(3,'INDUSTRY','Existing Industry',UTC_TIMESTAMP()),(4,'INDUSTRY','Other Industry',UTC_TIMESTAMP());")
         legacy_rows = "SELECT id,kind,name,verified_at,verified_by FROM organizations ORDER BY id; SELECT * FROM roles ORDER BY id;"
         before_upgrade = fixture_sql(legacy_rows)
         stop(app)
@@ -289,18 +291,76 @@ def main():
         assert fixture_sql(legacy_rows) == before_upgrade
         assert fixture_sql(legacy_evidence) == evidence_before
         assert fixture_sql("SELECT CONCAT(media_type,':',application_revision) FROM organization_verification_documents") == "image/png:1"
+        fixture_sql("""
+            INSERT INTO user_roles (user_id, role_id)
+            SELECT u.id, r.id FROM users u JOIN roles r ON r.code = 'INDUSTRY_SUPERVISOR'
+            WHERE u.email_normalized = 'legacy@example.test';
+            INSERT INTO account_registrations
+                (user_id, organization_id, display_name, verified_at)
+            SELECT id, 3, 'Legacy Industry Supervisor', UTC_TIMESTAMP(6)
+            FROM users WHERE email_normalized = 'legacy@example.test';
+        """)
+        v6_integrity = (
+            "SELECT COUNT(*) FROM users; "
+            "SELECT COUNT(*) FROM organizations; "
+            "SELECT COUNT(*) FROM account_registrations; "
+            "SELECT COUNT(*) FROM user_roles; "
+            "SELECT GROUP_CONCAT(CONCAT(r.code,':',counts.role_count) ORDER BY r.code) "
+            "FROM roles r LEFT JOIN (SELECT role_id, COUNT(*) AS role_count FROM user_roles GROUP BY role_id) counts "
+            "ON counts.role_id=r.id; "
+            "SELECT COUNT(*) FROM account_registrations WHERE organization_id IN (3,4);"
+        )
+        v6_before = fixture_sql(v6_integrity)
+        stop(app)
+        v7_backup = WORK / "pre-v7.sql"
+        subprocess.run([MYSQL / "mysqldump.exe", *local_mysql, "--single-transaction", "--quick",
+                        "--no-tablespaces", "--set-gtid-purged=OFF", "--triggers",
+                        f"--result-file={v7_backup}", SCHEMA], check=True, timeout=30)
+        if not v7_backup.is_file() or v7_backup.stat().st_size == 0:
+            raise RuntimeError("The V6 fixture backup is empty.")
+        v7_restore = SCHEMA + "_v7_restore"
+        sql(db_port, f"CREATE DATABASE {v7_restore}")
+        with v7_backup.open("rb") as dump:
+            subprocess.run([MYSQL / "mysql.exe", *local_mysql, v7_restore], stdin=dump, check=True, timeout=30)
+        assert sql(db_port, f"USE {v7_restore}; {v6_integrity}") == v6_before
+        assert sql(db_port, f"USE {v7_restore}; SELECT MAX(version) FROM flyway_schema_history WHERE success=1") == "6"
+        app = start(7)
+        wait_for(lambda: request("/health/db", 200), app)
+        assert fixture_sql("SELECT GROUP_CONCAT(version ORDER BY installed_rank) FROM flyway_schema_history WHERE success=1") == "1,2,3,4,5,6,7"
+        assert fixture_sql(legacy_rows) == before_upgrade
+        assert fixture_sql(legacy_evidence) == evidence_before
+        assert fixture_sql("SELECT COUNT(*) FROM industry_profiles") == "2"
+        assert fixture_sql("SELECT CONCAT(industry_id,':',role_code,':',is_active) FROM industry_staff") == "3:INDUSTRY_SUPERVISOR:1"
 
-        def login(name, expected=200, source="127.0.0.1"):
+        def login(name, expected=200, source=None):
+            source = source or {
+                "industry": "127.0.0.4", "industry-other": "127.0.0.5",
+                "legacy": "127.0.0.6", "industry-staff": "127.0.0.7",
+                "browser-staff": "127.0.0.8",
+            }.get(name, "127.0.0.1")
             _, result, headers = request("/auth/login", expected, source=source, body={
                 "email": name + "@example.test",
-                "password": COORDINATOR_PASSWORD if name == "faculty" else PASSWORD})
+                "password": COORDINATOR_PASSWORD if name == "faculty"
+                else INDUSTRY_STAFF_PASSWORD if name in ("industry-staff", "browser-staff")
+                else PASSWORD})
             return result.get("accessToken"), (headers.get("Set-Cookie") or "").split(";")[0]
+
+        def invitation_token_for(email, route):
+            for _ in range(100):
+                for message in reversed(smtp.messages):
+                    match = re.search(r"#token=([A-Za-z0-9_-]{43})", message)
+                    if match and route in message and email.lower() in message.lower():
+                        return match.group(1)
+                time.sleep(0.1)
+            raise AssertionError(f"The loopback SMTP sink did not receive the {route} for {email}.")
 
         registration = {"email": "student@example.test", "password": PASSWORD, "displayName": "Fixture Student", "collegeId": 1}
         request("/auth/register/student", 202, body=registration)
         student_id = int(fixture_sql("SELECT id FROM users WHERE email_normalized='student@example.test'"))
         for username, role, organization in [("admin", "PLATFORM_ADMIN", None), ("second", "PLATFORM_ADMIN", None),
-                                             ("college", "COLLEGE_ADMIN", 1), ("other", "COLLEGE_ADMIN", 2)]:
+                                             ("college", "COLLEGE_ADMIN", 1), ("other", "COLLEGE_ADMIN", 2),
+                                             ("industry", "INDUSTRY_ADMIN", 3),
+                                             ("industry-other", "INDUSTRY_ADMIN", 4)]:
             subject = "'fixture-google-link'" if username == "admin" else "NULL"
             fixture_sql("INSERT INTO users (email_normalized,password_hash,status,email_verified_at,google_subject) "
                         f"SELECT '{username}@example.test',password_hash,'ACTIVE',UTC_TIMESTAMP(),{subject} FROM users WHERE id={student_id};")
@@ -309,10 +369,17 @@ def main():
             if organization:
                 fixture_sql("INSERT INTO account_registrations (user_id,organization_id,display_name,verified_at) "
                             f"VALUES ({account},{organization},'{username}',UTC_TIMESTAMP());")
+        fixture_sql("UPDATE users legacy JOIN users student "
+                    "ON student.email_normalized='student@example.test' "
+                    "SET legacy.password_hash=student.password_hash "
+                    "WHERE legacy.email_normalized='legacy@example.test';")
 
         admin, _ = login("admin")
         college, college_cookie = login("college")
         other, _ = login("other")
+        industry, _ = login("industry")
+        industry_other, _ = login("industry-other")
+        legacy_industry_staff, _ = login("legacy")
         request("/admin/overview", 401)
         request("/admin/overview", 403, token=college)
         request("/admin/audit", 403, token=other)
@@ -407,6 +474,99 @@ def main():
         assert overview["totalDepartments"] == 2 and overview["totalStudents"] == 3
         assert overview["verifiedStudents"] == 1 and overview["pendingStudentRequests"] == 1
         assert overview["recentActivity"]
+
+        request("/industry/overview", 401)
+        request("/industry/overview", 403, token=college)
+        industry_overview = request("/industry/overview", 200, token=industry)[1]
+        assert industry_overview["industryName"] == "Existing Industry"
+        assert industry_overview["activeSupervisors"] == 1 and industry_overview["activeMentors"] == 0
+        assert industry_overview["canManageStaff"] and industry_overview["recentActivity"] == []
+        industry_profile = request("/industry/profile", 200, token=industry)[1]
+        assert industry_profile["industryName"] == "Existing Industry"
+        assert industry_profile["verificationStatus"] == "VERIFIED"
+        request("/industry/profile", 200, token=industry, method="PUT", body={
+            "industryType": "Manufacturing", "description": "Fixture industry description",
+            "address": "Fixture industrial address", "contactEmail": "contact@industry.example.test",
+            "contactPhone": "+1 555 0200", "website": "https://industry.example.test",
+        })
+        industry_profile = request("/industry/profile", 200, token=industry)[1]
+        assert industry_profile["industryType"] == "Manufacturing"
+        assert industry_profile["verificationStatus"] == "VERIFIED"
+        assert fixture_sql("SELECT name FROM organizations WHERE id=3") == "Existing Industry"
+        request("/industry/profile", 400, token=industry, method="PUT", body={"website": "javascript:alert(1)"})
+        request("/industry/profile", 403, token=legacy_industry_staff, method="PUT", body={"address": "Not permitted"})
+        request("/industry/staff", 403, token=legacy_industry_staff)
+        request("/industry/profile", 403, token=college, method="PUT", body={"address": "Cross-tenant"})
+        request("/industry/staff", 409, token=industry, body={
+            "displayName": "Other College Account", "email": "other@example.test", "role": "INDUSTRY_MENTOR",
+        })
+        request("/industry/staff", 400, token=industry, body={
+            "displayName": "Invalid Role", "email": "invalid-role@example.test", "role": "PLATFORM_ADMIN",
+        })
+        request("/industry/overview", 200, token=industry_other)
+        _, foreign_staff, _ = request("/industry/staff?search=Legacy", 200, token=industry_other)
+        assert not foreign_staff
+        legacy_staff_id = int(fixture_sql("SELECT id FROM users WHERE email_normalized='legacy@example.test'"))
+        request(f"/industry/staff/{legacy_staff_id}/status", 404, token=industry_other,
+                body={"role": "INDUSTRY_SUPERVISOR", "active": False}, method="PATCH")
+
+        request("/industry/staff", 202, token=industry, body={
+            "displayName": "Synthetic Supervisor", "email": "industry-staff@example.test",
+            "role": "INDUSTRY_SUPERVISOR",
+        })
+        supervisor_invitation = invitation_token_for("industry-staff@example.test", "industry-invite")
+        request("/industry/staff", 409, token=industry, body={
+            "displayName": "Duplicate Supervisor", "email": "industry-staff@example.test",
+            "role": "INDUSTRY_SUPERVISOR",
+        })
+        request("/auth/industry-invitations/accept", 204,
+                body={"token": supervisor_invitation, "password": INDUSTRY_STAFF_PASSWORD})
+        request("/auth/industry-invitations/accept", 400,
+                body={"token": supervisor_invitation, "password": INDUSTRY_STAFF_PASSWORD})
+        industry_staff_token, _ = login("industry-staff")
+        request("/industry/overview", 200, token=industry_staff_token)
+        request("/industry/staff", 403, token=industry_staff_token)
+        request("/industry/profile", 403, token=industry_staff_token, method="PUT", body={"address": "Denied"})
+        industry_members = request("/industry/staff?role=INDUSTRY_SUPERVISOR&status=ACTIVE", 200, token=industry)[1]
+        assert {item["email"] for item in industry_members} >= {
+            "legacy@example.test", "industry-staff@example.test",
+        }
+
+        request("/industry/staff", 202, token=industry, body={
+            "displayName": "Existing Industry Supervisor", "email": "legacy@example.test",
+            "role": "INDUSTRY_MENTOR",
+        })
+        existing_invitation = invitation_token_for("legacy@example.test", "industry-invite")
+        request("/auth/industry-invitations/accept", 409, body={"token": existing_invitation})
+        legacy_industry_staff, _ = login("legacy")
+        request("/auth/industry-invitations/accept", 204, token=legacy_industry_staff,
+                body={"token": existing_invitation})
+        roles_after_existing_invite = request("/auth/me", 200, token=legacy_industry_staff)[1]["roles"]
+        assert {"INDUSTRY_SUPERVISOR", "INDUSTRY_MENTOR"} <= set(roles_after_existing_invite)
+        industry_overview = request("/industry/overview", 200, token=industry)[1]
+        assert industry_overview["activeSupervisors"] == 2 and industry_overview["activeMentors"] == 1
+        assert industry_overview["recentActivity"]
+
+        request(f"/industry/staff/{legacy_staff_id}/status", 204, token=industry, method="PATCH",
+                body={"role": "INDUSTRY_SUPERVISOR", "active": False})
+        request("/industry/overview", 401, token=legacy_industry_staff)
+        request(f"/industry/staff/{legacy_staff_id}/status", 204, token=industry, method="PATCH",
+                body={"role": "INDUSTRY_SUPERVISOR", "active": True})
+        legacy_industry_staff, _ = login("legacy")
+        request("/industry/overview", 200, token=legacy_industry_staff)
+
+        browser_industry_invitee = "browser-staff@example.test"
+        request("/industry/staff", 202, token=industry, body={
+            "displayName": "Browser Industry Staff", "email": browser_industry_invitee,
+            "role": "INDUSTRY_MENTOR",
+        })
+        browser_industry_invitation = invitation_token_for(browser_industry_invitee, "industry-invite")
+        request("/industry/invitations/99999/revoke", 404, token=industry, method="POST")
+        audit_actions = fixture_sql(
+            "SELECT GROUP_CONCAT(DISTINCT action ORDER BY action) FROM industry_audit_events WHERE industry_id=3")
+        for action in ("INDUSTRY_PROFILE_UPDATED", "INDUSTRY_STAFF_INVITED", "INDUSTRY_STAFF_ONBOARDED",
+                       "INDUSTRY_STAFF_DEACTIVATED", "INDUSTRY_STAFF_ACTIVATED"):
+            assert action in audit_actions
 
         invite_status, _, _ = request("/college/coordinators", 202, token=college, body={
             "displayName": "Fixture Coordinator", "email": "faculty@example.test",
@@ -560,10 +720,12 @@ def main():
         subprocess.run(["node", str(ROOT / "scripts/test-platform-admin-browser.cjs"), str(app_port)],
                        env=dict(os.environ, EXPOSYNC_FIXTURE_PASSWORD=PASSWORD,
                                 EXPOSYNC_COLLEGE_INVITE_TOKEN=invitation_token,
-                                EXPOSYNC_COLLEGE_COORDINATOR_PASSWORD=COORDINATOR_PASSWORD),
+                                EXPOSYNC_COLLEGE_COORDINATOR_PASSWORD=COORDINATOR_PASSWORD,
+                                EXPOSYNC_INDUSTRY_INVITE_TOKEN=browser_industry_invitation,
+                                EXPOSYNC_INDUSTRY_STAFF_PASSWORD=INDUSTRY_STAFF_PASSWORD),
                        check=True, timeout=180)
         stop(app)
-        app = start(6)
+        app = start(7)
         wait_for(lambda: request("/health/db", 200), app)
         faculty, _ = login("faculty")
         faculty_departments = request("/college/departments", 200, token=faculty)[1]

@@ -257,7 +257,7 @@ Local checkpoint `4c6029e` was created after this acceptance from the already-st
 
 ## Stage 2.2 — College dashboard — complete
 
-Live acceptance completed on 10 December 2026 after explicit approval for the protected backup, backend restart and V6 migration. **Result: `COLLEGE_DASHBOARD_PROTOTYPE_COMPLETE`. Verified project completion is 31%; 69% remains.** The next planned stage is the Industry Dashboard and has not started.
+Live acceptance completed on 10 December 2026 after explicit approval for the protected backup, backend restart and V6 migration. **Result: `COLLEGE_DASHBOARD_PROTOTYPE_COMPLETE`. Verified project completion is 31%; 69% remains.** Stage 2.3 Industry Dashboard implementation follows; its isolated acceptance is complete, but live activation and acceptance remain pending.
 
 | Area | Result |
 |---|---|
@@ -276,3 +276,22 @@ Two defects found during isolated acceptance were fixed: student approval now ac
 See [College dashboard](COLLEGE_DASHBOARD.md) for functionality and API paths, and [Stage 2.2 acceptance](acceptance/STAGE_2_2_COLLEGE_DASHBOARD.md) for the full criteria and live evidence.
 
 Deferred integrations remain industrial opportunities, participation requests, bookings, attendance, certificates and other exposure workflows. Advanced enterprise analytics and production deployment are also outside this prototype stage. Do not present these as implemented.
+
+## Stage 2.3 — Industry dashboard — live migration applied; acceptance blocked
+
+The functional Industry portal and isolated acceptance are complete. The protected pre-V7 backup was restored to a disposable MySQL instance and verified. After separate operator approval, V7 was applied through the existing startup script. Operator-supplied read-only Flyway output confirms V1–V7 all succeeded. **All 36 post-migration source aggregates matched the restored pre-migration backup exactly.** The V7 backfill check found one Industry organization, one Industry profile and no missing profile; Industry staff, invitations and audit-event tables are empty. No live user, organization or student records were modified.
+
+On 11 December 2026, live backend health (`/api/v1/health`), MySQL readiness (`/api/v1/health/db`), Vite-proxied health and Google OAuth status all returned HTTP 200. Google OAuth was enabled for `http://localhost:5173`. Unauthenticated auth-me, Industry, Platform Admin and College API requests returned HTTP 401, and protected routes redirected to `/login`. The integrated browser remained at `/login` after the operator twice confirmed sign-in, so the authenticated Industry Dashboard, logout and current authenticated Platform Admin/College regression flows could not be inspected. No startup or proxy defect was found, and no records, invitations or services were changed. Previously completed V1–V7 migration, backup/restore, 36 aggregate comparison and profile backfill procedures were not repeated. Current result: **live database migration/data acceptance and service health are verified; authenticated portal acceptance is blocked on obtaining an observable signed-in browser session.** Verified project completion remains 31%; do not begin Student Dashboard development until live Industry acceptance passes.
+
+| Area | Verified isolated behavior |
+|---|---|
+| Industry portal | Industry Admin overview, profile, staff and account settings; navigation and sign-out. |
+| Staff | Supervisors and mentors can be invited; authorized Industry Admins can search, filter, activate/deactivate staff, and revoke invitations. Existing and new invitees use the secure acceptance flow. |
+| Scope and permissions | Data access is scoped to the caller's verified Industry; supervisor/mentor capabilities require an active Industry membership. Cross-Industry and unauthorized access checks passed. |
+| Persistence and audit | V7 profile, membership, invitation and audit schema/backfill passed disposable MySQL checks; profile and staff lifecycle changes were persisted and audited. |
+| Email and credentials | Invitation acceptance passed with the isolated mail sink. No external email was sent and no default password or credential was exposed. |
+| Regression | Existing Platform Admin and College browser/API checks passed in the isolated acceptance harness. |
+| Live database migration and preservation | Operator-confirmed V1–V7 history is successful. All 36 post-migration source aggregates exactly match the protected backup restored to the disposable instance. V7 reports 1 Industry profile for 1 Industry organization, 0 missing profiles, 0 Industry staff, 0 invitations and 0 Industry audit events. |
+| Live application acceptance | On 11 December, backend health, DB readiness, the Vite health proxy and Google OAuth status returned HTTP 200; unauthenticated auth-me, Industry, Platform Admin and College APIs returned 401. Protected Industry/Admin/College routes redirected to login. The integrated browser remained at login despite two operator confirmations of sign-in, so authenticated Industry Dashboard content, logout and current live Platform Admin/College regression checks remain unverified. |
+
+Previously verified: Java 21 Maven package passed all **79 backend tests**. Frontend lint and production build passed; lint reports three non-blocking warnings in authentication/application pages. The Java test run emitted the non-blocking dynamic Mockito agent warning. These procedures were not repeated for this acceptance. See [Industry dashboard](INDUSTRY_DASHBOARD.md) and [Stage 2.3 acceptance](acceptance/STAGE_2_3_INDUSTRY_DASHBOARD.md). Overall verified project completion remains 31% until authenticated Industry portal live acceptance passes. The Student Dashboard has not started.

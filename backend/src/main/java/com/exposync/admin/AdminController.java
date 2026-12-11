@@ -41,7 +41,7 @@ public class AdminController {
     @PostMapping("/admin/organizations/{id}/decision")
     ResponseEntity<Void> organizationDecision(@PathVariable long id, @Valid @RequestBody OrgDecision body,
                                                JwtAuthenticationToken principal) {
-        admin.organizationAction(actor(principal), id, body.action(), body.reason().strip());
+        admin.organizationAction(actor(principal), id, body.action(), body.reason().strip(), body.applicationRevision());
         return ResponseEntity.noContent().build();
     }
 
@@ -55,17 +55,19 @@ public class AdminController {
                                        JwtAuthenticationToken principal) {
         if (!body.identityAndEmailVerified()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         admin.organizationAction(actor(principal), id, OrganizationAction.APPROVE,
-                "Administrator confirmed identity and affiliation.");
+                "Administrator confirmed identity and affiliation.", null);
         return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/admin/organizations/{organization}/documents/{document}")
     ResponseEntity<byte[]> document(@PathVariable long organization, @PathVariable long document,
                                     JwtAuthenticationToken principal) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.IMAGE_PNG)
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"verification-" + document + ".png\"")
+        var evidence = admin.download(actor(principal), organization, document);
+        boolean pdf = MediaType.APPLICATION_PDF_VALUE.equals(evidence.mediaType());
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(pdf ? MediaType.APPLICATION_PDF : MediaType.IMAGE_PNG)
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"verification-" + document + (pdf ? ".pdf" : ".png") + "\"")
                 .header("X-Content-Type-Options", "nosniff")
-                .body(admin.download(actor(principal), organization, document));
+                .body(evidence.content());
     }
 
     @PostMapping(value = "/admin/organizations/{organization}/documents", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -111,7 +113,8 @@ public class AdminController {
 
     private long actor(JwtAuthenticationToken principal) { return Long.parseLong(principal.getName()); }
 
-    record OrgDecision(@NotNull OrganizationAction action, @NotBlank @Size(max=500) String reason) {}
+    record OrgDecision(@NotNull OrganizationAction action, @NotBlank @Size(max=500) String reason,
+                       @Positive Integer applicationRevision) {}
     record UserDecision(@NotNull AccountAction action, @NotBlank @Size(max=500) String reason) {}
     record Review(@NotNull Boolean accepted, @NotBlank @Size(max=500) String reason) {}
     record LegacyConfirmation(boolean identityAndEmailVerified) {}

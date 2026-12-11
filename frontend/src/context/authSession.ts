@@ -107,6 +107,10 @@ export function initializeSession() {
   initialization ??= refresh()
 }
 
+export function refreshSession() {
+  return refresh()
+}
+
 export function homePortal(roles: Role[]): Portal {
   return (Object.keys(portalRoles) as Portal[]).find(portal =>
     portalRoles[portal].some(role => roles.includes(role))) ?? 'student'

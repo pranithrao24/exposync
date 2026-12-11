@@ -4,7 +4,7 @@ import { authorized } from '../../context/authSession'
 export type Page<T> = { items: T[]; total: number; page: number; size: number }
 export type Organization = {
   id: number; name: string; kind: 'COLLEGE' | 'INDUSTRY'; status: string;
-  verifiedAt: string | null; studentCount: number; staffCount: number
+  verifiedAt: string | null; studentCount: number; staffCount: number; applicationRevision: number
 }
 export type Person = {
   id: number; name: string | null; email: string; roles: string | null; status: string; emailVerified: boolean;
@@ -12,9 +12,10 @@ export type Person = {
   institutionApproved: boolean; createdAt: string
 }
 export type Evidence = {
-  id: number; category: string; createdAt: string; accepted: boolean | null; reviewedAt: string | null; reviewReason: string | null
+  id: number; category: string; createdAt: string; accepted: boolean | null; reviewedAt: string | null; reviewReason: string | null;
+  mediaType: string; applicationRevision: number
 }
-export type OrganizationDetails = { organization: Organization; representatives: Person[]; documents: Evidence[] }
+export type OrganizationDetails = { organization: Organization; representatives: Person[]; documents: Evidence[]; previousDocuments: Evidence[] }
 export type Audit = {
   id: number; actorId: number; action: string; targetType: string; targetId: number;
   occurredAt: string; outcome: string; reason: string | null

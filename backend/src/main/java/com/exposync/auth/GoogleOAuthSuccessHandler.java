@@ -1,5 +1,6 @@
 package com.exposync.auth;
 
+import com.exposync.admin.AdminService;
 import com.exposync.auth.GoogleOAuthFlow.Intent;
 import com.exposync.auth.GoogleOAuthFlow.Type;
 import jakarta.servlet.ServletException;
@@ -28,16 +29,18 @@ public class GoogleOAuthSuccessHandler implements AuthenticationSuccessHandler {
     private final IdentityAccounts identity;
     private final AuthService auth;
     private final AuthCookies cookies;
+    private final AdminService admin;
 
     public GoogleOAuthSuccessHandler(GoogleOAuthProperties properties, GoogleOAuthFlow flow,
                                      GoogleIdentityVerifier identityVerifier, IdentityAccounts identity,
-                                     AuthService auth, AuthCookies cookies) {
+                                     AuthService auth, AuthCookies cookies, AdminService admin) {
         this.properties = properties;
         this.flow = flow;
         this.identityVerifier = identityVerifier;
         this.identity = identity;
         this.auth = auth;
         this.cookies = cookies;
+        this.admin = admin;
     }
 
     @Override
@@ -65,18 +68,26 @@ public class GoogleOAuthSuccessHandler implements AuthenticationSuccessHandler {
         }
 
         switch (intent.type()) {
-            case LOGIN -> login(response, google);
+            case LOGIN -> login(request, response, google);
             case REGISTRATION -> register(response, intent, google);
             case LINK -> link(response, intent, google);
         }
     }
 
-    private void login(HttpServletResponse response, GoogleIdentityVerifier.VerifiedIdentity google) throws IOException {
+    private void login(HttpServletRequest request, HttpServletResponse response,
+                       GoogleIdentityVerifier.VerifiedIdentity google) throws IOException {
         var session = auth.loginWithGoogle(google.subject());
         if (session.isEmpty()) {
-            redirect(response, "error", "account");
+            var applicant = auth.googleUserId(google.subject()).filter(admin::eligibleApplicant);
+            if (applicant.isPresent()) {
+                ApplicantSession.open(request, applicant.get());
+                redirect(response, "application", null);
+            } else {
+                redirect(response, "error", "account");
+            }
             return;
         }
+        ApplicantSession.clear(request);
         var authenticated = session.get();
         response.addHeader(HttpHeaders.SET_COOKIE, cookies.refreshForOAuth(authenticated.refreshToken(),
                 Duration.ofSeconds(authenticated.remainingSeconds())).toString());

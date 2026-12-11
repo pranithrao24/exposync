@@ -66,7 +66,7 @@ export function SelectFilter({ label, value, options, onChange }: {
   label: string; value: string; options: string[]; onChange: (value: string) => void
 }) {
   return <label className="text-sm font-medium">{label}
-    <select className={field + ' mt-1'} value={value} onChange={event => onChange(event.target.value)}>
+    <select aria-label={label} className={field + ' mt-1'} value={value} onChange={event => onChange(event.target.value)}>
       <option value="">All</option>{options.map(option => <option value={option} key={option}>{humanize(option)}</option>)}
     </select>
   </label>

@@ -11,12 +11,15 @@ async function main() {
   const password = process.env.EXPOSYNC_FIXTURE_PASSWORD
   const invitationToken = process.env.EXPOSYNC_COLLEGE_INVITE_TOKEN
   const coordinatorPassword = process.env.EXPOSYNC_COLLEGE_COORDINATOR_PASSWORD
-  assert(backendPort && password && invitationToken && coordinatorPassword,
+  const industryInvitationToken = process.env.EXPOSYNC_INDUSTRY_INVITE_TOKEN
+  const industryStaffPassword = process.env.EXPOSYNC_INDUSTRY_STAFF_PASSWORD
+  assert(backendPort && password && invitationToken && coordinatorPassword
+    && industryInvitationToken && industryStaffPassword,
     'Run this browser check through the disposable prototype acceptance script.')
   const server = http.createServer((request, response) => {
     const url = new URL(request.url, 'http://localhost')
     if (url.pathname.startsWith('/api/v1/')) {
-      const proxy = http.request({ host: '127.0.0.1', port: backendPort, path: request.url,
+      const proxy = http.request({ host: '127.0.0.1', localAddress: '127.0.0.10', port: backendPort, path: request.url,
         method: request.method, headers: request.headers }, upstream => {
         response.writeHead(upstream.statusCode, upstream.headers)
         upstream.pipe(response)
@@ -152,7 +155,57 @@ async function main() {
     await page.waitForURL('**/login')
     await page.goto(origin + '/portals/college/students')
     await page.waitForURL('**/login')
-    console.log('Chrome passed Platform Admin and College Admin sign-in, student verification, department/profile management, coordinator invitation, department-scoped coordinator access, navigation and sign-out.')
+
+    await page.goto(origin + '/portals/industry')
+    await page.waitForURL('**/login')
+    await page.getByLabel('Email').fill('industry@example.test')
+    await page.getByLabel('Password', { exact: true }).fill(password)
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+    await page.getByRole('heading', { name: 'Overview', exact: true }).waitFor()
+    await page.getByText('Existing Industry', { exact: true }).waitFor()
+    await page.getByRole('button', { name: 'Collapse sidebar' }).click()
+    await page.getByRole('button', { name: 'Expand sidebar' }).click()
+    await page.getByRole('link', { name: 'Industry Profile', exact: true }).click()
+    await page.getByLabel('Industry type').fill('Browser fixture manufacturing')
+    await page.getByRole('button', { name: 'Save profile' }).click()
+    await page.getByText('Industry profile saved.', { exact: true }).waitFor()
+    await page.getByRole('link', { name: 'Supervisors & Mentors' }).click()
+    await page.getByRole('searchbox', { name: 'Search' }).fill('Legacy Industry Supervisor')
+    await page.getByRole('button', { name: 'Search', exact: true }).click()
+    const industryStaff = page.getByRole('row').filter({ hasText: 'Legacy Industry Supervisor' })
+      .filter({ has: page.getByRole('cell', { name: 'Industry supervisor', exact: true }) })
+    await industryStaff.getByRole('button', { name: 'Deactivate' }).click()
+    await industryStaff.getByRole('button', { name: 'Reactivate' }).waitFor()
+    await industryStaff.getByRole('button', { name: 'Reactivate' }).click()
+    await industryStaff.getByRole('button', { name: 'Deactivate' }).waitFor()
+    await page.getByRole('link', { name: 'Account Settings' }).click()
+    await page.getByText('industry@example.test', { exact: true }).waitFor()
+    await page.locator('summary').click()
+    await page.getByRole('button', { name: 'Sign out' }).click()
+    await page.waitForURL('**/login')
+    await page.goto(origin + '/portals/industry/staff')
+    await page.waitForURL('**/login')
+
+    await page.goto(origin + '/industry-invite#token=' + encodeURIComponent(industryInvitationToken))
+    await page.getByRole('heading', { name: 'Join an industry team' }).waitFor()
+    await page.locator('input[name="password"]').fill(industryStaffPassword)
+    await page.locator('input[name="confirmPassword"]').fill(industryStaffPassword)
+    await page.getByRole('button', { name: 'Create account and accept' }).click()
+    await page.getByText('Your industry account is ready.', { exact: false }).waitFor()
+    await page.getByRole('link', { name: 'Go to sign in' }).click()
+    await page.getByLabel('Email').fill('browser-staff@example.test')
+    await page.getByLabel('Password', { exact: true }).fill(industryStaffPassword)
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+    await page.getByRole('heading', { name: 'Overview', exact: true }).waitFor()
+    assert.equal(await page.getByRole('link', { name: 'Supervisors & Mentors' }).count(), 0)
+    await page.getByRole('link', { name: 'Industry Profile', exact: true }).click()
+    await page.getByText('Only an industry administrator can edit profile details.', { exact: false }).waitFor()
+    await page.locator('summary').click()
+    await page.getByRole('button', { name: 'Sign out' }).click()
+    await page.waitForURL('**/login')
+    await page.goto(origin + '/portals/industry/profile')
+    await page.waitForURL('**/login')
+    console.log('Chrome passed Platform Admin, College and Industry portal sign-in, organization profile management, secure coordinator and industry staff invitations, role-scoped access, navigation and sign-out.')
   } finally {
     await browser?.close()
     await new Promise(resolve => server.close(resolve))

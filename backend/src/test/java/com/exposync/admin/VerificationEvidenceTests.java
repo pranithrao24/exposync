@@ -1,5 +1,11 @@
 package com.exposync.admin;
 
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.encryption.AccessPermission;
+import org.apache.pdfbox.pdmodel.encryption.StandardProtectionPolicy;
+import org.apache.pdfbox.pdmodel.interactive.action.PDActionJavaScript;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.server.ResponseStatusException;
@@ -36,5 +42,47 @@ class VerificationEvidenceTests {
                 .isInstanceOf(ResponseStatusException.class);
         assertThatThrownBy(() -> VerificationEvidence.read("college", null, null, null))
                 .isInstanceOf(ResponseStatusException.class);
+    }
+
+    @Test
+    void acceptsStaticPdfAndRejectsMimeExtensionContentMismatches() throws Exception {
+        byte[] bytes = pdf(false, false);
+        var valid = file("identity.PDF", "application/pdf", bytes);
+        var document = VerificationEvidence.read("industry", valid, null, valid).getFirst();
+        assertThat(document.mediaType()).isEqualTo("application/pdf");
+        try (var reopened = Loader.loadPDF(document.content())) {
+            assertThat(reopened.getNumberOfPages()).isEqualTo(1);
+        }
+        reject(file("identity.png", "application/pdf", bytes));
+        reject(file("identity.pdf", "image/png", bytes));
+        reject(file("identity.png", "image/png", bytes));
+        reject(file("../identity.pdf", "application/pdf", bytes));
+        reject(file("identity.exe", "application/pdf", bytes));
+    }
+
+    @Test
+    void rejectsMalformedEncryptedAndInteractivePdfs() throws Exception {
+        reject(file("broken.pdf", "application/pdf", "%PDF-1.7\ninvalid\n%%EOF".getBytes()));
+        reject(file("encrypted.pdf", "application/pdf", pdf(true, false)));
+        reject(file("interactive.pdf", "application/pdf", pdf(false, true)));
+    }
+
+    private static MockMultipartFile file(String name, String type, byte[] bytes) {
+        return new MockMultipartFile("institution", name, type, bytes);
+    }
+
+    private static void reject(MockMultipartFile upload) {
+        assertThatThrownBy(() -> VerificationEvidence.read("industry", upload, null, upload))
+                .isInstanceOf(ResponseStatusException.class);
+    }
+
+    private static byte[] pdf(boolean encrypted, boolean interactive) throws Exception {
+        try (var pdf = new PDDocument(); var output = new ByteArrayOutputStream()) {
+            pdf.addPage(new PDPage());
+            if (interactive) pdf.getDocumentCatalog().setOpenAction(new PDActionJavaScript("void(0)"));
+            if (encrypted) pdf.protect(new StandardProtectionPolicy("owner", "reader", new AccessPermission()));
+            pdf.save(output);
+            return output.toByteArray();
+        }
     }
 }

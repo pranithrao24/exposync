@@ -113,9 +113,9 @@ public class IdentityAccounts {
     private void storeEvidence(long organization, long user, List<Document> evidence) {
         for (var document : evidence) {
             jdbc.sql("""
-                    INSERT INTO organization_verification_documents (organization_id, uploaded_by, category, content)
-                    VALUES (?, ?, ?, ?)
-                    """).params(organization, user, document.category(), document.content()).update();
+                    INSERT INTO organization_verification_documents (organization_id, uploaded_by, category, content, media_type)
+                    VALUES (?, ?, ?, ?, ?)
+                    """).params(organization, user, document.category(), document.content(), document.mediaType()).update();
         }
     }
 
@@ -169,6 +169,8 @@ public class IdentityAccounts {
         long id = lastInsertedId();
         if ("COLLEGE".equals(kind)) {
             jdbc.sql("INSERT INTO college_profiles (college_id) VALUES (?)").param(id).update();
+        } else if ("INDUSTRY".equals(kind)) {
+            jdbc.sql("INSERT INTO industry_profiles (industry_id) VALUES (?)").param(id).update();
         }
         return id;
     }

@@ -112,6 +112,11 @@ public class VerificationMail {
         if (enabled()) enqueue(() -> send(invitation));
     }
 
+    @TransactionalEventListener
+    public void afterCommit(IndustryInvitation invitation) {
+        if (enabled()) enqueue(() -> send(invitation));
+    }
+
     private void send(Link link) {
         var message = new SimpleMailMessage();
         message.setFrom(from);
@@ -133,6 +138,21 @@ public class VerificationMail {
                 + "Choose a password and accept the invitation here:\n\n"
                 + verificationPage.resolve("/faculty-invite") + "#token=" + invitation.token()
                 + "\n\nThe link expires in " + invitation.hours() + " hours and can be used once."
+                + "\nIf you did not expect this invitation, you can ignore this email.");
+        sender.send(message);
+    }
+
+    private void send(IndustryInvitation invitation) {
+        var message = new SimpleMailMessage();
+        message.setFrom(from);
+        message.setTo(invitation.email());
+        message.setSubject("Accept your ExpoSync industry staff invitation");
+        message.setText("Your industry invited you to join ExpoSync as an "
+                + (invitation.role().equals("INDUSTRY_MENTOR") ? "industry mentor" : "industry supervisor")
+                + ".\n\nIf you are new to ExpoSync, choose a password and accept the invitation here:\n\n"
+                + verificationPage.resolve("/industry-invite") + "#token=" + invitation.token()
+                + "\n\nIf you already have an ExpoSync account, sign in with that account first, then reopen this link."
+                + "\nThe link expires in " + invitation.hours() + " hours and can be used once."
                 + "\nIf you did not expect this invitation, you can ignore this email.");
         sender.send(message);
     }
@@ -185,6 +205,13 @@ public class VerificationMail {
         @Override
         public String toString() {
             return "ExpoSync faculty invitation";
+        }
+    }
+
+    public record IndustryInvitation(String email, String token, int hours, String role) {
+        @Override
+        public String toString() {
+            return "ExpoSync industry staff invitation";
         }
     }
 }
