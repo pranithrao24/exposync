@@ -563,6 +563,7 @@ export default function CollegeBookingPanel({
   availableSessions,
   onClearSelection,
   onBrowseOpportunities,
+  onOpenAttendance,
 }: {
   canManageBookings: boolean
   canSettlePayments: boolean
@@ -571,6 +572,7 @@ export default function CollegeBookingPanel({
   availableSessions: OpportunitySession[]
   onClearSelection: () => void
   onBrowseOpportunities: () => void
+  onOpenAttendance?: (booking: Booking) => void
 }) {
   const [tab, setTab] = useState<SubTab>(() => (selectedOpportunity ? 'create' : 'history'))
   const [filters, setFilters] = useState<BookingFilterParams>(DEFAULT_FILTERS)
@@ -633,7 +635,7 @@ export default function CollegeBookingPanel({
           </div>
         </div>
 
-        <BookingConfirmationView booking={selectedBooking} />
+        <BookingConfirmationView booking={selectedBooking} onOpenAttendance={onOpenAttendance} />
 
         {dialogAction && (
           <ActionDialog

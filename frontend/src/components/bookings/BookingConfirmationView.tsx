@@ -1,10 +1,16 @@
 import { Building2, Calendar, MapPin, QrCode, ShieldCheck, Users } from 'lucide-react'
-import { Status, Table, panel } from '../../pages/admin/AdminComponents'
+import { Status, Table, panel, secondary } from '../../pages/admin/AdminComponents'
 import { dateTime } from '../../pages/admin/adminData'
 import type { Booking } from '../../types/booking'
 import { exposureTypeLabel } from '../../types/opportunity'
 
-export default function BookingConfirmationView({ booking }: { booking: Booking }) {
+export default function BookingConfirmationView({
+  booking,
+  onOpenAttendance,
+}: {
+  booking: Booking
+  onOpenAttendance?: (booking: Booking) => void
+}) {
   const totalDisplay = booking.pricingType === 'FREE'
     ? 'Free'
     : `${booking.currency} ${booking.totalAmount.toLocaleString()}`
@@ -121,14 +127,21 @@ export default function BookingConfirmationView({ booking }: { booking: Booking 
         </Table>
       </section>
 
-      <section className={panel + ' flex items-start gap-3 p-5 text-sm text-slate-700'}>
-        <QrCode size={18} className="mt-0.5 shrink-0 text-slate-500" aria-hidden="true" />
-        <div>
-          <p className="font-semibold text-slate-900">Attendance QR check-in (Phase 6)</p>
-          <p className="mt-1">
-            Session QR challenges and participant QR codes are scheduled for Phase 6 and are not generated on the client.
-          </p>
+      <section className={panel + ' flex flex-wrap items-center justify-between gap-4 p-5 text-sm text-slate-700'}>
+        <div className="flex items-start gap-3">
+          <QrCode size={18} className="mt-0.5 shrink-0 text-slate-500" aria-hidden="true" />
+          <div>
+            <p className="font-semibold text-slate-900">Attendance & QR verification</p>
+            <p className="mt-1">
+              Attendance QR codes are issued exclusively by the backend for eligible confirmed bookings.
+            </p>
+          </div>
         </div>
+        {onOpenAttendance && (
+          <button type="button" className={secondary} onClick={() => onOpenAttendance(booking)}>
+            Open attendance
+          </button>
+        )}
       </section>
     </div>
   )

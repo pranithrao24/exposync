@@ -3,13 +3,16 @@ import { useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import {
   ArrowUpRight, BriefcaseBusiness, Building2, CalendarCheck, ChevronDown, ChevronRight, ClipboardCheck,
-  ClipboardList, FilePlus2, GraduationCap, LayoutDashboard, LogOut, Menu, PanelLeftClose, Settings, Users, X,
+  ClipboardList, FilePlus2, GraduationCap, LayoutDashboard, LogOut, Menu, PanelLeftClose, QrCode, Settings,
+  Users, X,
 } from 'lucide-react'
 import { Link, NavLink, Navigate, useLocation, useNavigate } from 'react-router'
+import CollegeAttendancePanel from '../../components/attendance/CollegeAttendancePanel'
 import CollegeBookingPanel from '../../components/bookings/CollegeBookingPanel'
 import OpportunityCatalogPanel from '../../components/opportunities/OpportunityCatalogPanel'
 import CollegeCustomRequestsPanel from '../../components/requests/CollegeCustomRequestsPanel'
 import RequestReviewPanel from '../../components/requests/RequestReviewPanel'
+import type { Booking } from '../../types/booking'
 import type { Opportunity, OpportunitySession } from '../../types/opportunity'
 import { authorized, homePortal, portalRoles } from '../../context/authSession'
 import { useAuth } from '../../context/useAuth'
@@ -77,6 +80,7 @@ const allSections = [
   { key: 'verification', title: 'Student Verification', icon: ClipboardCheck },
   { key: 'opportunities', title: 'Opportunities', icon: BriefcaseBusiness },
   { key: 'bookings', title: 'Bookings', icon: CalendarCheck },
+  { key: 'attendance', title: 'Attendance', icon: QrCode },
   { key: 'custom-requests', title: 'Custom Requests', icon: FilePlus2 },
   { key: 'participation-requests', title: 'Participation Requests', icon: ClipboardList },
   { key: 'settings', title: 'Account Settings', icon: Settings },
@@ -676,6 +680,7 @@ function CollegeDashboardContent({ account }: { account: NonNullable<ReturnType<
     session: OpportunitySession | null
     sessions: OpportunitySession[]
   } | null>(null)
+  const [attendanceBookingContext, setAttendanceBookingContext] = useState<Booking | null>(null)
   const overviewResult = useAdminData<Overview>('/college/overview', revision)
   const collegeAdmin = account.roles.includes('COLLEGE_ADMIN')
   const sections = allSections.filter(section => !section.adminOnly || collegeAdmin)
@@ -725,6 +730,19 @@ function CollegeDashboardContent({ account }: { account: NonNullable<ReturnType<
           availableSessions={bookingSelection?.sessions ?? []}
           onClearSelection={() => setBookingSelection(null)}
           onBrowseOpportunities={() => navigate(`${root}/opportunities`)}
+          onOpenAttendance={booking => {
+            setAttendanceBookingContext(booking)
+            navigate(`${root}/attendance`)
+          }}
+        />
+      )
+      break
+    case 'attendance':
+      content = (
+        <CollegeAttendancePanel
+          collegeAdmin={collegeAdmin}
+          selectedBookingContext={attendanceBookingContext}
+          onClearBookingContext={() => setAttendanceBookingContext(null)}
         />
       )
       break

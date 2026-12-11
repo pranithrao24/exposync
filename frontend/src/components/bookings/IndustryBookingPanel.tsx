@@ -83,7 +83,13 @@ function useIndustryBookings(filters: BookingFilterParams, revision: number) {
   }
 }
 
-export default function IndustryBookingPanel({ canManage }: { canManage: boolean }) {
+export default function IndustryBookingPanel({
+  canManage,
+  onOpenAttendance,
+}: {
+  canManage: boolean
+  onOpenAttendance?: (booking: Booking) => void
+}) {
   const [filters, setFilters] = useState<BookingFilterParams>(DEFAULT_FILTERS)
   const [revision, setRevision] = useState(0)
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null)
@@ -167,7 +173,7 @@ export default function IndustryBookingPanel({ canManage }: { canManage: boolean
           )}
         </section>
 
-        <BookingConfirmationView booking={selectedBooking} />
+        <BookingConfirmationView booking={selectedBooking} onOpenAttendance={onOpenAttendance} />
 
         {dialogAction && (
           <ActionDialog

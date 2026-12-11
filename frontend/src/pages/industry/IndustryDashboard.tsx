@@ -3,11 +3,13 @@ import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import {
   Building2, BriefcaseBusiness, CalendarCheck, ChevronDown, ChevronRight, Inbox, LayoutDashboard, LogOut,
-  Menu, PanelLeftClose, Settings, Users, X,
+  Menu, PanelLeftClose, QrCode, Settings, Users, X,
 } from 'lucide-react'
 import { Link, NavLink, Navigate, useLocation, useNavigate } from 'react-router'
+import IndustryAttendancePanel from '../../components/attendance/IndustryAttendancePanel'
 import IndustryBookingPanel from '../../components/bookings/IndustryBookingPanel'
 import RequestReviewPanel from '../../components/requests/RequestReviewPanel'
+import type { Booking } from '../../types/booking'
 import { authorized, homePortal, portalRoles } from '../../context/authSession'
 import { useAuth } from '../../context/useAuth'
 import { GoogleConnection } from '../../layouts/PortalShell'
@@ -60,6 +62,7 @@ const sections = [
   { key: 'profile', title: 'Industry Profile', icon: Building2 },
   { key: 'opportunities', title: 'Opportunities', icon: BriefcaseBusiness },
   { key: 'bookings', title: 'Bookings', icon: CalendarCheck },
+  { key: 'attendance', title: 'Attendance', icon: QrCode },
   { key: 'requests', title: 'Requests', icon: Inbox, adminOnly: true },
   { key: 'staff', title: 'Supervisors & Mentors', icon: Users, adminOnly: true },
   { key: 'settings', title: 'Account Settings', icon: Settings },
@@ -332,8 +335,10 @@ function IndustryDashboardContent({ account }: { account: NonNullable<ReturnType
   const [logoutError, setLogoutError] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
   const [revision, setRevision] = useState(0)
+  const [attendanceBookingContext, setAttendanceBookingContext] = useState<Booking | null>(null)
   const overviewResult = useAdminData<Overview>('/industry/overview', revision)
   const industryAdmin = account.roles.includes('INDUSTRY_ADMIN')
+  const canVerifyAttendance = industryAdmin || account.roles.includes('INDUSTRY_SUPERVISOR')
   const visibleSections = sections.filter(item => !item.adminOnly || industryAdmin)
   const section = visibleSections.find(item =>
     path === (item.key ? root + '/' + item.key : root)
@@ -357,7 +362,27 @@ function IndustryDashboardContent({ account }: { account: NonNullable<ReturnType
   switch (section.key) {
     case 'profile': content = <ProfilePanel revision={revision} saved={() => setRevision(value => value + 1)} editable={industryAdmin} />; break
     case 'opportunities': content = <IndustryOpportunitiesPanel editable={industryAdmin} />; break
-    case 'bookings': content = <IndustryBookingPanel canManage={industryAdmin} />; break
+    case 'bookings':
+      content = (
+        <IndustryBookingPanel
+          canManage={industryAdmin}
+          onOpenAttendance={booking => {
+            setAttendanceBookingContext(booking)
+            navigate(`${root}/attendance`)
+          }}
+        />
+      )
+      break
+    case 'attendance':
+      content = (
+        <IndustryAttendancePanel
+          canVerify={canVerifyAttendance}
+          canCorrect={industryAdmin}
+          selectedBookingContext={attendanceBookingContext}
+          onClearBookingContext={() => setAttendanceBookingContext(null)}
+        />
+      )
+      break
     case 'requests': content = <RequestReviewPanel portal="industry" canApprove={industryAdmin} />; break
     case 'staff': content = <StaffPanel />; break
     case 'settings': content = <AccountSettings overview={overviewResult.data} account={account} />; break

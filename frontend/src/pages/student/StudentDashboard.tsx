@@ -6,6 +6,7 @@ import {
   PanelLeftClose, QrCode, Settings, ShieldAlert, User, X,
 } from 'lucide-react'
 import { Link, NavLink, Navigate, useLocation, useNavigate } from 'react-router'
+import StudentAttendancePanel from '../../components/attendance/StudentAttendancePanel'
 import StudentBookingPanel from '../../components/bookings/StudentBookingPanel'
 import OpportunityCatalogPanel from '../../components/opportunities/OpportunityCatalogPanel'
 import PaymentSummaryPanel from '../../components/payments/PaymentSummaryPanel'
@@ -476,22 +477,9 @@ type ModuleSpec = {
 }
 
 const moduleSpecs: Record<
-  Exclude<StudentModuleKey, '' | 'profile' | 'opportunities' | 'bookings' | 'settings'>,
+  Exclude<StudentModuleKey, '' | 'profile' | 'opportunities' | 'bookings' | 'attendance' | 'settings'>,
   ModuleSpec
 > = {
-  attendance: {
-    heading: 'QR attendance & manual corrections',
-    summary:
-      'Check in and out of active sessions using rotating session QR codes or your participant QR pass, and request manual corrections when needed.',
-    dependency: 'Pending Attendance QR & Correction endpoints from Developer 1.',
-    capabilities: [
-      'Scan rotating host session QR challenges or display your participant QR code',
-      'Track check-in, check-out and verified attendance records per session',
-      'Submit documented manual attendance correction requests for review',
-    ],
-    tableHeaders: ['Session', 'Method', 'Check-in', 'Check-out', 'Status'],
-    emptyMessage: 'No attendance sessions or scan events are recorded yet.',
-  },
   projects: {
     heading: 'Live industry projects & milestones',
     summary:
@@ -655,6 +643,7 @@ function StudentDashboardContent({ account }: { account: AuthAccount }) {
   } | null>(null)
   const [bookingsSubTab, setBookingsSubTab] = useState<'requests' | 'bookings' | 'payments'>('requests')
   const [selectedPaymentBooking, setSelectedPaymentBooking] = useState<Booking | null>(null)
+  const [attendanceBookingContext, setAttendanceBookingContext] = useState<Booking | null>(null)
   const dashboardState = useStudentDashboardData(account.organizationId)
 
   const section = sections.find(item =>
@@ -748,6 +737,10 @@ function StudentDashboardContent({ account }: { account: AuthAccount }) {
                 setSelectedPaymentBooking(booking)
                 setBookingsSubTab('payments')
               }}
+              onOpenAttendance={booking => {
+                setAttendanceBookingContext(booking)
+                navigate(`${root}/attendance`)
+              }}
             />
           )}
 
@@ -760,6 +753,18 @@ function StudentDashboardContent({ account }: { account: AuthAccount }) {
             />
           )}
         </div>
+      )
+      break
+    case 'attendance':
+      content = (
+        <StudentAttendancePanel
+          selectedBookingContext={attendanceBookingContext}
+          onClearBookingContext={() => setAttendanceBookingContext(null)}
+          onViewBookings={() => {
+            setBookingsSubTab('bookings')
+            navigate(`${root}/bookings`)
+          }}
+        />
       )
       break
     case 'settings':

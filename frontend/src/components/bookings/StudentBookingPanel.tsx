@@ -95,10 +95,12 @@ export default function StudentBookingPanel({
   onOpenRequestTab,
   onBrowseOpportunities,
   onViewPayment,
+  onOpenAttendance,
 }: {
   onOpenRequestTab: () => void
   onBrowseOpportunities: () => void
   onViewPayment: (booking: Booking) => void
+  onOpenAttendance?: (booking: Booking) => void
 }) {
   const [filters, setFilters] = useState<BookingFilterParams>(DEFAULT_FILTERS)
   const [revision, setRevision] = useState(0)
@@ -147,7 +149,7 @@ export default function StudentBookingPanel({
           </div>
         </div>
 
-        <BookingConfirmationView booking={selectedBooking} />
+        <BookingConfirmationView booking={selectedBooking} onOpenAttendance={onOpenAttendance} />
 
         {dialogAction && (
           <ActionDialog
