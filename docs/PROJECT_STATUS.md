@@ -346,3 +346,46 @@ Phase 2 backend implementation and isolated verification are complete.
 Full integrated acceptance remains pending.
 The existing overall project completion percentage is unchanged.
 
+## Phase 3 - Booking and Approval Management (Isolated Backend)
+
+### Stage-gating authorization
+
+- Operator-approved limited exception to `AGENTS.md` Rule 19 and `PROTOTYPE_SCOPE.md` release discipline applies exclusively to Phase 3 isolated backend development and verification while Stage 2.4 and Phase 2 live acceptance remain pending.
+- Live backend restart, live V8/V9 database migration, and frontend edits were withheld under this authorization.
+
+### Backend implementation status
+
+- Participation requests (`SUBMITTED`, `UNDER_REVIEW`, `NOMINATED`, `APPROVED`, `REJECTED`, `WITHDRAWN`) implemented without seat reservation and with active-request deduplication.
+- College-only booking creation (`DRAFT`, `REQUESTED`) and group participant rosters implemented in strict compliance with `AGENTS.md` Rule 3 (**Only colleges can create industrial bookings**).
+- Industry booking confirmation (`FREE -> CONFIRMED`), paid approval gate (`PAID -> APPROVED` with `paymentStatus = PENDING` pending future payment phase), rejection, and Student/College/Industry cancellation implemented with status history tracking (`booking_status_history`).
+- Transactional seat reservation/release (`READ_COMMITTED` + `FOR UPDATE`), single-release protection (`seats_reserved`), and active `(session_id, student_user_id)` uniqueness implemented.
+- Flyway `V9__booking_and_approval_management.sql` adds `participation_requests`, `bookings`, `booking_participants`, and `booking_status_history`.
+- 23 API endpoints implemented across `/api/v1/student`, `/api/v1/college`, and `/api/v1/industry`.
+- Role-based authorization, `FACULTY_COORDINATOR` department isolation, and cross-student/college/industry data isolation enforced.
+
+### Verification evidence
+
+- Maven automated tests: 144 passed (`0` failures, `0` errors, `0` skipped).
+- Backend JAR packaging (`backend/target/exposync-0.1.0.jar`): successful.
+- Disposable MySQL V8 backup, restoration, and record-content comparison: passed.
+- Isolated Flyway V9 migration and existing record-content preservation: passed.
+- Student participation lifecycle, college-nomination gating, deduplication, withdrawal/re-submission, and zero seat consumption: passed.
+- Draft submission, `approvedParticipationRequestId` binding checks, group booking, active participant deduplication, and `FULL` / `OPEN` transitions: passed.
+- `FREE` booking confirmation, `PAID` pricing snapshot (`APPROVED` + `PENDING`), and single-release cancellation/rejection: passed.
+- Student group-participant privacy, cross-student, cross-college, cross-industry, supervisor/mentor write restriction, and coordinator department isolation: passed.
+- Concurrent booking race test (5 simultaneous requests against capacity-2 session): passed (`201` x 2, `409` x 3, `booked_count = 2/2`).
+
+### Documentation and reproducibility
+
+- API contract: `docs/BOOKING_API_CONTRACT.md`
+- Isolated verification: `scripts/verify_v9_bookings.py`
+- Development branch: `feature/backend` (uncommitted pending operator review)
+
+### Pending acceptance
+
+- Live database V8 and V9 migration (requires separate operator approval and live DB backup/restoration verification) and backend restart.
+- Frontend integration and browser acceptance for Stage 2.4, Phase 2, and Phase 3.
+- Live Google-authenticated Student portal verification.
+
+Official verified project completion remains **36%** until live migrations and integrated browser acceptance pass.
+
