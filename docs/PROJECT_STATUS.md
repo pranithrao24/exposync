@@ -572,3 +572,23 @@ Official verified project completion remains **36%** until live migrations and i
 
 Official verified project completion remains **36%** until live migrations and integrated browser acceptance pass.
 
+---
+
+## Phase D1 & Phase D3 — Railway Cloud Deployment Preparation (Isolated Verification)
+
+- **Scope**: Prepared production deployment assets and verified production-profile behavior without modifying frontend files, merging branches, touching the live local database/backend, or deploying to Railway yet.
+- **Files prepared**:
+  - `backend/Dockerfile`: Multi-stage `eclipse-temurin:21-jdk-jammy` -> `eclipse-temurin:21-jre-jammy` build running `./mvnw -B package` (with Windows CRLF cleanup and tests enabled), `fonts-dejavu-core` for Unicode certificate PDFs, non-root user `exposync`, container-aware JVM memory caps (`-XX:InitialRAMPercentage=25.0 -XX:MaxRAMPercentage=60.0 -XX:+ExitOnOutOfMemoryError`), and default `SPRING_PROFILES_ACTIVE=mysql`.
+  - `backend/pom.xml`: Configured `maven-dependency-plugin` (`properties`) and `maven-surefire-plugin` (`-javaagent:${net.bytebuddy:byte-buddy-agent:jar}`) so Linux/Docker Maven builds run all Mockito/ByteBuddy tests cleanly without manual `-DargLine` overrides.
+  - `backend/.dockerignore`: Excludes `target/`, `.git/`, `.cache/`, `.env*`, key/certificate/credential files, local DB dumps/files (`*.sql` except `src/main/resources/db/migration/*.sql`), logs, backups, temporary files, generated PDFs, and IDE metadata while preserving Maven wrapper (`mvnw`, `.mvn/`) and sources/migrations.
+  - `backend/src/main/resources/application.yml`: Added `server.port: ${PORT:8080}` and explicit `server.error` non-disclosure defaults (`include-message: never`, `include-binding-errors: never`, `include-stacktrace: never`, `include-exception: false`); retained conservative forwarded-header behavior (`request.getRemoteAddr()`) to prevent client `X-Forwarded-For` spoofing from bypassing auth or certificate rate limits.
+  - `backend/src/main/java/com/exposync/auth/AdministratorProvisioning.java` & `AdministratorProvisioningTests.java`: Added explicit one-time headless `mysql & provision-admin` provisioning via `EXPOSYNC_ADMIN_EMAIL` / `EXPOSYNC_ADMIN_PASSWORD` (no default password, no log leakage, duplicate prevention without password reset, clean JVM exit, strictly inactive during normal `mysql` startup).
+  - `backend/src/main/java/com/exposync/auth/GoogleOAuthProperties.java` & `GoogleOAuthPropertiesTests.java`: Fixed a latent production-startup bug caught by isolated `mysql`-only testing where disabled Google OAuth (`EXPOSYNC_GOOGLE_CLIENT_ID` unset) outside `dev` still validated the localhost dev fallback redirect URI and blocked startup; HTTPS validation when enabled or configured remains strictly enforced.
+  - `docs/RAILWAY_DEPLOYMENT_GUIDE.md`: Documented Railway service architecture, `feature/backend` + `/backend` settings, private MySQL networking (`useSSL=false` strictly limited to internal network assumptions; Railway `${{MySQL.*}}` references noted for dashboard confirmation), least-privilege DB accounts, exact env var template, local JWT secret generation, headless admin bootstrap, disabled-SMTP limitation, Developer 2 Vite proxy acceptance checklist, trial credit monitoring, and rollback steps.
+- **Verification evidence**:
+  - Clean disposable Maven package build (`130` main Java files, `45` test classes, no CLI `-DargLine` override): **302 passed** (`0` failures, `0` errors, `0` skipped), `BUILD SUCCESS`.
+  - Temporary isolated MySQL 8.0 verification script (executed against a disposable MySQL 8.0 instance and deleted cleanly afterward): verified fresh `V1`–`V15` migration via separate `exposync_migrator` vs DML-only `exposync_app`, headless admin provisioning + clean exit + duplicate non-reset guard, sole `mysql` profile startup on dynamic `PORT`, `/api/v1/health` & `/api/v1/health/db`, `EXPOSYNC_ADMIN_*` ignored on normal startup, `HttpOnly; Secure; SameSite=Strict` refresh cookie + rotation + replay rejection, `X-ExpoSync-Auth: 1` CSRF guard, `/api/v1/auth/google/status` (`enabled=false`), public verify (`outcome=NOT_FOUND`), safe error responses, and local Windows JVM process memory under `-Xmx358m` (**273.5 MB** Working Set / **314.2 MB** Private Bytes); exited `0`.
+  - **Pending / unverified**: Actual Linux Docker container build/execution and actual Linux container cgroup memory usage remain unverified (`docker` CLI absent on workstation) until live Railway deployment; remote MySQL `V1`–`V15` provisioning and Developer 2 HTTPS-proxied browser acceptance await Phase D4/integration.
+
+Official verified project completion remains **36%** until live/cloud deployment and end-to-end browser acceptance pass.
+
