@@ -1,6 +1,7 @@
 import { Building2, Calendar, MapPin, QrCode, ShieldCheck, Users } from 'lucide-react'
 import { Status, Table, panel, secondary } from '../../pages/admin/AdminComponents'
 import { dateTime } from '../../pages/admin/adminData'
+import { isBookingEligibleForAttendance } from '../../types/attendance'
 import type { Booking } from '../../types/booking'
 import { exposureTypeLabel } from '../../types/opportunity'
 
@@ -14,6 +15,13 @@ export default function BookingConfirmationView({
   const totalDisplay = booking.pricingType === 'FREE'
     ? 'Free'
     : `${booking.currency} ${booking.totalAmount.toLocaleString()}`
+
+  const attendanceAccess = isBookingEligibleForAttendance(
+    booking.bookingStatus,
+    booking.paymentStatus,
+    booking.pricingType,
+    { allowCompletedRead: booking.bookingStatus === 'COMPLETED' },
+  )
 
   return (
     <div className="space-y-6">
@@ -160,13 +168,17 @@ export default function BookingConfirmationView({
           <div>
             <p className="font-semibold text-slate-900">Attendance & QR verification</p>
             <p className="mt-1">
-              Attendance QR codes are issued exclusively by the backend for eligible confirmed bookings.
+              {booking.bookingStatus === 'COMPLETED'
+                ? 'This booking is completed. Attendance history and timestamps remain available for review.'
+                : attendanceAccess.eligible
+                  ? 'Attendance QR verification and check-in controls are enabled when the host session window opens.'
+                  : attendanceAccess.reason}
             </p>
           </div>
         </div>
-        {onOpenAttendance && (
+        {onOpenAttendance && attendanceAccess.eligible && booking.sessionId && (
           <button type="button" className={secondary} onClick={() => onOpenAttendance(booking)}>
-            Open attendance
+            {booking.bookingStatus === 'COMPLETED' ? 'View attendance history' : 'Open attendance'}
           </button>
         )}
       </section>

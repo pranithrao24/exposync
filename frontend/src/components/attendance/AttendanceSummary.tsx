@@ -1,13 +1,15 @@
 import { CheckCircle2, Clock, Percent, UserCheck, UserX, Users } from 'lucide-react'
-import { panel } from '../../pages/admin/AdminComponents'
+import { Status, panel } from '../../pages/admin/AdminComponents'
 import type { SessionAttendanceSummary } from '../../types/attendance'
 
 export default function AttendanceSummary({
   summary,
   available,
+  showWindowStatus = false,
 }: {
   summary: SessionAttendanceSummary | null
   available: boolean
+  showWindowStatus?: boolean
 }) {
   const formatCount = (value: number | null | undefined) =>
     available && value !== null && value !== undefined ? value.toLocaleString() : '—'
@@ -27,7 +29,13 @@ export default function AttendanceSummary({
   ]
 
   return (
-    <section className="space-y-2">
+    <section className="space-y-3">
+      {available && showWindowStatus && summary?.windowStatus && (
+        <div className={panel + ' flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm'}>
+          <span className="font-medium text-slate-700">Session attendance window</span>
+          <Status value={summary.windowStatus} />
+        </div>
+      )}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         {cards.map(card => (
           <div key={card.label} className={panel + ' p-4'}>

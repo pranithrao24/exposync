@@ -15,6 +15,7 @@ import { dateTime, humanize } from '../../pages/admin/adminData'
 import {
   fetchCollegeDepartmentsForAttendance,
   listCollegeAttendanceRecords,
+  listCollegeBookingAttendanceRecords,
 } from '../../services/attendanceService'
 import { ATTENDANCE_STATUSES } from '../../types/attendance'
 import type {
@@ -52,7 +53,11 @@ function PendingNotice({ message }: { message: string }) {
   )
 }
 
-function useCollegeAttendance(filters: AttendanceFilterParams, revision: number) {
+function useCollegeAttendance(
+  filters: AttendanceFilterParams,
+  bookingId: number | null,
+  revision: number,
+) {
   const [data, setData] = useState<{
     attendance: AttendanceServiceResult<{
       summary: SessionAttendanceSummary
@@ -66,7 +71,9 @@ function useCollegeAttendance(filters: AttendanceFilterParams, revision: number)
   useEffect(() => {
     let active = true
     Promise.all([
-      listCollegeAttendanceRecords(filters),
+      bookingId !== null
+        ? listCollegeBookingAttendanceRecords(bookingId, filters)
+        : listCollegeAttendanceRecords(filters),
       fetchCollegeDepartmentsForAttendance().catch(() => [] as CollegeDepartmentOption[]),
     ])
       .then(([attendance, departments]) => {
@@ -79,7 +86,7 @@ function useCollegeAttendance(filters: AttendanceFilterParams, revision: number)
         setFailed(true)
       })
     return () => { active = false }
-  }, [filters, revision, retryCount])
+  }, [filters, bookingId, revision, retryCount])
 
   return {
     data,
@@ -101,15 +108,12 @@ export default function CollegeAttendancePanel({
   selectedBookingContext?: Booking | null
   onClearBookingContext?: () => void
 }) {
-  const [filters, setFilters] = useState<AttendanceFilterParams>(() => ({
-    ...DEFAULT_FILTERS,
-    opportunityId: selectedBookingContext ? String(selectedBookingContext.opportunityId) : '',
-    sessionId: selectedBookingContext?.sessionId ? String(selectedBookingContext.sessionId) : '',
-  }))
+  const [filters, setFilters] = useState<AttendanceFilterParams>(DEFAULT_FILTERS)
   const [revision] = useState(0)
   const [selectedRecord, setSelectedRecord] = useState<CollegeAttendanceRecord | null>(null)
 
-  const state = useCollegeAttendance(filters, revision)
+  const bookingFilterId = selectedBookingContext ? selectedBookingContext.id : null
+  const state = useCollegeAttendance(filters, bookingFilterId, revision)
   const attendanceService = state.data?.attendance
   const departments = state.data?.departments ?? []
   const apiUnavailable = attendanceService?.status === 'unavailable'
@@ -177,9 +181,10 @@ export default function CollegeAttendancePanel({
               </dd>
             </div>
             <div>
-              <dt className="text-slate-500">Verification method</dt>
+              <dt className="text-slate-500">Verification & method</dt>
               <dd className="mt-1 font-medium">
                 {selectedRecord.methodUsed ? humanize(selectedRecord.methodUsed) : '—'}
+                {selectedRecord.verifiedAt ? ` · Verified ${dateTime(selectedRecord.verifiedAt)}` : ''}
               </dd>
             </div>
           </dl>
@@ -194,9 +199,9 @@ export default function CollegeAttendancePanel({
         <p className="font-semibold text-slate-900">Read-only college attendance monitoring</p>
         <p className="mt-1">
           {collegeAdmin
-            ? 'Review student attendance across your college departments and confirmed industry bookings.'
-            : 'Review student attendance within your assigned department.'}{' '}
-          Attendance check-in verification is controlled by host industries.
+            ? 'Review student attendance across your institution departments and confirmed or completed industry bookings.'
+            : 'Review student attendance strictly within your assigned academic department.'}{' '}
+          Attendance verification and window controls remain restricted to host industry staff.
         </p>
       </section>
 
@@ -204,7 +209,7 @@ export default function CollegeAttendancePanel({
         <section className={panel + ' flex flex-wrap items-center justify-between gap-3 p-4 text-sm'}>
           <div>
             <span className="font-semibold text-slate-900">
-              Booking context: {selectedBookingContext.bookingReference}
+              Booking attendance scope: {selectedBookingContext.bookingReference}
             </span>{' '}
             · {selectedBookingContext.opportunityTitle}
           </div>
@@ -214,10 +219,10 @@ export default function CollegeAttendancePanel({
               className={secondary}
               onClick={() => {
                 onClearBookingContext()
-                setFilters(prev => ({ ...prev, opportunityId: '', sessionId: '' }))
+                setFilters(DEFAULT_FILTERS)
               }}
             >
-              Clear booking filter
+              Show all college attendance
             </button>
           )}
         </section>
@@ -225,10 +230,14 @@ export default function CollegeAttendancePanel({
 
       {attendanceService?.status === 'unavailable' && <PendingNotice message={attendanceService.reason} />}
 
-      <AttendanceSummary summary={summary} available={attendanceService?.status === 'available'} />
+      <AttendanceSummary
+        summary={summary}
+        available={attendanceService?.status === 'available'}
+        showWindowStatus={Boolean(filters.sessionId.trim() || selectedBookingContext)}
+      />
 
       <Filters onSearch={value => setFilters(prev => ({ ...prev, search: value, page: 0 }))}>
-        {collegeAdmin && (
+        {!selectedBookingContext && collegeAdmin && (
           <label className="text-sm font-medium">
             Department
             <select
@@ -243,30 +252,59 @@ export default function CollegeAttendancePanel({
             </select>
           </label>
         )}
-        <SelectFilter
-          label="Exposure type"
-          value={filters.exposureType}
-          options={EXPOSURE_TYPES.map(item => item.value)}
-          onChange={value => setFilters(prev => ({ ...prev, exposureType: value, page: 0 }))}
-        />
-        <label className="text-sm font-medium">
-          Opportunity / Session ID
-          <input
-            type="text"
-            maxLength={40}
-            className={field + ' mt-1'}
-            placeholder="Filter by session ID"
-            value={filters.sessionId}
-            onChange={event => setFilters(prev => ({ ...prev, sessionId: event.target.value, page: 0 }))}
-          />
-        </label>
+        {!selectedBookingContext && (
+          <>
+            <SelectFilter
+              label="Exposure type"
+              value={filters.exposureType}
+              options={EXPOSURE_TYPES.map(item => item.value)}
+              onChange={value => setFilters(prev => ({ ...prev, exposureType: value, page: 0 }))}
+            />
+            <label className="text-sm font-medium">
+              Opportunity ID
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={18}
+                className={field + ' mt-1 w-32'}
+                placeholder="Any"
+                value={filters.opportunityId}
+                onChange={event =>
+                  setFilters(prev => ({
+                    ...prev,
+                    opportunityId: event.target.value.replace(/\D/g, ''),
+                    page: 0,
+                  }))
+                }
+              />
+            </label>
+            <label className="text-sm font-medium">
+              Session ID
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={18}
+                className={field + ' mt-1 w-32'}
+                placeholder="Any"
+                value={filters.sessionId}
+                onChange={event =>
+                  setFilters(prev => ({
+                    ...prev,
+                    sessionId: event.target.value.replace(/\D/g, ''),
+                    page: 0,
+                  }))
+                }
+              />
+            </label>
+          </>
+        )}
         <SelectFilter
           label="Attendance status"
           value={filters.attendanceStatus}
           options={ATTENDANCE_STATUSES}
           onChange={value => setFilters(prev => ({ ...prev, attendanceStatus: value, page: 0 }))}
         />
-        {(filters.search || filters.departmentId || filters.exposureType || filters.sessionId || filters.attendanceStatus) && (
+        {(filters.search || filters.departmentId || filters.exposureType || filters.opportunityId || filters.sessionId || filters.attendanceStatus) && (
           <button type="button" className={secondary} onClick={() => setFilters(DEFAULT_FILTERS)}>
             Reset filters
           </button>
@@ -288,7 +326,7 @@ export default function CollegeAttendancePanel({
           ]}
           empty={
             apiUnavailable
-              ? 'No college attendance records can be loaded yet. Verified student attendance and check-in timestamps will appear here once Developer 1 completes the Attendance APIs.'
+              ? 'College attendance monitoring is currently unavailable on this backend.'
               : 'No attendance records match these filters.'
           }
         >

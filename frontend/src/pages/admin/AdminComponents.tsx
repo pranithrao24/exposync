@@ -32,8 +32,11 @@ export function Table({ headers, children, empty }: { headers: string[]; childre
 }
 
 export function Status({ value }: { value: string }) {
-  const colors = ['ACTIVE', 'VERIFIED', 'ACCEPTED', 'SUCCESS'].includes(value) ? 'bg-emerald-50 text-emerald-800'
-    : ['SUSPENDED', 'REJECTED', 'DISABLED'].includes(value) ? 'bg-rose-50 text-rose-800' : 'bg-amber-50 text-amber-800'
+  const colors = ['ACTIVE', 'VERIFIED', 'ACCEPTED', 'SUCCESS', 'SUCCEEDED', 'CONFIRMED', 'COMPLETED', 'FINALIZED', 'OPEN', 'CHECKED_OUT'].includes(value)
+    ? 'bg-emerald-50 text-emerald-800'
+    : ['SUSPENDED', 'REJECTED', 'DISABLED', 'ABSENT', 'CANCELLED', 'REVOKED', 'FAILED'].includes(value)
+      ? 'bg-rose-50 text-rose-800'
+      : 'bg-amber-50 text-amber-800'
   return <span className={colors + ' inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold'}>{humanize(value)}</span>
 }
 
