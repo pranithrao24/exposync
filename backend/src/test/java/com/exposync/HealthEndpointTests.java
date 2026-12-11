@@ -52,6 +52,21 @@ class HealthEndpointTests {
                 .andExpect(header().string("Access-Control-Allow-Headers", containsString("content-type")));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"PUT", "PATCH"})
+    void allowsConfiguredFrontendOriginToPreflightPutAndPatch(String method) throws Exception {
+        mvc.perform(options("/api/v1/industry/profile")
+                        .header("Origin", "http://localhost:5173")
+                        .header("Access-Control-Request-Method", method)
+                        .header("Access-Control-Request-Headers", "authorization,content-type"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"))
+                .andExpect(header().string("Access-Control-Allow-Credentials", "true"))
+                .andExpect(header().string("Access-Control-Allow-Methods", containsString(method)))
+                .andExpect(header().string("Access-Control-Allow-Headers", containsString("authorization")))
+                .andExpect(header().string("Access-Control-Allow-Headers", containsString("content-type")));
+    }
+
     @Test
     void reportsDatabaseDownInTheIsolatedProfile() throws Exception {
         mvc.perform(get("/api/v1/health/db"))
