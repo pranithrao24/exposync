@@ -48,6 +48,27 @@ const {
   validateRevocationReason,
 } = await import('../src/types/certificate.ts')
 const { validatePassportDateRange } = await import('../src/types/passport.ts')
+const {
+  CONVERSATION_CONTEXT_TYPES,
+  canAccessMessagingPortal,
+  canStudentMessageContext,
+  validateMessageBody,
+  validateNewConversationForm,
+} = await import('../src/types/message.ts')
+const {
+  NOTIFICATION_TYPES,
+  resolveSafeNotificationRoute,
+} = await import('../src/types/notification.ts')
+const {
+  REVIEW_MODERATION_STATUSES,
+  canIndustryRespondOrReport,
+  canModerateReviews,
+  isReviewEditableByStudent,
+  validateModerationReason,
+  validateReportReason,
+  validateReviewForm,
+  validateReviewResponse,
+} = await import('../src/types/review.ts')
 const { buildApiQuery } = await import('../src/services/serviceHelpers.ts')
 const {
   ATTENDANCE_STATUSES,
@@ -692,6 +713,37 @@ test('confirmed backend paths exist in bookingService, requestService, paymentSe
   assert.match(passportSrc, /'\/student\/passport\/preferences'/)
   assert.match(passportSrc, /\/college\/credentials\/exposures\$\{query\}/)
   assert.match(passportSrc, /'\/college\/credentials\/summary'/)
+
+  const messageSrc = readFileSync(resolve(servicesDir, 'messageService.ts'), 'utf8')
+  const notificationSrc = readFileSync(resolve(servicesDir, 'notificationService.ts'), 'utf8')
+  const reviewSrc = readFileSync(resolve(servicesDir, 'reviewService.ts'), 'utf8')
+
+  // 16 V14 messaging endpoints (Student 4 + College 4 + Industry 4 + Shared 4)
+  assert.match(messageSrc, /\/\$\{portal\}\/messages\/conversations\$\{query\}/)
+  assert.match(messageSrc, /\/\$\{portal\}\/messages\/recipients`/)
+  assert.match(messageSrc, /\/\$\{portal\}\/messages\/unread-count`/)
+  assert.match(messageSrc, /\/\$\{portal\}\/messages\/conversations`/)
+  assert.match(messageSrc, /\/messages\/conversations\/\$\{conversationId\}`/)
+  assert.match(messageSrc, /\/messages\/conversations\/\$\{conversationId\}\/messages\$\{query\}/)
+  assert.match(messageSrc, /\/messages\/conversations\/\$\{conversationId\}\/messages`/)
+  assert.match(messageSrc, /\/messages\/conversations\/\$\{conversationId\}\/read`/)
+
+  // 4 V14 notification endpoints
+  assert.match(notificationSrc, /'\/notifications\/summary'/)
+  assert.match(notificationSrc, /\/notifications\$\{query\}/)
+  assert.match(notificationSrc, /\/notifications\/\$\{notificationId\}\/read`/)
+  assert.match(notificationSrc, /'\/notifications\/read-all'/)
+
+  // 12 V14 review and discovery endpoints
+  assert.match(reviewSrc, /'\/student\/reviews\/eligible'/)
+  assert.match(reviewSrc, /\/\$\{roleMode\}\/reviews\$\{query\}/)
+  assert.match(reviewSrc, /'\/student\/reviews'/)
+  assert.match(reviewSrc, /\/student\/reviews\/\$\{reviewId\}`/)
+  assert.match(reviewSrc, /\/industry\/reviews\/\$\{reviewId\}\/response`/)
+  assert.match(reviewSrc, /\/industry\/reviews\/\$\{reviewId\}\/report`/)
+  assert.match(reviewSrc, /\/admin\/reviews\/\$\{reviewId\}\/moderate`/)
+  assert.match(reviewSrc, /\/opportunities\/\$\{opportunityId\}\/reviews\$\{query\}/)
+  assert.match(reviewSrc, /\/industries\/\$\{industryId\}\/rating-summary`/)
 })
 
 test('certificate eligibility, role permissions, verification validation, and passport date checks match V13', () => {
@@ -747,4 +799,73 @@ test('certificate eligibility, role permissions, verification validation, and pa
   assert.equal(validateCertificateVerificationInput('EXP-CERT-2026-1234ABCD'), null)
   assert.ok(validatePassportDateRange('2026-12-15', '2026-12-01'))
   assert.equal(validatePassportDateRange('2026-12-01', '2026-12-15'), null)
+})
+
+test('messaging, notification, and review contracts enforce role scoping, safe navigation, and validation per V14', () => {
+  assert.deepEqual([...CONVERSATION_CONTEXT_TYPES], ['BOOKING', 'PARTICIPATION_REQUEST', 'OPPORTUNITY'])
+  assert.equal(canAccessMessagingPortal(['STUDENT']), true)
+  assert.equal(canAccessMessagingPortal(['COLLEGE_ADMIN']), true)
+  assert.equal(canAccessMessagingPortal(['INDUSTRY_ADMIN']), true)
+  assert.equal(canAccessMessagingPortal(['PLATFORM_ADMIN']), false)
+
+  assert.equal(canStudentMessageContext('BOOKING'), true)
+  assert.equal(canStudentMessageContext('PARTICIPATION_REQUEST'), true)
+  assert.equal(canStudentMessageContext('OPPORTUNITY'), false)
+
+  assert.ok(validateMessageBody('   '))
+  assert.equal(validateMessageBody('Confirming arrival at 09:00 AM.'), null)
+  assert.ok(
+    validateNewConversationForm({
+      recipientUserId: '',
+      contextType: 'BOOKING',
+      contextId: '',
+      subject: 'Hi',
+      initialMessage: '',
+    }).recipientUserId,
+  )
+  assert.deepEqual(
+    validateNewConversationForm({
+      recipientUserId: '22',
+      contextType: 'BOOKING',
+      contextId: '12',
+      subject: 'Schedule query',
+      initialMessage: 'Confirming morning arrival roster.',
+    }),
+    {},
+  )
+
+  assert.ok(NOTIFICATION_TYPES.includes('REVIEW_MODERATION'))
+  assert.equal(resolveSafeNotificationRoute('/portals/student/bookings', 'student'), '/portals/student/bookings')
+  assert.equal(resolveSafeNotificationRoute('/portals/industry/bookings', 'student'), null)
+  assert.equal(resolveSafeNotificationRoute('https://evil.example/phish', 'student'), null)
+  assert.equal(resolveSafeNotificationRoute('//evil.example/phish', 'college'), null)
+
+  assert.deepEqual([...REVIEW_MODERATION_STATUSES], ['PUBLISHED', 'REPORTED', 'HIDDEN', 'REMOVED'])
+  assert.equal(isReviewEditableByStudent({ editableByStudent: true, moderationStatus: 'PUBLISHED' }), true)
+  assert.equal(isReviewEditableByStudent({ editableByStudent: true, moderationStatus: 'REPORTED' }), true)
+  assert.equal(isReviewEditableByStudent({ editableByStudent: true, moderationStatus: 'HIDDEN' }), false)
+  assert.equal(isReviewEditableByStudent({ editableByStudent: true, moderationStatus: 'REMOVED' }), false)
+
+  assert.equal(canIndustryRespondOrReport(['INDUSTRY_ADMIN']), true)
+  assert.equal(canIndustryRespondOrReport(['INDUSTRY_SUPERVISOR']), true)
+  assert.equal(canIndustryRespondOrReport(['INDUSTRY_MENTOR']), false)
+  assert.equal(canModerateReviews(['PLATFORM_ADMIN']), true)
+  assert.equal(canModerateReviews(['INDUSTRY_ADMIN']), false)
+
+  assert.ok(validateReviewForm({ bookingId: '', bookingParticipantId: '', rating: '6', comment: 'short' }).comment)
+  assert.deepEqual(
+    validateReviewForm({
+      bookingId: '14',
+      bookingParticipantId: '55',
+      rating: '5',
+      comment: 'Well-organized workshop with clear safety supervision.',
+    }),
+    {},
+  )
+  assert.ok(validateReviewResponse('ok'))
+  assert.equal(validateReviewResponse('Thank you for attending our workshop.'), null)
+  assert.ok(validateReportReason('bad'))
+  assert.equal(validateReportReason('Contains unrelated promotional links.'), null)
+  assert.ok(validateModerationReason('no'))
+  assert.equal(validateModerationReason('Verified violation of review guidelines.'), null)
 })

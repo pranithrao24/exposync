@@ -693,7 +693,7 @@ function StudentDashboardContent({ account }: { account: AuthAccount }) {
         <MessagingPanel
           portal="student"
           onOpenContext={contextType => {
-            if (contextType === 'PROJECT') navigate(`${root}/projects`)
+            if (contextType === 'PARTICIPATION_REQUEST') navigate(`${root}/requests`)
             else if (contextType === 'OPPORTUNITY') navigate(`${root}/opportunities`)
             else navigate(`${root}/bookings`)
           }}

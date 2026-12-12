@@ -791,9 +791,8 @@ function CollegeDashboardContent({ account }: { account: NonNullable<ReturnType<
         <MessagingPanel
           portal="college"
           onOpenContext={contextType => {
-            if (contextType === 'CUSTOM_REQUEST') navigate(`${root}/custom-requests`)
+            if (contextType === 'PARTICIPATION_REQUEST') navigate(`${root}/requests`)
             else if (contextType === 'OPPORTUNITY') navigate(`${root}/opportunities`)
-            else if (contextType === 'PROJECT') navigate(`${root}/projects`)
             else navigate(`${root}/bookings`)
           }}
         />

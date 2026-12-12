@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ShieldAlert, Star } from 'lucide-react'
 import {
@@ -21,10 +21,12 @@ import {
   listEligibleReviewTargets,
   listReviewsByRole,
   moderateReportedReview,
+  reportIndustryReview,
   respondToIndustryReview,
   submitStudentReview,
   updateStudentReview,
 } from '../../services/reviewService'
+import { formatApiError } from '../../services/serviceHelpers'
 import { EXPOSURE_TYPES, exposureTypeLabel } from '../../types/opportunity'
 import type { CollegeDepartmentOption } from '../../types/request'
 import {
@@ -32,6 +34,7 @@ import {
   MAX_REVIEW_COMMENT_LENGTH,
   MAX_REVIEW_RESPONSE_LENGTH,
   REVIEW_MODERATION_STATUSES,
+  isReviewEditableByStudent,
   validateReviewForm,
   validateReviewResponse,
 } from '../../types/review'
@@ -137,6 +140,7 @@ export default function ReviewPanel({
   const [responseTouched, setResponseTouched] = useState(false)
 
   const [moderationAction, setModerationAction] = useState<Action | null>(null)
+  const submitLockRef = useRef(false)
 
   const resource = useReviewPanelData(roleMode, filters, collegeAdmin, revision)
   const reviewsResult = resource.data?.reviews
@@ -149,7 +153,8 @@ export default function ReviewPanel({
   async function handleStudentSubmit(event: FormEvent) {
     event.preventDefault()
     setShowErrors(true)
-    if (Object.keys(formErrors).length > 0 || apiUnavailable) return
+    if (Object.keys(formErrors).length > 0 || apiUnavailable || submitLockRef.current) return
+    submitLockRef.current = true
     setBusy(true)
     setActionMessage('')
     try {
@@ -169,7 +174,10 @@ export default function ReviewPanel({
         setRevision(value => value + 1)
         setActionMessage('Exposure feedback saved.')
       }
+    } catch (failure) {
+      setActionMessage(formatApiError(failure, 'Could not save review. Verify completion eligibility and try again.'))
     } finally {
+      submitLockRef.current = false
       setBusy(false)
     }
   }
@@ -177,7 +185,8 @@ export default function ReviewPanel({
   async function handleIndustryResponse(event: FormEvent, reviewId: number) {
     event.preventDefault()
     setResponseTouched(true)
-    if (responseError || apiUnavailable) return
+    if (responseError || apiUnavailable || submitLockRef.current) return
+    submitLockRef.current = true
     setBusy(true)
     setActionMessage('')
     try {
@@ -189,10 +198,30 @@ export default function ReviewPanel({
         setResponseText('')
         setResponseTouched(false)
         setRevision(value => value + 1)
+        setActionMessage('Industry response saved.')
       }
+    } catch (failure) {
+      setActionMessage(formatApiError(failure, 'Could not save industry response.'))
     } finally {
+      submitLockRef.current = false
       setBusy(false)
     }
+  }
+
+  function startIndustryReport(review: ReviewRecord) {
+    if (!canRespond) return
+    setModerationAction({
+      title: `Report review #${review.id}`,
+      description: `Flag review for ${review.opportunityTitle} for Platform Administrator review. Enter a reason (5–500 characters).`,
+      run: async reason => {
+        const result = await reportIndustryReview(review.id, reason)
+        if (result.status === 'unavailable') {
+          setActionMessage(result.reason)
+        } else {
+          setActionMessage('Review flagged for Platform Administrator moderation.')
+        }
+      },
+    })
   }
 
   function startModeration(review: ReviewRecord, decision: 'PUBLISH' | 'HIDE' | 'REMOVE') {
@@ -296,7 +325,17 @@ export default function ReviewPanel({
                   <span className="mb-1 block font-medium text-slate-800">Completed exposure *</span>
                   <select
                     value={formValues.bookingId}
-                    onChange={event => setFormValues(current => ({ ...current, bookingId: event.target.value }))}
+                    onChange={event => {
+                      const bookingId = event.target.value
+                      const chosen = eligibleTargets.find(item => String(item.bookingId) === bookingId)
+                      setFormValues(current => ({
+                        ...current,
+                        bookingId,
+                        bookingParticipantId: chosen?.bookingParticipantId
+                          ? String(chosen.bookingParticipantId)
+                          : '',
+                      }))
+                    }}
                     onBlur={() => setTouched(current => ({ ...current, bookingId: true }))}
                     disabled={apiUnavailable || editingReviewId !== null}
                     className={field}
@@ -518,7 +557,7 @@ export default function ReviewPanel({
                         </td>
                         <td>
                           <div className="flex flex-wrap gap-2">
-                            {roleMode === 'student' && item.editableByStudent && (
+                            {roleMode === 'student' && isReviewEditableByStudent(item) && (
                               <button
                                 type="button"
                                 className={secondary + ' text-xs'}
@@ -527,6 +566,9 @@ export default function ReviewPanel({
                                   setEditingReviewId(item.id)
                                   setFormValues({
                                     bookingId: String(item.bookingId),
+                                    bookingParticipantId: item.bookingParticipantId
+                                      ? String(item.bookingParticipantId)
+                                      : '',
                                     rating: String(item.rating),
                                     comment: item.comment,
                                   })
@@ -535,19 +577,29 @@ export default function ReviewPanel({
                                 Edit
                               </button>
                             )}
-                            {roleMode === 'industry' && canRespond && !item.industryResponse && (
-                              <button
-                                type="button"
-                                className={secondary + ' text-xs'}
-                                disabled={apiUnavailable}
-                                onClick={() => {
-                                  setRespondingId(item.id)
-                                  setResponseText('')
-                                  setResponseTouched(false)
-                                }}
-                              >
-                                Respond
-                              </button>
+                            {roleMode === 'industry' && canRespond && (
+                              <>
+                                <button
+                                  type="button"
+                                  className={secondary + ' text-xs'}
+                                  disabled={apiUnavailable}
+                                  onClick={() => {
+                                    setRespondingId(item.id)
+                                    setResponseText(item.industryResponse ?? '')
+                                    setResponseTouched(false)
+                                  }}
+                                >
+                                  {item.industryResponse ? 'Edit response' : 'Respond'}
+                                </button>
+                                <button
+                                  type="button"
+                                  className={secondary + ' text-xs'}
+                                  disabled={apiUnavailable}
+                                  onClick={() => startIndustryReport(item)}
+                                >
+                                  Report
+                                </button>
+                              </>
                             )}
                             {roleMode === 'admin' && canModerate && (
                               <>
