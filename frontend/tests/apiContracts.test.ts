@@ -69,6 +69,22 @@ const {
   validateReviewForm,
   validateReviewResponse,
 } = await import('../src/types/review.ts')
+const {
+  ADMIN_SUBSCRIPTION_ACTIONS,
+  BILLING_INTERVALS,
+  DEFAULT_PLAN_FORM,
+  PLAN_AUDIENCES,
+  SUBSCRIPTION_CHANGE_ACTIONS,
+  SUBSCRIPTION_STATUSES,
+  canAccessOrganizationSubscription,
+  canInitiateSubscriptionPayment,
+  canManageOrganizationSubscription,
+  canManagePlatformSubscriptions,
+  canRetrySubscriptionPayment,
+  formatSubscriptionQuota,
+  toSubscriptionRazorpayRecord,
+  validatePlanForm,
+} = await import('../src/types/subscription.ts')
 const { buildApiQuery } = await import('../src/services/serviceHelpers.ts')
 const {
   ATTENDANCE_STATUSES,
@@ -734,6 +750,27 @@ test('confirmed backend paths exist in bookingService, requestService, paymentSe
   assert.match(notificationSrc, /\/notifications\/\$\{notificationId\}\/read`/)
   assert.match(notificationSrc, /'\/notifications\/read-all'/)
 
+  const subscriptionSrc = readFileSync(resolve(servicesDir, 'subscriptionService.ts'), 'utf8')
+  // 28 V15 subscription endpoints (Admin 8 + College 10 + Industry 10)
+  assert.match(subscriptionSrc, /\/admin\/subscription-plans\$\{query\}/)
+  assert.match(subscriptionSrc, /'\/admin\/subscription-plans'/)
+  assert.match(subscriptionSrc, /\/admin\/subscription-plans\/\$\{planId\}`/)
+  assert.match(subscriptionSrc, /\/admin\/subscription-plans\/\$\{planId\}\/status`/)
+  assert.match(subscriptionSrc, /\/admin\/subscriptions\$\{query\}/)
+  assert.match(subscriptionSrc, /'\/admin\/subscriptions\/summary'/)
+  assert.match(subscriptionSrc, /\/admin\/subscriptions\/\$\{subscriptionId\}`/)
+  assert.match(subscriptionSrc, /\/admin\/subscriptions\/\$\{subscriptionId\}\/action`/)
+  assert.match(subscriptionSrc, /\/\$\{portal\}\/subscription\/plans`/)
+  assert.match(subscriptionSrc, /\/\$\{portal\}\/subscription`/)
+  assert.match(subscriptionSrc, /\/\$\{portal\}\/subscription\/entitlements`/)
+  assert.match(subscriptionSrc, /\/\$\{portal\}\/subscription\/change`/)
+  assert.match(subscriptionSrc, /\/\$\{portal\}\/subscription\/cancel`/)
+  assert.match(subscriptionSrc, /\/\$\{portal\}\/subscription\/payments\$\{query\}/)
+  assert.match(subscriptionSrc, /\/\$\{portal\}\/subscription\/\$\{subscriptionId\}\/payments\/initiate`/)
+  assert.match(subscriptionSrc, /\/\$\{portal\}\/subscription\/payments\/\$\{paymentId\}\/verify`/)
+  assert.match(subscriptionSrc, /\/\$\{portal\}\/subscription\/payments\/\$\{paymentId\}\/fail`/)
+  assert.match(subscriptionSrc, /\/\$\{portal\}\/subscription\/payments\/\$\{paymentId\}\/retry`/)
+
   // 12 V14 review and discovery endpoints
   assert.match(reviewSrc, /'\/student\/reviews\/eligible'/)
   assert.match(reviewSrc, /\/\$\{roleMode\}\/reviews\$\{query\}/)
@@ -868,4 +905,90 @@ test('messaging, notification, and review contracts enforce role scoping, safe n
   assert.equal(validateReportReason('Contains unrelated promotional links.'), null)
   assert.ok(validateModerationReason('no'))
   assert.equal(validateModerationReason('Verified violation of review guidelines.'), null)
+})
+
+test('subscription contracts enforce V15 roles, plan validation, quotas, and Razorpay checkout mapping', () => {
+  assert.deepEqual([...SUBSCRIPTION_STATUSES], ['ACTIVE', 'TRIAL', 'PENDING_PAYMENT', 'EXPIRED', 'CANCELLED'])
+  assert.deepEqual([...PLAN_AUDIENCES], ['COLLEGE', 'INDUSTRY', 'BOTH'])
+  assert.deepEqual([...BILLING_INTERVALS], ['FREE_TIER', 'MONTHLY', 'YEARLY', 'ONGOING'])
+  assert.deepEqual([...SUBSCRIPTION_CHANGE_ACTIONS], ['ACTIVATE', 'RENEW', 'UPGRADE'])
+  assert.deepEqual([...ADMIN_SUBSCRIPTION_ACTIONS], ['ACTIVATE', 'SUSPEND', 'EXPIRE'])
+
+  assert.equal(canAccessOrganizationSubscription(['STUDENT']), false)
+  assert.equal(canAccessOrganizationSubscription(['FACULTY_COORDINATOR']), true)
+  assert.equal(canAccessOrganizationSubscription(['INDUSTRY_SUPERVISOR']), true)
+  assert.equal(canAccessOrganizationSubscription(['INDUSTRY_MENTOR']), true)
+  assert.equal(canManageOrganizationSubscription(['FACULTY_COORDINATOR']), false)
+  assert.equal(canManageOrganizationSubscription(['INDUSTRY_SUPERVISOR']), false)
+  assert.equal(canManageOrganizationSubscription(['COLLEGE_ADMIN']), true)
+  assert.equal(canManageOrganizationSubscription(['INDUSTRY_ADMIN']), true)
+  assert.equal(canManagePlatformSubscriptions(['PLATFORM_ADMIN']), true)
+  assert.equal(canManagePlatformSubscriptions(['COLLEGE_ADMIN']), false)
+
+  assert.equal(formatSubscriptionQuota(2, null), '2 / Unlimited')
+  assert.equal(formatSubscriptionQuota(0, 0), '0 / 0')
+  assert.equal(formatSubscriptionQuota(null, null), '— / Unlimited')
+
+  assert.equal(canInitiateSubscriptionPayment({ status: 'PENDING_PAYMENT', freeTier: false }, true), true)
+  assert.equal(canInitiateSubscriptionPayment({ status: 'PENDING_PAYMENT', freeTier: false }, false), false)
+  assert.equal(canInitiateSubscriptionPayment({ status: 'ACTIVE', freeTier: false }, true), false)
+  assert.equal(canRetrySubscriptionPayment({ paymentStatus: 'FAILED' }, true), true)
+  assert.equal(canRetrySubscriptionPayment({ paymentStatus: 'SUCCEEDED' }, true), false)
+
+  assert.ok(validatePlanForm({ ...DEFAULT_PLAN_FORM, code: 'ab', name: 'X', priceAmount: '0' }, true).code)
+  assert.deepEqual(
+    validatePlanForm(
+      {
+        ...DEFAULT_PLAN_FORM,
+        code: 'COLLEGE_PRO_MONTHLY',
+        name: 'College Pro Monthly',
+        audience: 'COLLEGE',
+        priceAmount: '1499',
+        currency: 'INR',
+        billingInterval: 'MONTHLY',
+        durationMonths: '1',
+        freeTier: false,
+        maxBookingsPerMonth: '100',
+        maxStaffSeats: '25',
+      },
+      true,
+    ),
+    {},
+  )
+
+  const adapted = toSubscriptionRazorpayRecord({
+    id: 91,
+    paymentReference: 'SUBPAY-001',
+    subscriptionId: 14,
+    subscriptionReference: 'SUB-001',
+    organizationId: 1,
+    organizationName: 'VNR Engineering College',
+    organizationKind: 'COLLEGE',
+    planName: 'College Pro Monthly',
+    amount: 1499,
+    amountMinor: 149900,
+    currency: 'INR',
+    subscriptionStatus: 'PENDING_PAYMENT',
+    paymentStatus: 'PENDING',
+    provider: 'RAZORPAY',
+    providerKeyId: 'rzp_test_123',
+    providerOrderId: 'order_123',
+    providerPaymentId: null,
+    attemptNumber: 1,
+    failureReason: null,
+    reconciliationRequired: false,
+    reconciliationReason: null,
+    testMode: true,
+    initiatedByName: 'College Admin',
+    verifiedAt: null,
+    settledAt: null,
+    createdAt: '2026-12-12T10:00:00Z',
+    updatedAt: '2026-12-12T10:00:00Z',
+    attempts: [],
+  })
+  assert.equal(adapted.providerKeyId, 'rzp_test_123')
+  assert.equal(adapted.providerOrderId, 'order_123')
+  assert.equal(adapted.amountMinor, 149900)
+  assert.equal(adapted.totalAmount, 1499)
+  assert.equal(adapted.transactionReference, 'SUBPAY-001')
 })

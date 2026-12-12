@@ -99,7 +99,7 @@ const allSections = [
   { key: 'reviews', title: 'Reviews & Feedback', icon: Star },
   { key: 'messages', title: 'Messages', icon: MessageSquare },
   { key: 'notifications', title: 'Notifications', icon: Bell },
-  { key: 'subscription', title: 'Subscription', icon: CreditCard, adminOnly: true },
+  { key: 'subscription', title: 'Subscription', icon: CreditCard },
   { key: 'settings', title: 'Account Settings', icon: Settings },
 ]
 

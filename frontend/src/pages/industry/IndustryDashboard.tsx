@@ -83,7 +83,7 @@ const sections = [
   { key: 'notifications', title: 'Notifications', icon: Bell },
   { key: 'requests', title: 'Requests', icon: Inbox, adminOnly: true },
   { key: 'staff', title: 'Supervisors & Mentors', icon: Users, adminOnly: true },
-  { key: 'subscription', title: 'Subscription', icon: CreditCard, adminOnly: true },
+  { key: 'subscription', title: 'Subscription', icon: CreditCard },
   { key: 'settings', title: 'Account Settings', icon: Settings },
 ]
 
