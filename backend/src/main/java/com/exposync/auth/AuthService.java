@@ -38,17 +38,23 @@ public class AuthService {
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Optional<Session> login(String email, String password) {
-        return passwordUserId(email, password).flatMap(this::lockAndLoadAccount).map(this::createSession);
+        return verifiedPasswordCredentials(email, password)
+                .flatMap(credentials -> lockAndLoadAccount(credentials.id(), credentials.hash()))
+                .map(this::createSession);
     }
 
     Optional<Long> passwordUserId(String email, String password) {
+        return verifiedPasswordCredentials(email, password).map(Credentials::id);
+    }
+
+    private Optional<Credentials> verifiedPasswordCredentials(String email, String password) {
         var candidate = jdbc.sql("SELECT id, password_hash FROM users WHERE email_normalized = ?")
                 .param(IdentityAccounts.normalize(email))
                 .query((row, n) -> new Credentials(row.getLong("id"), row.getString("password_hash"))).optional();
         String stored = candidate.map(Credentials::hash).orElse(null);
         boolean passwordValid = IdentityAccounts.validPassword(password);
         boolean matches = passwords.matches(passwordValid ? password : "", stored == null ? dummyHash : stored);
-        return passwordValid && stored != null && matches ? candidate.map(Credentials::id) : Optional.empty();
+        return passwordValid && stored != null && matches ? candidate : Optional.empty();
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -89,10 +95,18 @@ public class AuthService {
     }
 
     private Optional<Account> lockAndLoadAccount(long userId) {
+        return lockAndLoadAccount(userId, null);
+    }
+
+    private Optional<Account> lockAndLoadAccount(long userId, String expectedPasswordHash) {
         jdbc.sql("SELECT organization_id FROM account_registrations WHERE user_id=?").param(userId)
                 .query(Long.class).optional().ifPresent(id -> jdbc.sql("SELECT id FROM organizations WHERE id=? FOR UPDATE")
                         .param(id).query(Long.class).single());
-        jdbc.sql("SELECT id FROM users WHERE id=? FOR UPDATE").param(userId).query(Long.class).optional();
+        var locked = jdbc.sql("SELECT id, password_hash FROM users WHERE id=? FOR UPDATE").param(userId)
+                .query((row, n) -> new Credentials(row.getLong("id"), row.getString("password_hash"))).optional();
+        if (locked.isEmpty() || (expectedPasswordHash != null && !expectedPasswordHash.equals(locked.get().hash()))) {
+            return Optional.empty();
+        }
         return activeAccount(userId);
     }
 

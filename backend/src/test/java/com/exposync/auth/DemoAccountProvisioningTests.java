@@ -51,6 +51,19 @@ class DemoAccountProvisioningTests {
         var conflictRunner = new DemoAccountProvisioning(jdbc, BCRYPT, env, tx, conflictContext);
         assertThrows(IllegalStateException.class, () -> conflictRunner.run(new DefaultApplicationArguments()));
 
+        ApplicationContext recoveryBeanCtx = mock(ApplicationContext.class);
+        when(recoveryBeanCtx.getBeansOfType(AdminPasswordRecovery.class))
+                .thenReturn(Map.of("recover", mock(AdminPasswordRecovery.class)));
+        var recoveryBeanRunner = new DemoAccountProvisioning(jdbc, BCRYPT, env, tx, recoveryBeanCtx);
+        assertThrows(IllegalStateException.class, () -> recoveryBeanRunner.run(new DefaultApplicationArguments()));
+
+        var recoveryPropRunner = new DemoAccountProvisioning(jdbc, BCRYPT,
+                new MockEnvironment()
+                        .withProperty("exposync.demo.mode", "verify-registered-emails")
+                        .withProperty("exposync.admin.recover-user-id", "1"),
+                tx, nonWebContextWithoutAdminRunner());
+        assertThrows(IllegalStateException.class, () -> recoveryPropRunner.run(new DefaultApplicationArguments()));
+
         verifyNoInteractions(jdbc, tx);
     }
 

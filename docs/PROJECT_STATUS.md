@@ -640,3 +640,20 @@ Official verified project completion remains **36%**.
 
 Official verified project completion remains **36%**.
 
+---
+
+## Phase 12.2I-B/C — Secure Platform Administrator Password Recovery & Auth Concurrency Fix (Local Verified; Production Untouched)
+
+- **Controlled CLI recovery implemented in [AdminPasswordRecovery.java](file:///c:/Users/sajeed/OneDrive/Documents/expo/backend/src/main/java/com/exposync/auth/AdminPasswordRecovery.java)**:
+  - Scoped strictly to `@Profile("mysql & provision-admin")` with `@ConditionalOnProperty(name = "exposync.admin.recover-user-id")` and non-web CLI execution (`WebApplicationContext` rejected; zero HTTP endpoints; inactive in normal `mysql` runtime).
+  - Enforced 3-way mutual exclusion across [AdministratorProvisioning.java](file:///c:/Users/sajeed/OneDrive/Documents/expo/backend/src/main/java/com/exposync/auth/AdministratorProvisioning.java), [DemoAccountProvisioning.java](file:///c:/Users/sajeed/OneDrive/Documents/expo/backend/src/main/java/com/exposync/auth/DemoAccountProvisioning.java), and [AdminPasswordRecovery.java](file:///c:/Users/sajeed/OneDrive/Documents/expo/backend/src/main/java/com/exposync/auth/AdminPasswordRecovery.java), plus CLI password argument rejection.
+  - Validates exact user ID, normalized email, `CONFIRM_PASSWORD_RECOVERY`, `ACTIVE` status, verified email, sole `PLATFORM_ADMIN` role, standalone account integrity (no `account_registrations`), password rules (`12..72` UTF-8 bytes), and current-password non-reuse inside `TransactionTemplate` + `FOR UPDATE`, updates `users.password_hash` via `BCrypt`, revokes all active `auth_sessions`, and inserts `ADMIN_PASSWORD_RECOVERED` into `admin_audit_events`.
+- **Auth concurrency fix in [AuthService.java](file:///c:/Users/sajeed/OneDrive/Documents/expo/backend/src/main/java/com/exposync/auth/AuthService.java)**:
+  - Updated `login` / `lockAndLoadAccount` to re-verify `password_hash` after acquiring `SELECT ... FOR UPDATE` on the user row so an in-flight old-password login cannot mint a new active session concurrently with administrator password recovery.
+- **Verification evidence**:
+  - Clean disposable Maven package build (`132` main Java files, `47` test classes): **320 passed** (`0` failures, `0` errors, `0` skipped), `BUILD SUCCESS` (added [AdminPasswordRecoveryTests.java](file:///c:/Users/sajeed/OneDrive/Documents/expo/backend/src/test/java/com/exposync/auth/AdminPasswordRecoveryTests.java); updated [AdministratorProvisioningTests.java](file:///c:/Users/sajeed/OneDrive/Documents/expo/backend/src/test/java/com/exposync/auth/AdministratorProvisioningTests.java) and [DemoAccountProvisioningTests.java](file:///c:/Users/sajeed/OneDrive/Documents/expo/backend/src/test/java/com/exposync/auth/DemoAccountProvisioningTests.java)).
+  - Isolated **MySQL `9.7.4`** restoration & recovery verification against restored production backup `exposync-railway-20261212-133456Z.sql` + 3-user / 2-org baseline: verified `6` real-CLI rejection cases exited non-zero with zero DB writes, valid recovery exited `0` without secret/hash leakage, pre-existing JWT (`401`), refresh cookie (`401`), and old password (`401`) failed immediately, new password login (`200`) and `/api/v1/admin/organizations` (`200`) succeeded, `ADMIN_PASSWORD_RECOVERED` audit row recorded (`actor_id=1`, `target_id=1`), unrelated users/orgs/plans and Flyway `V15` preserved, and original backup SHA-256 hashes verified unchanged.
+  - **Production remains untouched**: no live password change, deployment, push, or database mutation was executed; production execution requires separate explicit operator authorization after Git checkpointing and Railway deployment.
+
+Official verified project completion remains **36%**.
+

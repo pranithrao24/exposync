@@ -91,6 +91,13 @@ public class DemoAccountProvisioning implements ApplicationRunner {
         if (!context.getBeansOfType(AdministratorProvisioning.class).isEmpty()) {
             throw new IllegalStateException("Demo provisioning cannot run alongside administrator provisioning.");
         }
+        String recoverUserId = environment.getProperty("exposync.admin.recover-user-id", "").strip();
+        if (!context.getBeansOfType(AdminPasswordRecovery.class).isEmpty()
+                || (!recoverUserId.isEmpty() && !"false".equalsIgnoreCase(recoverUserId))
+                || !environment.getProperty("exposync.admin.recover-email", "").isBlank()
+                || !environment.getProperty("exposync.admin.recover-confirm", "").isBlank()) {
+            throw new IllegalStateException("Demo provisioning cannot run alongside administrator password recovery.");
+        }
         String mode = environment.getProperty("exposync.demo.mode", "").strip();
         switch (mode) {
             case MODE_VERIFY_EMAILS -> verifyRegisteredDemoEmails();

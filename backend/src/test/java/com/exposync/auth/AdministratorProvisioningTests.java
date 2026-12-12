@@ -5,10 +5,14 @@ import jakarta.validation.Validator;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.DefaultApplicationArguments;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
+import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Profile;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.mock.env.MockEnvironment;
+import org.springframework.web.context.WebApplicationContext;
+
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -87,14 +91,32 @@ class AdministratorProvisioningTests {
     }
 
     @Test
-    void remainsStrictlyScopedToProvisionAdminProfile() {
+    void remainsStrictlyScopedToProvisionAdminProfileAndMutuallyExclusive() {
         Profile profile = AdministratorProvisioning.class.getAnnotation(Profile.class);
         assertNotNull(profile);
         assertArrayEquals(new String[]{"mysql & provision-admin"}, profile.value());
 
-        ConditionalOnProperty demoDisabled = AdministratorProvisioning.class.getAnnotation(ConditionalOnProperty.class);
-        assertNotNull(demoDisabled);
-        assertEquals("false", demoDisabled.havingValue());
-        assertTrue(demoDisabled.matchIfMissing());
+        ConditionalOnExpression condition = AdministratorProvisioning.class.getAnnotation(ConditionalOnExpression.class);
+        assertNotNull(condition);
+        assertTrue(condition.value().contains("exposync.demo.mode"));
+        assertTrue(condition.value().contains("exposync.admin.recover-user-id"));
+
+        IdentityAccounts accounts = mock(IdentityAccounts.class);
+        WebApplicationContext webContext = mock(WebApplicationContext.class);
+        var webRunner = new AdministratorProvisioning(accounts, validator, new MockEnvironment(), webContext);
+        assertThrows(IllegalStateException.class, () -> webRunner.run(new DefaultApplicationArguments()));
+
+        ApplicationContext conflictContext = mock(ApplicationContext.class);
+        when(conflictContext.getBeansOfType(DemoAccountProvisioning.class)).thenReturn(Map.of());
+        when(conflictContext.getBeansOfType(AdminPasswordRecovery.class))
+                .thenReturn(Map.of("recover", mock(AdminPasswordRecovery.class)));
+        var recoveryConflictRunner = new AdministratorProvisioning(accounts, validator, new MockEnvironment(), conflictContext);
+        assertThrows(IllegalStateException.class, () -> recoveryConflictRunner.run(new DefaultApplicationArguments()));
+
+        var propConflictRunner = new AdministratorProvisioning(accounts, validator,
+                new MockEnvironment().withProperty("exposync.admin.recover-user-id", "1"));
+        assertThrows(IllegalStateException.class, () -> propConflictRunner.run(new DefaultApplicationArguments()));
+
+        verifyNoInteractions(accounts);
     }
 }

@@ -362,3 +362,31 @@ Because public `POST /api/v1/auth/register/*` endpoints return `202 Accepted` wi
    ```
    - Atomic transaction rolls back completely on conflicts; idempotent retry skips consistent existing staff (`0 account(s) created`) without resetting password hashes.
 7. **Step 7 (Credential Handoff)**: Verify all role logins (`POST /api/v1/auth/login` with `X-ExpoSync-Auth: 1`, spacing logins across the 10 req/min proxy rate limit), and store credentials strictly in an encrypted private password manager outside Git.
+
+---
+
+## 19. Controlled One-Time Platform Administrator Password Recovery (`AdminPasswordRecovery`)
+
+Use [`AdminPasswordRecovery.java`](../backend/src/main/java/com/exposync/auth/AdminPasswordRecovery.java) **only** when email delivery is disabled and an authorized operator needs to recover the password of an existing verified `ACTIVE` `PLATFORM_ADMIN` account (for example, `User ID = 1`):
+
+- **Strict isolation & mutual exclusion**:
+  - Runs **only** with `@Profile("mysql & provision-admin")` and `--spring.main.web-application-type=none`; never activates during normal `mysql` web startup and exposes no HTTP endpoints.
+  - Mutually exclusive with `AdministratorProvisioning` (`--exposync.admin.recover-user-id` disables normal admin creation) and `DemoAccountProvisioning` (rejects `exposync.demo.mode` / `EXPOSYNC_ADMIN_*` conflicts before touching the database).
+  - Rejects `WebApplicationContext` and rejects any password argument on the CLI (`--password=...`, `--EXPOSYNC_RECOVER_ADMIN_PASSWORD=...`, etc.).
+- **Required explicit target parameters**:
+  - `--exposync.admin.recover-user-id=<ADMIN_USER_ID>` (positive integer)
+  - `--exposync.admin.recover-email=<ADMIN_EMAIL>` (validated and normalized to match `users.email_normalized`)
+  - `--exposync.admin.recover-confirm=CONFIRM_PASSWORD_RECOVERY`
+- **Recommended interactive execution (hidden console prompt, zero secrets in shell history or env)**:
+  ```sh
+  railway ssh --service ExpoSync -- 'java $JAVA_OPTS -jar /app/exposync-0.1.0.jar --spring.profiles.active=mysql,provision-admin --spring.main.web-application-type=none --exposync.admin.recover-user-id=<ADMIN_USER_ID> --exposync.admin.recover-email=<ADMIN_EMAIL> --exposync.admin.recover-confirm=CONFIRM_PASSWORD_RECOVERY'
+  ```
+- **Non-interactive subshell alternative (when `System.console()` is unavailable)**:
+  Pass `EXPOSYNC_RECOVER_ADMIN_PASSWORD` and `EXPOSYNC_RECOVER_ADMIN_PASSWORD_CONFIRM` strictly as transient one-shot subshell variables (never persist them in Railway service variables):
+  ```sh
+  railway ssh --service ExpoSync -- 'EXPOSYNC_RECOVER_ADMIN_PASSWORD=<NEW_STRONG_SECRET> EXPOSYNC_RECOVER_ADMIN_PASSWORD_CONFIRM=<NEW_STRONG_SECRET> java $JAVA_OPTS -jar /app/exposync-0.1.0.jar --spring.profiles.active=mysql,provision-admin --spring.main.web-application-type=none --exposync.admin.recover-user-id=<ADMIN_USER_ID> --exposync.admin.recover-email=<ADMIN_EMAIL> --exposync.admin.recover-confirm=CONFIRM_PASSWORD_RECOVERY'
+  ```
+- **Transactional guarantees & verification**:
+  - Inside `FOR UPDATE`, verifies exact ID + normalized email, `ACTIVE` status, `email_verified_at IS NOT NULL`, sole `PLATFORM_ADMIN` role, zero `account_registrations`, password policy (`12` chars minimum, `72` UTF-8 bytes maximum, non-blank), and non-reuse (`!PasswordEncoder.matches`).
+  - Updates `users.password_hash` with `BCrypt`, immediately revokes all active `auth_sessions` rows for that user (`AuthService.login` also re-checks `password_hash` after `FOR UPDATE` to prevent concurrent old-password logins), and records `ADMIN_PASSWORD_RECOVERED` in `admin_audit_events`.
+  - After recovery, verify `POST /api/v1/auth/login` (`X-ExpoSync-Auth: 1`) succeeds with the new password, previous sessions/passwords fail with `401`, and no recovery env vars remain saved.
