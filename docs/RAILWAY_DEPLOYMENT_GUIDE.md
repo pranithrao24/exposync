@@ -254,7 +254,7 @@ Vite proxies `/api/v1/*` with `changeOrigin: true` while keeping the browser on 
 ## 15. Known Limitations
 
 1. **Email delivery (`EXPOSYNC_EMAIL_MODE=disabled`)**: Railway trial containers may block outbound SMTP ports (`25`/`465`/`587`). When `EXPOSYNC_EMAIL_MODE=disabled`, public self-registration endpoints that depend on verification token delivery (`/api/v1/auth/register/student`, `/college`, `/industry`, `/email/resend`, `/email/verify`) cannot complete email verification without either a verified SMTP host/API relay or HTTPS-based email provider follow-up; accounts remain unverified (`PENDING_VERIFICATION`), and verification tokens are never logged or leaked.
-2. **Forwarded headers & per-IP rate limiting**: `server.forward-headers-strategy` is intentionally **not** set to `framework` because blind header trust allows client-supplied `X-Forwarded-For` headers to bypass login and public certificate verification (`60 req/min/IP`) rate limits. Until Railway's ingress trusted-proxy CIDR model is explicitly validated, `request.getRemoteAddr()` sees Railway's reverse-proxy peer IP (causing rate-limit buckets to be shared per proxy peer across traffic behind that proxy).
+2. **Forwarded headers & per-IP rate limiting**: `server.forward-headers-strategy` is intentionally **not** set to `framework` because blind header trust allows client-supplied `X-Forwarded-For` headers to bypass login and public certificate verification (`60 req/min/IP`) rate limits. Until Railway's ingress trusted-proxy CIDR model is explicitly validated, `request.getRemoteAddr()` sees Railway's reverse-proxy peer IP (so `/api/v1/auth/login` allows `10` attempts per `60s` window per proxy peer — avoid rapid bursts across accounts within 60 seconds during manual demos).
 3. **Google OAuth disabled during localhost Vite testing**: Non-`dev` profiles enforce HTTPS redirect URIs (`https://.../api/v1/login/oauth2/code/google`). Keep `EXPOSYNC_GOOGLE_CLIENT_ID` unset until deployed behind a same-origin HTTPS frontend domain.
 4. **Local Docker container execution unverified**: `docker` CLI is not installed on the development workstation, so `backend/Dockerfile` image builds and Linux container runtime execution remain to be verified during Railway deployment build logs.
 5. **Razorpay Test Mode unconfigured by default**: Leave `EXPOSYNC_RAZORPAY_*` unset until test credentials are provisioned; payment order endpoints safely return HTTP `503`.
@@ -264,5 +264,101 @@ Vite proxies `/api/v1/*` with `changeOrigin: true` while keeping the browser on 
 ## 16. Rollback Procedure
 
 1. **Application rollback**: In Railway → `exposync-backend` → **Deployments**, click **Redeploy / Rollback** on the last healthy deployment, or temporarily disable public networking under **Settings → Networking** while diagnosing.
-2. **Configuration rollback**: Revert erroneous environment variable edits or remove lingering `EXPOSYNC_ADMIN_*` / custom `Start Command` flags and redeploy.
-3. **Database safety (`flyway.clean-disabled: true`)**: Never run `flyway clean`. Restore from a Railway MySQL snapshot taken before any schema upgrade if database rollback is required.
+2. **Configuration rollback**: Revert erroneous environment variable edits or remove lingering `EXPOSYNC_ADMIN_*`, `EXPOSYNC_DEMO_*`, or custom `Start Command` flags and redeploy.
+3. **Database safety (`flyway.clean-disabled: true`)**: Never run `flyway clean`. Restore from a verified logical `mysqldump` backup (or Railway snapshot on Pro) before any destructive schema change.
+
+---
+
+## 17. Logical Cloud Backup (MySQL 9.7.4 Trial Plan)
+
+Railway Trial runs **MySQL `9.7.4`** and restricts managed snapshots to Pro plans. Export and verify a logical backup cleanly before writing cloud demo data:
+
+1. **Read-only inspection over `railway ssh` (using `bash` with `set -euo pipefail`; zero CLI password args)**:
+   ```powershell
+   railway ssh -s MySQL -- "echo c2V0IC1ldW8gcGlwZWZhaWwKTVlTUUxfUFdEPSIkTVlTUUxfUk9PVF9QQVNTV09SRCIgbXlzcWwgLWggMTI3LjAuMC4xIC11IHJvb3QgLUQgIiRNWVNRTERBVEFCQVNFIiAtZSAiU0VMRUNUIFZFUlNJT04oKSBBUyBteXNxbF92ZXJzaW9uOyBTRUxFQ1QgQ09VTlQoKikgQVMgdGFibGVfY291bnQgRlJPTSBpbmZvcm1hdGlvbl9zY2hlbWEudGFibGVzIFdIRVJFIHRhYmxlX3NjaGVtYSA9IERBVEFCQVNFKCk7IFNFTEVDVCBpbnN0YWxsZWRfcmFuaywgdmVyc2lvbiwgZGVzY3JpcHRpb24sIHN1Y2Nlc3MgRlJPTSBmbHl3YXlfc2NoZW1hX2hpc3RvcnkgT1JERVIgQlkgaW5zdGFsbGVkX3Jhbms7IFNFTEVDVCAoU0VMRUNUIENPVU5UKCopIEZST00gdXNlcnMpIEFTIHVzZXJzLCAoU0VMRUNUIENPVU5UKCopIEZST00gb3JnYW5pemF0aW9ucykgQVMgb3JncywgKFNFTEVDVCBDT1VOVCgqKSBGUk9NIHN1YnNjcmlwdGlvbl9wbGFucykgQVMgc3Vic2NyaXB0aW9uX3BsYW5zOyIK | base64 -d | bash"
+   ```
+2. **Export transactional backup outside Git with ACL enforcement, `set -euo pipefail`, completion markers, and cleanup on failure**:
+   ```powershell
+   $ErrorActionPreference = 'Stop'
+   $backupDir = Join-Path $env:USERPROFILE "exposync-backups"
+   New-Item -ItemType Directory -Force -Path $backupDir | Out-Null
+   icacls $backupDir /inheritance:r /grant "$($env:USERNAME):(OI)(CI)F" | Out-Null
+   if ($LASTEXITCODE -ne 0) { throw "Failed to restrict ACLs on $backupDir (exit $LASTEXITCODE)" }
+
+   $stamp = (Get-Date).ToUniversalTime().ToString("yyyyMMdd-HHmmssZ")
+   $sqlPath = Join-Path $backupDir "exposync-railway-$stamp.sql"
+   $gzPath  = "$sqlPath.gz"
+   $b64Path = "$sqlPath.b64.tmp"
+
+   try {
+       railway ssh -s MySQL -- "echo c2V0IC1ldW8gcGlwZWZhaWwKcHJpbnRmICdFWFBPU1lOQ19CQUNLVVBfQkVHSU5cbicKTVlTUUxfUFdEPSIkTVlTUUxfUk9PVF9QQVNTV09SRCIgbXlzcWxkdW1wIC0tc2luZ2xlLXRyYW5zYWN0aW9uIC0tcm91dGluZXMgLS10cmlnZ2VycyAtLWV2ZW50cyAtLWhleC1ibG9iIC0tc2V0LWd0aWQtcHVyZ2VkPU9GRiAiJE1ZU1FMREFUQUJBU0UiIHwgZ3ppcCAtOSB8IGJhc2U2NApwcmludGYgJ1xuRVhQT1NZTkNfQkFDS1VQX0VORFxuJwo= | base64 -d | bash" | Set-Content -Path $b64Path -Encoding Ascii
+       if ($LASTEXITCODE -ne 0) { throw "Remote mysqldump pipeline failed with exit code $LASTEXITCODE" }
+
+       python -c "import base64, gzip, hashlib, pathlib, sys
+raw = pathlib.Path(sys.argv[1]).read_text(encoding='ascii')
+b = raw.find('EXPOSYNC_BACKUP_BEGIN')
+e = raw.find('EXPOSYNC_BACKUP_END', b if b >= 0 else 0)
+assert b != -1 and e > b, 'Missing backup markers (remote export aborted cleanly)'
+payload = ''.join(raw[b + len('EXPOSYNC_BACKUP_BEGIN'):e].split())
+gz = base64.b64decode(payload, validate=True)
+sql = gzip.decompress(gz)
+text = sql.decode('utf-8')
+assert '-- MySQL dump' in text and '-- Dump completed on' in text[-512:] and 'flyway_schema_history' in text, 'Backup verification failed'
+pathlib.Path(sys.argv[2]).write_bytes(gz)
+pathlib.Path(sys.argv[3]).write_bytes(sql)
+print('TIMESTAMP_UTC:', sys.argv[4])
+print('SQL_PATH:', sys.argv[3])
+print('GZ_PATH:', sys.argv[2])
+print('GZ_BYTES:', len(gz))
+print('SQL_BYTES:', len(sql))
+print('SQL_SHA256:', hashlib.sha256(sql).hexdigest())
+print('GZ_SHA256:', hashlib.sha256(gz).hexdigest())" $b64Path $gzPath $sqlPath $stamp
+       if ($LASTEXITCODE -ne 0) { throw "Backup decoding/validation failed with exit code $LASTEXITCODE" }
+   } catch {
+       Remove-Item -Force $gzPath, $sqlPath -ErrorAction SilentlyContinue
+       throw
+   } finally {
+       Remove-Item -Force $b64Path -ErrorAction SilentlyContinue
+   }
+   ```
+   - **Fallback only if SSH streaming is unavailable**: Briefly enable Railway Public Networking TCP Proxy, export from a MySQL 9.7-compatible client via `MYSQL_PWD` / `--defaults-extra-file` (with TLS enforced, **not** `useSSL=false`), checksum, and **disable Public Networking immediately**.
+3. **Verify backup recoverability against an isolated disposable local MySQL `9.7.4` instance ($0.00 cloud cost)**:
+   - Lowest-cost exact match: extract Oracle's official MySQL `9.7.4` Win64 ZIP archive into a disposable directory outside Git (`C:\Users\sajeed\mysql-9.7.4-isolated`), initialize via `mysqld.exe --no-defaults --initialize-insecure` on `127.0.0.1` + an ephemeral port (`--mysqlx=0`), restore `.sql` into an empty disposable schema (never live Railway or local dev schema), and verify table counts (`58` tables), record counts, FK constraints (`166` FKs), `flyway_schema_history` (`15` successful migrations, max version `15`), `ExpoSyncApplication` boot with `SPRING_PROFILES_ACTIVE=mysql`, `/api/v1/health` (`200`), and `/api/v1/health/db` (`200`).
+   - **Verified baseline (2026-12-12, timestamp `20261212-133456Z`)**: Restored `120,733`-byte production export onto isolated MySQL `9.7.4` (`58` tables, `V1`–`V15` successful, `166` FKs, `1` `ACTIVE` verified `PLATFORM_ADMIN`, `0` orgs, `4` plans) and verified isolated `mysql`-profile backend `/api/v1/health` (`200`) and `/api/v1/health/db` (`200`).
+
+---
+
+## 18. Controlled One-Time Demo Provisioning Procedure (`DemoAccountProvisioning`)
+
+`DemoAccountProvisioning` runs **strictly** inside `@Profile("mysql & provision-admin")` with `--spring.main.web-application-type=none` and `--exposync.demo.mode=...` (mutually exclusive with `AdministratorProvisioning`, rejects `WebApplicationContext`, inactive during normal `mysql` web runtime, zero public endpoints).
+
+Because public `POST /api/v1/auth/register/*` endpoints return `202 Accepted` with empty bodies (preserving registration email privacy), `verify-registered-emails` enforces **both** explicit operator-confirmed IDs and cryptographic `BCrypt` password ownership proof (`PasswordEncoder.matches`) so an external attacker preemptively squatting an `@exposync.example` email cannot hijack verification:
+
+1. **Step 1 (Confirm Existing `PLATFORM_ADMIN` Identity — Do Not Hardcode IDs in Source)**:
+   - Use your existing verified `ACTIVE` `PLATFORM_ADMIN` account (confirmed `User ID = 1` in Railway MySQL `9.7.4`) or, only if desired separately, provision an administrator via `AdministratorProvisioning`. Pass its ID explicitly via `--exposync.demo.admin-user-id=<ADMIN_USER_ID>`.
+2. **Step 2 (Organization Registrations via Real Public APIs)**:
+   - Register `college.admin@exposync.example` (`ExpoSync Demo Institute of Technology`) and `industry.admin@exposync.example` (`ExpoSync Demo Manufacturing Technologies`) via `POST /api/v1/auth/register/{college|industry}` with `DEMONSTRATION ONLY` PNG/PDF verification fixtures and strong generated passwords (`EXPOSYNC_DEMO_COLLEGE_ADMIN_PASSWORD`, `EXPOSYNC_DEMO_INDUSTRY_ADMIN_PASSWORD`).
+   - Query `GET /api/v1/admin/users?search=@exposync.example` and `GET /api/v1/admin/organizations?search=ExpoSync%20Demo` (or inspect `users` / `account_registrations` read-only) as your authenticated `PLATFORM_ADMIN` to note exact `<COLLEGE_ADMIN_USER_ID>`, `<COLLEGE_ID>`, `<INDUSTRY_ADMIN_USER_ID>`, and `<INDUSTRY_ID>`.
+3. **Step 3 (Bounded Email-Verification Exception with ID + Password Ownership)**:
+   Pass the registration passwords via transient subshell env (never saved permanently on the Railway service):
+   ```sh
+   railway ssh --service ExpoSync -- 'EXPOSYNC_DEMO_COLLEGE_ADMIN_PASSWORD=<COL_SECRET> EXPOSYNC_DEMO_INDUSTRY_ADMIN_PASSWORD=<IND_SECRET> java $JAVA_OPTS -jar /app/exposync-0.1.0.jar --spring.profiles.active=mysql,provision-admin --spring.main.web-application-type=none --exposync.demo.mode=verify-registered-emails --exposync.demo.admin-user-id=<ADMIN_USER_ID> --exposync.demo.emails=college.admin@exposync.example,industry.admin@exposync.example --exposync.demo.college-admin-user-id=<COLLEGE_ADMIN_USER_ID> --exposync.demo.college-id=<COLLEGE_ID> --exposync.demo.industry-admin-user-id=<INDUSTRY_ADMIN_USER_ID> --exposync.demo.industry-id=<INDUSTRY_ID>'
+   ```
+   - Validates `admin_user_id` (`PLATFORM_ADMIN`, `ACTIVE`, verified, standalone), IDs, roles, org bindings, uploaded document `uploaded_by`, and `BCrypt` password match atomically before setting `email_verified_at`. Records `DEMO_EMAIL_VERIFIED` attributed to `actor_id = <ADMIN_USER_ID>`.
+   - **Idempotency**: Retrying an already email-verified matching account reports `0 account(s) updated`; any mismatch rolls back the entire transaction cleanly.
+4. **Step 4 (Normal Platform Admin Org Approvals)**:
+   - Log in as your verified `PLATFORM_ADMIN`, accept all uploaded verification documents, and approve both organizations via normal `/admin` APIs/UI (`GET /api/v1/auth/colleges` now lists the demo college).
+5. **Step 5 (Department + Student Registration + Verification + Approval)**:
+   - Log in as `college.admin@exposync.example`, create `Computer Science and Engineering` (`POST /api/v1/college/departments`), and register `student@exposync.example` (`POST /api/v1/auth/register/student`) with strong `<STU_SECRET>`.
+   - Obtain `<STUDENT_USER_ID>` (`GET /api/v1/admin/users` or `/api/v1/college/students`) and verify atomically:
+     ```sh
+     railway ssh --service ExpoSync -- 'EXPOSYNC_DEMO_STUDENT_PASSWORD=<STU_SECRET> java $JAVA_OPTS -jar /app/exposync-0.1.0.jar --spring.profiles.active=mysql,provision-admin --spring.main.web-application-type=none --exposync.demo.mode=verify-registered-emails --exposync.demo.admin-user-id=<ADMIN_USER_ID> --exposync.demo.emails=student@exposync.example --exposync.demo.student-user-id=<STUDENT_USER_ID> --exposync.demo.student-college-id=<COLLEGE_ID>'
+     ```
+   - Approve the student via `POST /api/v1/verification/students/<STUDENT_USER_ID>/approve` and assign `Computer Science and Engineering` + roll number (`PATCH /api/v1/college/students/<STUDENT_USER_ID>`).
+6. **Step 6 (One-Time Demo Staff Provisioning Bound to Confirmed Org IDs)**:
+   Pass three distinct strong passwords via transient subshell env:
+   ```sh
+   railway ssh --service ExpoSync -- 'EXPOSYNC_DEMO_FACULTY_PASSWORD=<FAC_SECRET> EXPOSYNC_DEMO_SUPERVISOR_PASSWORD=<SUP_SECRET> EXPOSYNC_DEMO_MENTOR_PASSWORD=<MEN_SECRET> java $JAVA_OPTS -jar /app/exposync-0.1.0.jar --spring.profiles.active=mysql,provision-admin --spring.main.web-application-type=none --exposync.demo.mode=provision-staff --exposync.demo.admin-user-id=<ADMIN_USER_ID> --exposync.demo.college-id=<COLLEGE_ID> --exposync.demo.industry-id=<INDUSTRY_ID>'
+   ```
+   - Atomic transaction rolls back completely on conflicts; idempotent retry skips consistent existing staff (`0 account(s) created`) without resetting password hashes.
+7. **Step 7 (Credential Handoff)**: Verify all role logins (`POST /api/v1/auth/login` with `X-ExpoSync-Auth: 1`, spacing logins across the 10 req/min proxy rate limit), and store credentials strictly in an encrypted private password manager outside Git.

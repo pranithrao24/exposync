@@ -592,3 +592,51 @@ Official verified project completion remains **36%** until live migrations and i
 
 Official verified project completion remains **36%** until live/cloud deployment and end-to-end browser acceptance pass.
 
+---
+
+## Phase 12.2C — Logical Cloud Backup Procedure & Controlled Demo Provisioning (Isolated Verification)
+
+- **Live Railway baseline verified read-only (`https://exposync-production.up.railway.app`)**:
+  - `GET /api/v1/health` -> `200 UP`, `GET /api/v1/health/db` -> `200 UP`, `GET /api/v1/auth/colleges` -> `200 []`, `GET /api/v1/auth/google/status` -> `200 {"enabled":false,"browserOrigin":""}`.
+  - Operator-reported live Railway runtime: Java `21.0.13.1`, Spring Boot `4.2.0`, active profile `mysql`, MySQL **`9.7.4`**, `15/15` Flyway migrations validated, managed backups gated behind Pro ($4.81 trial credits remaining).
+- **Controlled Demo Provisioning Implementation**:
+  - Added [DemoAccountProvisioning.java](file:///c:/Users/sajeed/OneDrive/Documents/expo/backend/src/main/java/com/exposync/auth/DemoAccountProvisioning.java) and [DemoAccountProvisioningTests.java](file:///c:/Users/sajeed/OneDrive/Documents/expo/backend/src/test/java/com/exposync/auth/DemoAccountProvisioningTests.java), plus mutual-exclusion `@ConditionalOnProperty` gating on [AdministratorProvisioning.java](file:///c:/Users/sajeed/OneDrive/Documents/expo/backend/src/main/java/com/exposync/auth/AdministratorProvisioning.java) / [AdministratorProvisioningTests.java](file:///c:/Users/sajeed/OneDrive/Documents/expo/backend/src/test/java/com/exposync/auth/AdministratorProvisioningTests.java).
+  - Supports strictly CLI-only `--spring.profiles.active=mysql,provision-admin --spring.main.web-application-type=none` modes `verify-registered-emails` (allowlisted solely to `college.admin@exposync.example`, `industry.admin@exposync.example`, `student@exposync.example` with role/org/evidence binding checks, `PENDING_VERIFICATION` preserved, explicit `DEMO_EMAIL_VERIFIED` / `DEMO_STUDENT_EMAIL_VERIFIED` audit records) and `provision-staff` (`faculty@exposync.example`, `supervisor@exposync.example`, `mentor@exposync.example` with `BCrypt(12)`, distinct strong passwords, idempotent duplicate non-reset checks, atomic rollback, and org audit records).
+  - Updated [RAILWAY_DEPLOYMENT_GUIDE.md](file:///c:/Users/sajeed/OneDrive/Documents/expo/docs/RAILWAY_DEPLOYMENT_GUIDE.md) with Railway MySQL `9.7.4` logical `mysqldump` export/restore verification steps and one-time CLI demo execution sequence.
+- **Verification evidence**:
+  - Clean disposable Maven package build (`131` main Java files, `46` test classes): **307 passed** (`0` failures, `0` errors, `0` skipped), `BUILD SUCCESS`.
+  - Temporary isolated **MySQL `8.0.46`** (distinct from Railway MySQL **`9.7.4`**) verification script (cleanly deleted afterward): passed `AdministratorProvisioning`, normal `mysql` startup without demo auto-run, negative allowlist/external-email rejection, real College & Industry multipart registration + `verify-registered-emails` + real Platform Admin document/org approvals + CSE department creation + Student registration/verification/college approval + `provision-staff` rollback on conflict + idempotent non-reset re-run + all 7 role logins (`200`), portal checks (`200`), cross-role denials (`403`), zero secret output, and local `mysqldump` (`132,571` bytes, `sha256:7b14c3712e7c...`) -> restore (`58` tables, `7` users, `V15`) + restored server health/login verification (exit `0`).
+  - **Pending**: Direct cloud `mysqldump` export, MySQL `9.7.4` matching restore verification, and authorized cloud seven-role provisioning await Railway SSH / operator backup execution (`0` cloud DB records modified).
+
+Official verified project completion remains **36%**.
+
+---
+
+## Phase 12.2D & 12.2E — Live Cloud Logical Backup & Isolated MySQL `9.7.4` Restoration Verification
+
+- **Live Railway backup exported & verified locally outside Git**:
+  - Export timestamp UTC: `20261212-133456Z` (`C:\Users\sajeed\exposync-backups\exposync-railway-20261212-133456Z.sql`, `120,733` bytes, SHA-256 `a5a30b2cfc411fde6865fb95aef8be568ccc1d642a910b60a1d1c1ab9cd10a55`; `.sql.gz`, `14,386` bytes, SHA-256 `d5f5e8428d5b5931b5f435134b0e1e1c4acc7773850fc87b3a4431d8b743c185`).
+  - Backup directory ACLs hardened exclusively to the current Windows user; zero SSH private/public keys (`railway ssh --service MySQL`, `railway ssh --service MySQL.pub`, or `.pem`/`.key`) present in Git working tree or history.
+- **Official MySQL `9.7.4` Windows ZIP verified & isolated restoration passed**:
+  - Downloaded `mysql-9.7.4-winx64.zip` (`344,052,123` bytes, official Oracle MD5 `e05aaa40639d8548e0f68b7a70685a3b` matched; locally computed ZIP SHA-256 `641bdaf01004927194c561b956f14f915a3166c9b0f9b1b5464ae63152bf4b96`; PGP `.asc` verification skipped because `gpg` is absent locally) into `C:\Users\sajeed\mysql-9.7.4-isolated` without altering existing local MySQL `8.0.46` (`port 3306`) or Windows services.
+  - Restored full production dump into a disposable isolated `9.7.4` instance (`127.0.0.1`, ephemeral port, `--mysqlx=0`): verified **`58` tables**, **`15/15` successful Flyway migrations (`V1`–`V15`)**, **`166` foreign keys**, **`0` orphaned roles**, **`1` user**, **`0` organizations**, and **`4` subscription plans**.
+  - Existing production user confirmed as **`PLATFORM_ADMIN`** (`status = ACTIVE`, `email_verified = true`, `matches_demo_admin = false` against `admin@exposync.example`, sanitized domain `gmail.com`, zero credentials/hashes disclosed).
+  - Booted isolated `SPRING_PROFILES_ACTIVE=mysql` backend instance against the restored `9.7.4` schema: zero extra Flyway migrations applied, `GET /api/v1/health` -> `200 UP`, `GET /api/v1/health/db` -> `200 UP`. Temporary restoration processes and data directory cleanly stopped/removed afterward.
+- **Pre-commit safeguard review note**: Before committing/deploying `DemoAccountProvisioning.java`, tighten identity-binding safeguards to support operator-confirmed `user_id` / `organization_id` bindings (protecting against preemptive public self-registration of allowlisted `.example` addresses) and allow binding `admin_audit_events.actor_id` to an operator-confirmed active `PLATFORM_ADMIN` ID/email (matching the existing production admin rather than requiring `admin@exposync.example`).
+
+Official verified project completion remains **36%**.
+
+---
+
+## Phase 12.2F — Demo Provisioning Security Hardening & Isolated MySQL `9.7.4` Regression
+
+- **Security hardening implemented in [DemoAccountProvisioning.java](file:///c:/Users/sajeed/OneDrive/Documents/expo/backend/src/main/java/com/exposync/auth/DemoAccountProvisioning.java)**:
+  - Removed hardcoded `admin@exposync.example` assumption; requires explicit `--exposync.demo.admin-user-id=<id>` (never hardcoded in source) validated inside `FOR UPDATE` (`PLATFORM_ADMIN`, `ACTIVE`, verified email, standalone with no `account_registrations` row) and attributed to all `admin_audit_events`.
+  - Hardened `verify-registered-emails` to require explicit operator-confirmed target IDs (`--exposync.demo.college-admin-user-id`, `--exposync.demo.college-id`, `--exposync.demo.industry-admin-user-id`, `--exposync.demo.industry-id`, `--exposync.demo.student-user-id`, `--exposync.demo.student-college-id`), `organization_verification_documents.uploaded_by = userId`, AND cryptographic registration password ownership verification (`PasswordEncoder.matches` against env-supplied `EXPOSYNC_DEMO_*_PASSWORD`) so preemptive public registration squatting by an external user is rejected atomically.
+  - Bound `provision-staff` explicitly to `--exposync.demo.admin-user-id`, `--exposync.demo.college-id`, and `--exposync.demo.industry-id` with verified org/admin/department preconditions, distinct strong passwords, rollback on conflict, and idempotent non-reset retries.
+- **Verification evidence**:
+  - Clean disposable Maven package build (`131` main Java files, `46` test classes): **310 passed** (`0` failures, `0` errors, `0` skipped), `BUILD SUCCESS` (expanded [DemoAccountProvisioningTests.java](file:///c:/Users/sajeed/OneDrive/Documents/expo/backend/src/test/java/com/exposync/auth/DemoAccountProvisioningTests.java)).
+  - Isolated **MySQL `9.7.4`** restoration & attack regression suite against restored production backup `exposync-railway-20261212-133456Z.sql`: verified existing `id=1` production admin (`PLATFORM_ADMIN`, `ACTIVE`, email verified) authorized `verify-registered-emails` (`actor_id=1`) and `provision-staff`; verified preemptive public registration squatting rejected (`Registered account credentials do not match operator registration`), nonexistent/non-admin/inactive/unverified admin IDs rejected, mismatched user/org/student-college IDs rejected, cross-tenant swapped org IDs rejected, conflict rollback (`0` partial rows), idempotent non-reset retries, 7-role RBAC/auth isolation (using separate synthetic test admin fixture for HTTP `/admin` so `id=1` hash remained untouched), `15` Flyway migrations unchanged, original backup SHA-256 unchanged, and clean shutdown/cleanup (exit `0`).
+
+Official verified project completion remains **36%**.
+

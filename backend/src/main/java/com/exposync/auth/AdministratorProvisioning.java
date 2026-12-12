@@ -7,6 +7,7 @@ import jakarta.validation.constraints.Size;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
@@ -19,6 +20,7 @@ import java.util.Arrays;
  */
 @Component
 @Profile("mysql & provision-admin")
+@ConditionalOnProperty(name = "exposync.demo.mode", havingValue = "false", matchIfMissing = true)
 public class AdministratorProvisioning implements ApplicationRunner {
     private static final String ADMIN_EMAIL_ENV = "EXPOSYNC_ADMIN_EMAIL";
     private static final String ADMIN_PASSWORD_ENV = "EXPOSYNC_ADMIN_PASSWORD";

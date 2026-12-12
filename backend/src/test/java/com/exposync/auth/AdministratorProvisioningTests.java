@@ -5,6 +5,7 @@ import jakarta.validation.Validator;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.DefaultApplicationArguments;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Profile;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.mock.env.MockEnvironment;
@@ -90,5 +91,10 @@ class AdministratorProvisioningTests {
         Profile profile = AdministratorProvisioning.class.getAnnotation(Profile.class);
         assertNotNull(profile);
         assertArrayEquals(new String[]{"mysql & provision-admin"}, profile.value());
+
+        ConditionalOnProperty demoDisabled = AdministratorProvisioning.class.getAnnotation(ConditionalOnProperty.class);
+        assertNotNull(demoDisabled);
+        assertEquals("false", demoDisabled.havingValue());
+        assertTrue(demoDisabled.matchIfMissing());
     }
 }
