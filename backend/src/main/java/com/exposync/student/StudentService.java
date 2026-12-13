@@ -25,6 +25,7 @@ public class StudentService implements StudentOperations {
     public StudentOverview overview(long actorId) {
         StudentRecord student = loadStudent(actorId);
         List<StudentActivity> recentActivity = recentActivity(student.collegeId(), actorId);
+        long activeProjects = countActiveProjects(actorId);
         return new StudentOverview(
                 student.studentId(),
                 student.fullName(),
@@ -39,7 +40,7 @@ public class StudentService implements StudentOperations {
                 null,
                 null,
                 null,
-                null,
+                activeProjects,
                 List.of(),
                 recentActivity);
     }
@@ -127,6 +128,17 @@ public class StudentService implements StudentOperations {
                 ORDER BY occurred_at DESC, id DESC
                 LIMIT 8
                 """).params(collegeId, studentId).query(StudentActivity.class).list();
+    }
+
+    private long countActiveProjects(long studentId) {
+        return jdbc.sql("""
+                SELECT COUNT(*)
+                FROM project_participants pp
+                JOIN industry_projects p ON p.id = pp.project_id
+                WHERE pp.student_user_id = ?
+                  AND pp.assignment_status = 'ACTIVE'
+                  AND p.status IN ('ACTIVE', 'IN_REVIEW', 'REVISION_REQUESTED')
+                """).param(studentId).query(Long.class).single();
     }
 
     private record StudentRecord(

@@ -50,11 +50,15 @@ class StudentServiceTests {
         JdbcClient jdbc = mock(JdbcClient.class);
         JdbcClient.StatementSpec studentSpec = mock(JdbcClient.StatementSpec.class);
         JdbcClient.StatementSpec activitySpec = mock(JdbcClient.StatementSpec.class);
+        JdbcClient.StatementSpec projectCountSpec = mock(JdbcClient.StatementSpec.class);
         JdbcClient.MappedQuerySpec<StudentActivity> activityQuery = mock(JdbcClient.MappedQuerySpec.class);
+        JdbcClient.MappedQuerySpec<Long> projectCountQuery = mock(JdbcClient.MappedQuerySpec.class);
 
         when(jdbc.sql(anyString())).thenAnswer(invocation -> {
             String sql = invocation.getArgument(0);
-            return sql.contains("FROM users u") ? studentSpec : activitySpec;
+            if (sql.contains("FROM users u")) return studentSpec;
+            if (sql.contains("FROM project_participants")) return projectCountSpec;
+            return activitySpec;
         });
 
         ResultSet row = mock(ResultSet.class);
@@ -86,6 +90,10 @@ class StudentServiceTests {
         when(activitySpec.query(StudentActivity.class)).thenReturn(activityQuery);
         when(activityQuery.list()).thenReturn(List.of(activity));
 
+        when(projectCountSpec.param(10L)).thenReturn(projectCountSpec);
+        when(projectCountSpec.query(Long.class)).thenReturn(projectCountQuery);
+        when(projectCountQuery.single()).thenReturn(2L);
+
         var service = new StudentService(jdbc);
 
         var overview = service.overview(10L);
@@ -99,7 +107,7 @@ class StudentServiceTests {
         assertThat(overview.totalBookings()).isNull();
         assertThat(overview.completedExposures()).isNull();
         assertThat(overview.certificatesEarned()).isNull();
-        assertThat(overview.activeProjects()).isNull();
+        assertThat(overview.activeProjects()).isEqualTo(2L);
         assertThat(overview.upcomingSessions()).isEmpty();
         assertThat(overview.recentActivity()).containsExactly(activity);
 
@@ -120,7 +128,7 @@ class StudentServiceTests {
         assertThat(profile.safetyConsent()).isNull();
 
         ArgumentCaptor<String> sqlCaptor = ArgumentCaptor.forClass(String.class);
-        verify(jdbc, times(3)).sql(sqlCaptor.capture());
+        verify(jdbc, times(4)).sql(sqlCaptor.capture());
         String studentQuery = sqlCaptor.getAllValues().get(0);
         assertThat(studentQuery)
                 .contains("r.code = 'STUDENT'")
