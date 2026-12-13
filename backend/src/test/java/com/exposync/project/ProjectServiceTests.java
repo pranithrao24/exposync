@@ -357,6 +357,74 @@ class ProjectServiceTests {
                 .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
     }
 
+    @Test
+    @SuppressWarnings("unchecked")
+    void rejectsProjectCompletionWhenMandatoryMilestoneRemainsUnapproved() throws Exception {
+        JdbcClient jdbc = mock(JdbcClient.class);
+        JdbcClient.StatementSpec scopeSpec = mock(JdbcClient.StatementSpec.class);
+        JdbcClient.StatementSpec lockSpec = mock(JdbcClient.StatementSpec.class);
+        JdbcClient.StatementSpec longSpec = mock(JdbcClient.StatementSpec.class);
+        JdbcClient.StatementSpec boolSpec = mock(JdbcClient.StatementSpec.class);
+
+        when(jdbc.sql(anyString())).thenAnswer(inv -> {
+            String sql = inv.getArgument(0);
+            if (sql.contains("FROM users u")) return scopeSpec;
+            if (sql.contains("FROM industry_projects")) return lockSpec;
+            if (sql.contains("COUNT(*)")) return longSpec;
+            return boolSpec;
+        });
+
+        ResultSet roleRow = mock(ResultSet.class);
+        when(roleRow.getLong("industry_id")).thenReturn(2L);
+        when(roleRow.getString("code")).thenReturn("INDUSTRY_ADMIN");
+        when(roleRow.getBoolean("staff_active")).thenReturn(false);
+        when(scopeSpec.param(3L)).thenReturn(scopeSpec);
+        when(scopeSpec.query(any(RowMapper.class))).thenAnswer(inv -> {
+            RowMapper<?> mapper = inv.getArgument(0);
+            Object mapped = mapper.mapRow(roleRow, 0);
+            JdbcClient.MappedQuerySpec<Object> q = mock(JdbcClient.MappedQuerySpec.class);
+            when(q.list()).thenReturn(List.of(mapped));
+            return q;
+        });
+
+        ResultSet lockRow = mock(ResultSet.class);
+        when(lockRow.getLong("id")).thenReturn(5L);
+        when(lockRow.getLong("industry_id")).thenReturn(2L);
+        when(lockRow.getObject("opportunity_id", Long.class)).thenReturn(null);
+        when(lockRow.getObject("mentor_user_id", Long.class)).thenReturn(7L);
+        when(lockRow.getString("mode")).thenReturn("INDIVIDUAL");
+        when(lockRow.getInt("capacity")).thenReturn(2);
+        when(lockRow.getInt("enrolled_count")).thenReturn(1);
+        when(lockRow.getDate("start_date")).thenReturn(Date.valueOf(LocalDate.of(2026, 12, 20)));
+        when(lockRow.getDate("deadline")).thenReturn(Date.valueOf(LocalDate.of(2027, 1, 20)));
+        when(lockRow.getString("status")).thenReturn("ACTIVE");
+        when(lockRow.getString("title")).thenReturn("Telemetry Capstone");
+        when(lockSpec.params(5L, 2L)).thenReturn(lockSpec);
+        when(lockSpec.query(any(RowMapper.class))).thenAnswer(inv -> {
+            RowMapper<?> mapper = inv.getArgument(0);
+            Object mapped = mapper.mapRow(lockRow, 0);
+            JdbcClient.MappedQuerySpec<Object> q = mock(JdbcClient.MappedQuerySpec.class);
+            when(q.optional()).thenReturn(Optional.ofNullable(mapped));
+            return q;
+        });
+
+        JdbcClient.MappedQuerySpec<Long> longQuery = mock(JdbcClient.MappedQuerySpec.class);
+        when(longSpec.param(5L)).thenReturn(longSpec);
+        when(longSpec.query(Long.class)).thenReturn(longQuery);
+        when(longQuery.single()).thenReturn(1L, 1L, 2L);
+
+        JdbcClient.MappedQuerySpec<Boolean> boolQuery = mock(JdbcClient.MappedQuerySpec.class);
+        when(boolSpec.param(5L)).thenReturn(boolSpec);
+        when(boolSpec.query(Boolean.class)).thenReturn(boolQuery);
+        when(boolQuery.single()).thenReturn(false, true);
+
+        var service = new ProjectService(jdbc, NotificationEventSink.NOOP);
+
+        assertThatThrownBy(() -> service.completeProject(3L, 5L, "Done early"))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
+    }
+
     @SuppressWarnings("unchecked")
     private static void mockIndustryManagerScope(JdbcClient jdbc, long industryId, long actorId) {
         JdbcClient.StatementSpec spec = mock(JdbcClient.StatementSpec.class);

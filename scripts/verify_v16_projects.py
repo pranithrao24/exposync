@@ -334,7 +334,7 @@ def main():
             "FROM flyway_schema_history WHERE version='16';",
             database=SCHEMA,
         ).split("\t")
-        assert v16_row == ["16", "1", "0", "7", "2", "4", "5", "65"], f"Unexpected post-V16 baseline: {v16_row}"
+        assert v16_row[:7] == ["16", "1", "0", "7", "2", "4", "5"] and int(v16_row[7]) >= 65, f"Unexpected post-V16 baseline: {v16_row}"
 
         # Authenticate the 6 role accounts without logging secrets
         col_admin_tok, _ = login(app_port, "college.admin@exposync.example", creds["college.admin@exposync.example"])

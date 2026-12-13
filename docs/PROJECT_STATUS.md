@@ -657,3 +657,22 @@ Official verified project completion remains **36%**.
 
 Official verified project completion remains **36%**.
 
+---
+
+## Phase 13.1 & Phase 13.2 — Live Industry Projects (`V16`) & College Custom Exposure Requests (`V17`) (Local Verified; Production Untouched)
+
+- **Branch & local checkpoint**: Developed on `feature/backend` (local commit `1f02df6` for V16 followed by V17 local implementation; **not pushed** to `origin/feature/backend` during Developer 2's live production testing window).
+- **Phase 13.1 (`V16__industry_projects.sql`, `com.exposync.project`)**:
+  - Implemented `industry_projects`, `project_milestones`, `project_participation_requests`, `project_participants`, `project_submissions`, `project_feedback`, and `project_audit_events`.
+  - Implemented Industry (`create`, `edit`, `publish`, `mentor`, `milestones`, `participants`, `review`, `attachment`, `complete`, `close`, `cancel`), College (`monitoring`, `available`, `requests`, `decision`, `nominations`, `attachment`), Student (`discover`, `list`, `details`, `apply`, `withdraw`, `multipart/JSON deliverables`, `attachment`), and read-only Platform Admin oversight endpoints ([PROJECT_API_CONTRACT.md](PROJECT_API_CONTRACT.md)).
+  - Enforced mentor ownership boundaries, department-scoped faculty nominations, active-capacity locks, `PDF`/`JPG`/`JPEG`/`PNG` (<= 2 MB) sanitization, mandatory milestone-approval gating on project completion, `StudentService.activeProjects` real DB calculation, `PROJECT_ASSIGNMENT` / `SUBMISSION_FEEDBACK` notifications, and audit logging.
+- **Phase 13.2 (`V17__custom_exposure_requests.sql`, `com.exposync.customrequest`)**:
+  - Implemented `custom_exposure_requests` and `custom_request_status_history`.
+  - Implemented College (`GET /college/industries`, draft save/edit/submit, schedule proposal accept/decline, cancel/withdraw), Industry (`list`, `details`, `UNDER_REVIEW`/`APPROVE`/`REJECT` decisions with mandatory rejection reason, `propose-schedule`, transactional `schedule` creating or linking a `PUBLISHED` opportunity + `OPEN` session with `UNIQUE (resulting_session_id)`), and read-only Platform Admin oversight endpoints ([CUSTOM_EXPOSURE_REQUEST_API_CONTRACT.md](CUSTOM_EXPOSURE_REQUEST_API_CONTRACT.md)).
+  - Enforced college/department isolation, `DRAFT` invisibility to industry, read-only `INDUSTRY_SUPERVISOR`/`INDUSTRY_MENTOR` bounds (`403` on mutations), `SELECT ... FOR UPDATE` concurrent-scheduling safety, `CUSTOM_REQUEST` notification deduplication, and integration with the existing college booking workflow.
+- **Verification evidence (after final edits)**:
+  - Clean disposable scratch JAR build (`146` main Java files, `51` test classes compiled cleanly): **339 passed** (`0` failures, `0` errors, `0` skipped), `BUILD SUCCESS`.
+  - Isolated **MySQL `9.7.4`** restoration (`exposync-railway-20261212-164902Z.sql`) via [verify_v17_custom_requests.py](file:///c:/Users/sajeed/OneDrive/Documents/expo/scripts/verify_v17_custom_requests.py) and [verify_v16_projects.py](file:///c:/Users/sajeed/OneDrive/Documents/expo/scripts/verify_v16_projects.py): verified `V16` & `V17` applied cleanly (`67` tables, `17/17` migrations, `0` failures), all `7` users, `2` organizations, CSE department/student, `4` plans, `5` documents, and prior audits preserved; verified 4-thread concurrent scheduling race `[200, 409, 409, 409]`, end-to-end custom request -> opportunity/session -> FREE college booking (`CONFIRMED`, `NOT_REQUIRED`), V16 project/milestone/submission/completion lifecycle, and clean temporary process/directory cleanup (exit `0`).
+
+Official verified project completion remains **36%** pending live deployment and authenticated end-to-end acceptance.
+

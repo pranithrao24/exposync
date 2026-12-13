@@ -254,6 +254,12 @@ class ProjectControllerTests {
         mvc.perform(get("/api/v1/admin/projects").header("Authorization", bearer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items[0].status").value("ACTIVE"));
+
+        when(auth.accessAccount("10", SESSION)).thenReturn(Optional.of(account(RoleCode.STUDENT)));
+        when(projectOperations.downloadStudentAttachment(ACTOR_ID, 5L, 99L))
+                .thenThrow(new ResponseStatusException(FORBIDDEN, "Attachment belongs to another student."));
+        mvc.perform(get("/api/v1/student/projects/5/submissions/99/attachment").header("Authorization", bearer()))
+                .andExpect(status().isForbidden());
     }
 
     private static byte[] minimalPdf() throws Exception {

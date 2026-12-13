@@ -456,6 +456,58 @@ public class ProjectService implements ProjectOperations {
                     "Resolve all pending or revision-requested submissions before completing the project.");
         }
 
+        long totalMilestones = jdbc.sql("SELECT COUNT(*) FROM project_milestones WHERE project_id = ?")
+                .param(projectId).query(Long.class).single();
+        if (totalMilestones > 0) {
+            boolean hasUnapprovedMilestones = jdbc.sql("""
+                    SELECT EXISTS(
+                        SELECT 1 FROM project_milestones
+                        WHERE project_id = ? AND status <> 'APPROVED'
+                    )
+                    """).param(projectId).query(Boolean.class).single();
+            if (hasUnapprovedMilestones) {
+                throw new ResponseStatusException(CONFLICT,
+                        "All project milestones must be approved before completing the project.");
+            }
+            if (lock.mode() == ProjectMode.INDIVIDUAL) {
+                boolean missingParticipantMilestone = jdbc.sql("""
+                        SELECT EXISTS(
+                            SELECT 1 FROM project_participants pp
+                            JOIN project_milestones pm ON pm.project_id = pp.project_id
+                            WHERE pp.project_id = ? AND pp.assignment_status = 'ACTIVE'
+                              AND NOT EXISTS (
+                                  SELECT 1 FROM project_submissions ps
+                                  WHERE ps.project_id = pp.project_id
+                                    AND ps.milestone_id = pm.id
+                                    AND ps.submitted_by_user_id = pp.student_user_id
+                                    AND ps.status = 'APPROVED'
+                              )
+                        )
+                        """).param(projectId).query(Boolean.class).single();
+                if (missingParticipantMilestone) {
+                    throw new ResponseStatusException(CONFLICT,
+                            "All assigned participants must have approved submissions for every milestone before completion.");
+                }
+            }
+        } else if (lock.mode() == ProjectMode.INDIVIDUAL) {
+            boolean missingParticipantApproval = jdbc.sql("""
+                    SELECT EXISTS(
+                        SELECT 1 FROM project_participants pp
+                        WHERE pp.project_id = ? AND pp.assignment_status = 'ACTIVE'
+                          AND NOT EXISTS (
+                              SELECT 1 FROM project_submissions ps
+                              WHERE ps.project_id = pp.project_id
+                                AND ps.submitted_by_user_id = pp.student_user_id
+                                AND ps.status = 'APPROVED'
+                          )
+                    )
+                    """).param(projectId).query(Boolean.class).single();
+            if (missingParticipantApproval) {
+                throw new ResponseStatusException(CONFLICT,
+                        "Every active participant must have an approved deliverable before completing the project.");
+            }
+        }
+
         String safeReason = (reason == null || reason.isBlank())
                 ? "Project deliverables verified and completed."
                 : requireText(reason, 3, 500, "completion reason");
