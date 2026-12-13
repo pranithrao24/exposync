@@ -81,7 +81,7 @@ const sections = [
   { key: 'reviews', title: 'Reviews & Feedback', icon: Star },
   { key: 'messages', title: 'Messages', icon: MessageSquare },
   { key: 'notifications', title: 'Notifications', icon: Bell },
-  { key: 'requests', title: 'Requests', icon: Inbox, adminOnly: true },
+  { key: 'requests', title: 'Requests', icon: Inbox },
   { key: 'staff', title: 'Supervisors & Mentors', icon: Users, adminOnly: true },
   { key: 'subscription', title: 'Subscription', icon: CreditCard },
   { key: 'settings', title: 'Account Settings', icon: Settings },

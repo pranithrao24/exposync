@@ -47,7 +47,7 @@ const {
   validateCertificateVerificationInput,
   validateRevocationReason,
 } = await import('../src/types/certificate.ts')
-const { validatePassportDateRange } = await import('../src/types/passport.ts')
+const { validatePassportDateRange, validatePassportShareInput } = await import('../src/types/passport.ts')
 const {
   CONVERSATION_CONTEXT_TYPES,
   canAccessMessagingPortal,
@@ -991,4 +991,224 @@ test('subscription contracts enforce V15 roles, plan validation, quotas, and Raz
   assert.equal(adapted.amountMinor, 149900)
   assert.equal(adapted.totalAmount, 1499)
   assert.equal(adapted.transactionReference, 'SUBPAY-001')
+})
+
+const {
+  DEFAULT_PROJECT_FORM,
+  DEFAULT_PROJECT_SUBMISSION_FORM,
+  PROJECT_STATUSES,
+  validateMilestoneRequest,
+  validateProjectApplyForm,
+  validateProjectForm,
+  validateProjectSubmissionForm,
+  validateSubmissionReviewForm,
+} = await import('../src/types/project.ts')
+
+const {
+  CUSTOM_REQUEST_STATUSES,
+  validateCustomRequestScheduleForm,
+} = await import('../src/types/request.ts')
+
+const {
+  DEFAULT_SAFETY_POLICY_VERSION,
+  validateEmergencyContactInput,
+  validateSafetyConsentInput,
+} = await import('../src/types/student.ts')
+
+test('V16 project contracts cover 31 endpoints, CANCELLED status, structured milestones, and JSON vs multipart payloads', () => {
+  assert.ok(PROJECT_STATUSES.includes('CANCELLED'))
+  assert.deepEqual(
+    validateProjectForm({
+      ...DEFAULT_PROJECT_FORM,
+      title: 'Vibration Fault Classifier',
+      description: 'Build and validate a bearing fault classifier using telemetry samples.',
+      mode: 'TEAM',
+      teamName: 'Reliability Squad',
+      objectives: 'Deliver documented model and evaluation report.',
+      capacity: '5',
+      startDate: '2027-02-01',
+      deadline: '2027-03-15',
+      milestones: [
+        { title: 'Baseline Report', description: 'Initial FFT plots', dueDate: '2027-02-15', sequenceNo: 1 },
+      ],
+    }),
+    {},
+  )
+  assert.ok(
+    validateMilestoneRequest(
+      { title: 'Late milestone', description: '', dueDate: '2027-04-01' },
+      '2027-02-01',
+      '2027-03-15',
+    ),
+  )
+  assert.deepEqual(
+    validateProjectApplyForm({
+      motivation: 'Completed vibration lab and ready for telemetry modeling.',
+      preferredTeamName: 'Reliability Squad',
+      bookingId: '12',
+    }),
+    {},
+  )
+  assert.equal(validateSubmissionReviewForm('REQUEST_REVISION', 'ok'), 'Enter revision feedback of at least 3 characters.')
+  assert.equal(validateSubmissionReviewForm('APPROVE', 'Clean feature methodology.'), null)
+  assert.ok(
+    validateProjectSubmissionForm(
+      {
+        ...DEFAULT_PROJECT_SUBMISSION_FORM,
+        milestoneId: '21',
+        textContent: 'Extracted RMS and spectral peaks across bearings.',
+      },
+      true,
+    ).milestoneId === undefined,
+  )
+
+  const projectServiceSrc = readFileSync(resolve(process.cwd(), 'src/services/projectService.ts'), 'utf8')
+  const expectedProjectSnippets = [
+    '/industry/projects',
+    '/industry/projects/${projectId}',
+    '/industry/projects/${projectId}/publish',
+    '/industry/projects/${projectId}/mentor',
+    '/industry/projects/${projectId}/milestones',
+    '/industry/projects/${projectId}/participants',
+    '/industry/projects/${projectId}/participants/${studentUserId}',
+    '/industry/projects/${projectId}/submissions/${submissionId}/review',
+    '/industry/projects/${projectId}/submissions/${submissionId}/attachment',
+    '/industry/projects/${projectId}/complete',
+    '/industry/projects/${projectId}/close',
+    '/industry/projects/${projectId}/cancel',
+    '/college/projects/available',
+    '/college/projects/requests',
+    '/college/projects/${projectId}',
+    '/college/projects/requests/${requestId}/decision',
+    '/college/projects/${projectId}/nominations',
+    '/college/projects/${projectId}/submissions/${submissionId}/attachment',
+    '/student/projects/discover',
+    '/student/projects',
+    '/student/projects/requests',
+    '/student/projects/${projectId}',
+    '/student/projects/${projectId}/requests',
+    '/student/projects/requests/${requestId}/withdraw',
+    '/student/projects/${projectId}/submissions',
+    '/student/projects/${projectId}/submissions/${submissionId}/attachment',
+    '/admin/projects',
+    '/admin/projects/${projectId}',
+    'new FormData()',
+    "form.set('attachment', values.attachment)",
+  ]
+  for (const snippet of expectedProjectSnippets) {
+    assert.ok(projectServiceSrc.includes(snippet), `Missing V16 snippet in projectService.ts: ${snippet}`)
+  }
+})
+
+test('V17 custom exposure request contracts cover 16 endpoints, DRAFT/CANCELLED, action field, and schedule validation', () => {
+  assert.ok(CUSTOM_REQUEST_STATUSES.includes('DRAFT'))
+  assert.ok(CUSTOM_REQUEST_STATUSES.includes('CANCELLED'))
+  assert.deepEqual(
+    validateCustomRequestScheduleForm(
+      {
+        startAt: '2027-02-11T09:30',
+        endAt: '2027-02-11T13:30',
+        deliveryMode: 'ON_SITE',
+        location: 'Plant 2 Metrology Wing',
+        capacity: '35',
+        pricingType: 'FREE',
+        price: '0',
+        currency: 'INR',
+        notes: 'Arrive 15 minutes early.',
+      },
+      30,
+    ),
+    {},
+  )
+  assert.ok(
+    validateCustomRequestScheduleForm(
+      {
+        startAt: '2027-02-11T09:30',
+        endAt: '2027-02-11T13:30',
+        deliveryMode: 'ON_SITE',
+        location: '',
+        capacity: '10',
+        pricingType: 'FREE',
+        price: '0',
+        currency: 'INR',
+        notes: '',
+      },
+      30,
+    ).location,
+  )
+
+  const requestServiceSrc = readFileSync(resolve(process.cwd(), 'src/services/requestService.ts'), 'utf8')
+  const expectedRequestSnippets = [
+    '/college/industries',
+    '/college/custom-requests',
+    '/college/custom-requests/${requestId}',
+    '/college/custom-requests/${requestId}/submit',
+    '/college/custom-requests/${requestId}/respond-schedule',
+    '/college/custom-requests/${requestId}/cancel',
+    '/college/custom-requests/${requestId}/withdraw',
+    '/industry/custom-requests',
+    '/industry/custom-requests/${requestId}',
+    '/industry/custom-requests/${requestId}/decision',
+    '{ action, remarks: remarks.trim() || null }',
+    '/industry/custom-requests/${requestId}/propose-schedule',
+    '/industry/custom-requests/${requestId}/schedule',
+    '/admin/custom-requests',
+    '/admin/custom-requests/${requestId}',
+  ]
+  for (const snippet of expectedRequestSnippets) {
+    assert.ok(requestServiceSrc.includes(snippet), `Missing V17 snippet in requestService.ts: ${snippet}`)
+  }
+})
+
+test('V18 emergency contact and safety consent contracts validate inputs and support PUT/POST without acceptedAt', () => {
+  assert.deepEqual(
+    validateEmergencyContactInput({
+      contactName: 'Kiran Rao',
+      relationship: 'Parent',
+      phone: '+91 98765 43210',
+    }),
+    {},
+  )
+  assert.ok(
+    validateEmergencyContactInput({
+      contactName: 'A',
+      relationship: 'Parent',
+      phone: '123',
+    }).contactName,
+  )
+  assert.equal(validateSafetyConsentInput(DEFAULT_SAFETY_POLICY_VERSION), null)
+  assert.ok(validateSafetyConsentInput('bad version!'))
+
+  const studentServiceSrc = readFileSync(resolve(process.cwd(), 'src/services/studentService.ts'), 'utf8')
+  assert.ok(studentServiceSrc.includes("authorized<EmergencyContact>('put', '/student/emergency-contact'"))
+  assert.ok(studentServiceSrc.includes("authorized<SafetyConsent>(method, '/student/safety-consent'"))
+  assert.ok(studentServiceSrc.includes("method: 'post' | 'put' = 'post'"))
+  assert.ok(!studentServiceSrc.includes('acceptedAt:'))
+})
+
+test('V19 passport PDF, revocable sharing, and public shared passport enforce token hygiene and MINIMAL_VERIFIED privacy', () => {
+  assert.equal(validatePassportShareInput('Campus Placement', '2099-01-31T23:59'), null)
+  assert.ok(validatePassportShareInput('Past expiry', '2020-01-01T00:00'))
+
+  const passportServiceSrc = readFileSync(resolve(process.cwd(), 'src/services/passportService.ts'), 'utf8')
+  const expectedPassportSnippets = [
+    '/student/passport/export/pdf',
+    '/student/passport/shares',
+    '/student/passport/shares/${shareId}/revoke',
+    '/public/passport',
+    '/public/passport/pdf',
+  ]
+  for (const snippet of expectedPassportSnippets) {
+    assert.ok(passportServiceSrc.includes(snippet), `Missing V19 snippet in passportService.ts: ${snippet}`)
+  }
+
+  const appSrc = readFileSync(resolve(process.cwd(), 'src/App.tsx'), 'utf8')
+  assert.ok(appSrc.includes('path="/shared-passport"'))
+
+  const sharedPageSrc = readFileSync(resolve(process.cwd(), 'src/pages/public/SharedPassportPage.tsx'), 'utf8')
+  assert.ok(sharedPageSrc.includes("meta.setAttribute('content', 'no-referrer')"))
+  assert.ok(sharedPageSrc.includes('skill.rating !== null'))
+  assert.ok(sharedPageSrc.includes('exp.grade !== null'))
+  assert.ok(sharedPageSrc.includes('exp.overallScore !== null'))
+  assert.ok(!sharedPageSrc.includes('localStorage'))
 })

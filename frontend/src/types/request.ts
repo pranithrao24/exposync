@@ -18,16 +18,35 @@ export type ParticipationRequestStatus =
   | 'WITHDRAWN'
 
 export type CustomRequestStatus =
+  | 'DRAFT'
   | 'SUBMITTED'
   | 'UNDER_REVIEW'
   | 'APPROVED'
   | 'REJECTED'
   | 'SCHEDULED'
   | 'WITHDRAWN'
+  | 'CANCELLED'
 
 export type ParticipationDecisionAction = 'UNDER_REVIEW' | 'NOMINATE' | 'APPROVE' | 'REJECT'
 
 export type RequestDecisionAction = 'APPROVE' | 'REJECT'
+
+export type CustomRequestDecisionAction = 'UNDER_REVIEW' | 'APPROVE' | 'REJECT'
+
+export type CollegeScheduleResponseAction = 'ACCEPT' | 'DECLINE'
+
+export type CollegeScheduleResponseState = 'PENDING' | 'ACCEPTED' | 'DECLINED'
+
+export type CustomRequestHistoryEntry = {
+  id: number
+  actorId: number
+  actorName: string
+  fromStatus: string | null
+  toStatus: string
+  eventType: string
+  remarks: string | null
+  occurredAt: string
+}
 
 export type ParticipationRequest = {
   id: number
@@ -90,6 +109,7 @@ export type CustomExposureRequest = {
   requestedByName: string | null
   title: string
   exposureType: ExposureType
+  description: string | null
   departmentId: number | null
   departmentName: string
   participantCount: number
@@ -102,8 +122,22 @@ export type CustomExposureRequest = {
   reviewerRemarks: string | null
   reviewedByName: string | null
   reviewedAt: string | null
+  proposedStartAt: string | null
+  proposedEndAt: string | null
+  proposedDeliveryMode: 'ON_SITE' | 'HYBRID' | 'REMOTE' | null
+  proposedLocation: string | null
+  proposedCapacity: number | null
+  proposedPricingType: 'FREE' | 'PAID' | null
+  proposedPrice: number | null
+  proposedCurrency: string | null
+  scheduleProposalNotes: string | null
+  collegeScheduleResponse: CollegeScheduleResponseState | null
+  collegeScheduleRemarks: string | null
+  collegeScheduleRespondedAt: string | null
   resultingOpportunityId: number | null
   resultingSessionId: number | null
+  scheduledAt: string | null
+  history: CustomRequestHistoryEntry[]
   createdAt: string
   updatedAt: string
 }
@@ -112,6 +146,7 @@ export type CustomRequestFormValues = {
   industryId: string
   title: string
   exposureType: ExposureType
+  description: string
   departmentId: string
   departmentName: string
   participantCount: string
@@ -120,12 +155,31 @@ export type CustomRequestFormValues = {
   learningObjectives: string
   specialRequirements: string
   additionalNotes: string
+  submitImmediately: boolean
+}
+
+export type CustomRequestScheduleFormValues = {
+  startAt: string
+  endAt: string
+  deliveryMode: 'ON_SITE' | 'HYBRID' | 'REMOTE'
+  location: string
+  capacity: string
+  pricingType: 'FREE' | 'PAID'
+  price: string
+  currency: string
+  notes: string
+  opportunityTitle?: string
+  sessionTitle?: string
+  eligibilityCriteria?: string
+  safetyNotes?: string
 }
 
 export type RequestFilterParams = {
   search: string
   exposureType: string
   status: string
+  industryId?: string
+  collegeId?: string
   page: number
   size: number
 }
@@ -147,12 +201,14 @@ export const PARTICIPATION_STATUSES: ParticipationRequestStatus[] = [
 ]
 
 export const CUSTOM_REQUEST_STATUSES: CustomRequestStatus[] = [
+  'DRAFT',
   'SUBMITTED',
   'UNDER_REVIEW',
   'APPROVED',
   'REJECTED',
   'SCHEDULED',
   'WITHDRAWN',
+  'CANCELLED',
 ]
 
 export const DEFAULT_PARTICIPATION_FORM: ParticipationRequestFormValues = {
@@ -169,6 +225,7 @@ export const DEFAULT_CUSTOM_REQUEST_FORM: CustomRequestFormValues = {
   industryId: '',
   title: '',
   exposureType: 'INDUSTRIAL_VISIT',
+  description: '',
   departmentId: '',
   departmentName: '',
   participantCount: '25',
@@ -177,6 +234,7 @@ export const DEFAULT_CUSTOM_REQUEST_FORM: CustomRequestFormValues = {
   learningObjectives: '',
   specialRequirements: '',
   additionalNotes: '',
+  submitImmediately: true,
 }
 
 export function validateParticipationRequestForm(
@@ -283,6 +341,10 @@ export function validateCustomRequestForm(
     errors.learningObjectives = 'Learning objectives must be 1500 characters or fewer.'
   }
 
+  if (values.description.trim().length > 2000) {
+    errors.description = 'Description must be 2000 characters or fewer.'
+  }
+
   if (values.specialRequirements.trim().length > 1000) {
     errors.specialRequirements = 'Special requirements must be 1000 characters or fewer.'
   }
@@ -291,5 +353,46 @@ export function validateCustomRequestForm(
     errors.additionalNotes = 'Additional notes must be 1000 characters or fewer.'
   }
 
+  return errors
+}
+
+export function validateCustomRequestScheduleForm(
+  values: CustomRequestScheduleFormValues,
+  minCapacity: number,
+): FieldErrors<Record<keyof CustomRequestScheduleFormValues, string>> {
+  const errors: FieldErrors<Record<keyof CustomRequestScheduleFormValues, string>> = {}
+  if (!values.startAt.trim()) errors.startAt = 'Select a start date and time.'
+  if (!values.endAt.trim()) {
+    errors.endAt = 'Select an end date and time.'
+  } else if (values.startAt && values.endAt <= values.startAt) {
+    errors.endAt = 'End time must be after the start time.'
+  }
+
+  if (values.deliveryMode !== 'REMOTE' && !values.location.trim()) {
+    errors.location = 'Location is required for on-site or hybrid sessions.'
+  } else if (values.location.trim().length > 255) {
+    errors.location = 'Location must be 255 characters or fewer.'
+  }
+
+  const cap = Number(values.capacity)
+  if (!Number.isInteger(cap) || cap < minCapacity || cap > 5000) {
+    errors.capacity = `Capacity must be between ${minCapacity} and 5000.`
+  }
+
+  const priceNum = Number(values.price || '0')
+  if (values.pricingType === 'FREE') {
+    if (priceNum !== 0) errors.price = 'Price must be 0 for FREE sessions.'
+  } else if (Number.isNaN(priceNum) || priceNum <= 0 || priceNum > 99999999.99) {
+    errors.price = 'Price must be greater than 0 and up to 99,999,999.99.'
+  }
+
+  const currency = values.currency.trim().toUpperCase()
+  if (currency && !/^[A-Z]{3}$/.test(currency)) {
+    errors.currency = 'Currency must be a 3-letter ISO code (e.g. INR).'
+  }
+
+  if (values.notes.trim().length > 500) {
+    errors.notes = 'Notes must be 500 characters or fewer.'
+  }
   return errors
 }

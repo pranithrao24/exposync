@@ -5,16 +5,25 @@ import type {
   BackendPassportExposureEntry,
   CollegeCredentialOverviewResponse,
   CollegeCredentialSummary,
+  CreatePassportShareRequest,
   ExposurePassportData,
   PassportExposureEntry,
   PassportFilterParams,
   PassportPage,
   PassportServiceResult,
-  PassportShareLink,
+  PassportShareCreatedResponse,
+  PassportShareSummary,
   PassportStudentIdentity,
+  PublicPassportResponse,
   StudentPassportResponse,
 } from '../types/passport'
-import { buildApiQuery } from './serviceHelpers'
+import { api } from './api'
+import {
+  buildApiQuery,
+  isCollectionEndpointUnavailable,
+  isResourceEndpointUnavailable,
+  triggerBlobDownload,
+} from './serviceHelpers'
 import { getStudentOverview, getStudentProfile } from './studentService'
 
 function isMissingPassportEndpoint(failure: unknown): boolean {
@@ -82,10 +91,17 @@ export async function getStudentExposurePassport(
   })
 
   try {
-    const response = await authorized<StudentPassportResponse>('get', `/student/passport${query}`)
+    const [response, sharesResult] = await Promise.all([
+      authorized<StudentPassportResponse>('get', `/student/passport${query}`),
+      listPassportShareLinks().catch(() => ({
+        status: 'unavailable' as const,
+        reason: 'Sharing unavailable',
+      })),
+    ])
     const coveredTypes = Object.entries(response.summary.exposureTypeBreakdown ?? {})
       .filter(([, count]) => typeof count === 'number' && count > 0)
       .map(([type]) => type as ExposureType)
+    const shareAvailable = sharesResult.status === 'available'
 
     return {
       status: 'available',
@@ -115,13 +131,13 @@ export async function getStudentExposurePassport(
           verifiedAt: skill.verifiedAt,
           rating: skill.rating,
         })),
-        shareLinks: [],
+        shareLinks: shareAvailable ? sharesResult.data : [],
         publicRecipientNameConsent: response.student.publicRecipientNameConsent,
-        exportAvailable: false,
+        exportAvailable: shareAvailable,
         revision: null,
         lastUpdatedAt: response.lastUpdatedAt,
         historyApiAvailable: true,
-        shareApiAvailable: false,
+        shareApiAvailable: shareAvailable,
       },
     }
   } catch (failure) {
@@ -272,31 +288,101 @@ export function passportPendingReason(): string {
   return 'Exposure passport ledger APIs are currently unavailable. Authenticated student profile metrics are displayed where available.'
 }
 
+export async function listPassportShareLinks(): Promise<
+  PassportServiceResult<PassportShareSummary[]>
+> {
+  try {
+    const data = await authorized<PassportShareSummary[]>('get', '/student/passport/shares')
+    return { status: 'available', data }
+  } catch (failure) {
+    if (isCollectionEndpointUnavailable(failure)) {
+      return {
+        status: 'unavailable',
+        reason: 'Passport share link management is not yet available on the connected backend.',
+      }
+    }
+    throw failure
+  }
+}
+
 export async function createPassportShareLink(
-  visibilityScope: 'MINIMAL_VERIFIED' | 'FULL_PORTFOLIO',
-): Promise<PassportServiceResult<PassportShareLink>> {
-  void visibilityScope
-  return {
-    status: 'unavailable',
-    reason: 'Standalone passport share links are outside the V13 prototype scope. Use certificate serial/QR verification with your name-disclosure toggle below.',
+  input: CreatePassportShareRequest,
+): Promise<PassportServiceResult<PassportShareCreatedResponse>> {
+  try {
+    const data = await authorized<PassportShareCreatedResponse>('post', '/student/passport/shares', {
+      visibilityScope: input.visibilityScope,
+      label: input.label?.trim() || null,
+      expiresAt: input.expiresAt || null,
+    })
+    return { status: 'available', data }
+  } catch (failure) {
+    if (isCollectionEndpointUnavailable(failure)) {
+      return {
+        status: 'unavailable',
+        reason: 'Passport share link creation is not yet available on the connected backend.',
+      }
+    }
+    throw failure
   }
 }
 
 export async function revokePassportShareLink(
-  linkId: number,
-): Promise<PassportServiceResult<PassportShareLink>> {
-  void linkId
-  return {
-    status: 'unavailable',
-    reason: 'Standalone passport share links are outside the V13 prototype scope.',
+  shareId: number,
+  reason?: string,
+): Promise<PassportServiceResult<PassportShareSummary>> {
+  try {
+    const body = reason?.trim() ? { reason: reason.trim() } : undefined
+    const data = await authorized<PassportShareSummary>(
+      'post',
+      `/student/passport/shares/${shareId}/revoke`,
+      body,
+    )
+    return { status: 'available', data }
+  } catch (failure) {
+    if (isResourceEndpointUnavailable(failure)) {
+      return {
+        status: 'unavailable',
+        reason: 'Passport share link revocation is not yet available on the connected backend.',
+      }
+    }
+    throw failure
   }
 }
 
 export async function downloadOfficialPassportPdf(): Promise<
-  PassportServiceResult<{ blobUrl: string; fileName: string }>
+  PassportServiceResult<{ fileName: string }>
 > {
-  return {
-    status: 'unavailable',
-    reason: 'Official backend passport PDF export is not implemented; individual official certificates can be downloaded as PDFs.',
+  try {
+    const blob = await authorized<Blob>('get', '/student/passport/export/pdf', undefined, 'blob')
+    const fileName = 'exposync-exposure-passport.pdf'
+    triggerBlobDownload(blob, fileName)
+    return { status: 'available', data: { fileName } }
+  } catch (failure) {
+    if (isCollectionEndpointUnavailable(failure)) {
+      return {
+        status: 'unavailable',
+        reason: 'Official backend passport PDF export is not yet available on the connected backend.',
+      }
+    }
+    throw failure
   }
+}
+
+export async function fetchPublicSharedPassport(
+  token: string,
+  signal?: AbortSignal,
+): Promise<PublicPassportResponse> {
+  const response = await api.get<PublicPassportResponse>('/public/passport', {
+    params: { token },
+    signal,
+  })
+  return response.data
+}
+
+export async function downloadPublicSharedPassportPdf(token: string): Promise<void> {
+  const response = await api.get<Blob>('/public/passport/pdf', {
+    params: { token },
+    responseType: 'blob',
+  })
+  triggerBlobDownload(response.data, 'exposync-shared-exposure-passport.pdf')
 }

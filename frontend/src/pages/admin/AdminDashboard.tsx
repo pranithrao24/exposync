@@ -1,7 +1,7 @@
 ﻿import { lazy, useState } from 'react'
 import { Link, NavLink, Navigate, useLocation, useNavigate } from 'react-router'
 import {
-  Activity, ArrowUpRight, Bell, Building2, ChevronDown, ChevronRight, ClipboardCheck, CreditCard, Factory, GraduationCap,
+  Activity, ArrowUpRight, Bell, Building2, ChevronDown, ChevronRight, ClipboardCheck, CreditCard, Factory, FolderKanban, GraduationCap, Inbox,
   LayoutDashboard, LogOut, Menu, PanelLeftClose, Settings, ShieldCheck, Star, Users, X,
 } from 'lucide-react'
 import NotificationBell from '../../components/notifications/NotificationBell'
@@ -16,6 +16,8 @@ import type { Audit, Overview, Page, Person } from './adminData'
 const NotificationsPanel = lazy(() => import('../../components/notifications/NotificationsPanel'))
 const ReviewPanel = lazy(() => import('../../components/reviews/ReviewPanel'))
 const AdminSubscriptionPanel = lazy(() => import('../../components/subscriptions/AdminSubscriptionPanel'))
+const AdminProjectPanel = lazy(() => import('../../components/projects/AdminProjectPanel'))
+const AdminCustomRequestsPanel = lazy(() => import('../../components/requests/AdminCustomRequestsPanel'))
 const Organizations = lazy(() =>
   import('./Directories').then(module => ({ default: module.Organizations })),
 )
@@ -31,6 +33,8 @@ const sections = [
   { key: 'students', title: 'Students', icon: GraduationCap },
   { key: 'users', title: 'User management', icon: Users },
   { key: 'verification', title: 'Verification requests', icon: ClipboardCheck },
+  { key: 'projects', title: 'Live projects', icon: FolderKanban },
+  { key: 'custom-requests', title: 'Custom requests', icon: Inbox },
   { key: 'reviews', title: 'Review moderation', icon: Star },
   { key: 'subscriptions', title: 'Subscriptions', icon: CreditCard },
   { key: 'notifications', title: 'Notifications', icon: Bell },
@@ -157,6 +161,8 @@ export default function AdminDashboard() {
     case 'verification': content = <Organizations key="queue" queue />; break
     case 'students': content = <People key="students" students actor={account.id} />; break
     case 'users': content = <People key="users" actor={account.id} />; break
+    case 'projects': content = <AdminProjectPanel />; break
+    case 'custom-requests': content = <AdminCustomRequestsPanel />; break
     case 'reviews': content = <ReviewPanel roleMode="admin" canModerate />; break
     case 'subscriptions': content = <AdminSubscriptionPanel />; break
     case 'notifications':
