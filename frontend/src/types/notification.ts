@@ -14,6 +14,7 @@ export const NOTIFICATION_TYPES = [
   'CERTIFICATE_ISSUANCE',
   'INCOMING_MESSAGE',
   'SUBSCRIPTION_UPDATE',
+  'REVIEW_MODERATION',
 ] as const
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number]
@@ -50,6 +51,27 @@ export type NotificationPage<T> = {
   totalPages: number
 }
 
+export type MarkAllReadResponse = {
+  markedCount: number
+}
+
 export type NotificationServiceResult<T> =
   | { status: 'available'; data: T }
   | { status: 'unavailable'; reason: string }
+
+export type NotificationPortal = 'student' | 'college' | 'industry' | 'admin'
+
+export function resolveSafeNotificationRoute(
+  targetPath: string | null | undefined,
+  portal: NotificationPortal,
+): string | null {
+  if (!targetPath) return null
+  const trimmed = targetPath.trim()
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//')) return null
+  if (/[\r\n]/.test(trimmed)) return null
+  const portalRoot = `/portals/${portal}`
+  if (trimmed === portalRoot || trimmed.startsWith(`${portalRoot}/`)) {
+    return trimmed
+  }
+  return null
+}

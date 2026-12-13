@@ -155,14 +155,90 @@ export type PassportSkill = {
   rating?: number | null
 }
 
-export type PassportShareLink = {
+export type PassportShareScope = 'MINIMAL_VERIFIED' | 'FULL_PORTFOLIO'
+export type PassportShareStatus = 'ACTIVE' | 'EXPIRED' | 'REVOKED'
+
+export type CreatePassportShareRequest = {
+  visibilityScope: PassportShareScope
+  label: string | null
+  expiresAt: string | null
+}
+
+export type PassportShareCreatedResponse = {
   id: number
+  shareToken: string
   verificationUrl: string
-  visibilityScope: 'MINIMAL_VERIFIED' | 'FULL_PORTFOLIO'
+  maskedToken: string
+  visibilityScope: PassportShareScope
+  label: string | null
+  status: PassportShareStatus
+  active: boolean
   expiresAt: string | null
   createdAt: string
   revokedAt: string | null
+}
+
+export type PassportShareSummary = {
+  id: number
+  maskedToken: string
+  visibilityScope: PassportShareScope
+  label: string | null
+  status: PassportShareStatus
   active: boolean
+  expiresAt: string | null
+  createdAt: string
+  revokedAt: string | null
+  revocationReason: string | null
+  lastAccessedAt: string | null
+  accessCount: number
+}
+
+export type PassportShareLink = PassportShareSummary
+
+export type PublicPassportIdentity = {
+  studentDisplayName: string
+  publicNameDisclosed: boolean
+  collegeName: string
+  departmentName: string | null
+}
+
+export type PublicPassportSkillItem = {
+  skillName: string
+  category: string | null
+  exposureType: ExposureType
+  industryName: string
+  rating: number | null
+  verifiedAt: string
+}
+
+export type PublicPassportExposureItem = {
+  opportunityTitle: string
+  exposureType: ExposureType
+  industryName: string
+  sessionTitle: string
+  sessionStartAt: string
+  sessionEndAt: string
+  scheduledDurationMinutes: number
+  verifiedDurationMinutes: number | null
+  grade: string | null
+  overallScore: number | null
+  overallPercentage: number | null
+  certificateSerialNumber: string | null
+  certificateStatus: CertificateStatus | null
+  certificateVerificationUrl: string | null
+  verifiedAt: string
+  skills: PublicPassportSkillItem[]
+}
+
+export type PublicPassportResponse = {
+  visibilityScope: PassportShareScope
+  expiresAt: string | null
+  generatedAt: string
+  student: PublicPassportIdentity
+  summary: BackendPassportSummaryMetrics
+  exposures: PublicPassportExposureItem[]
+  skills: PublicPassportSkillItem[]
+  lastUpdatedAt: string | null
 }
 
 export type PassportFilterParams = {
@@ -201,6 +277,30 @@ export function validatePassportDateRange(dateFrom: string, dateTo: string): str
   if (!dateFrom || !dateTo) return null
   if (dateFrom > dateTo) {
     return 'Start date must be on or before end date.'
+  }
+  return null
+}
+
+function hasControlChars(value: string): boolean {
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i)
+    if (code < 32 || code === 127) return true
+  }
+  return false
+}
+
+export function validatePassportShareInput(label: string, expiresAtLocal: string): string | null {
+  if (hasControlChars(label)) {
+    return 'Share label contains unsupported characters.'
+  }
+  if (label.trim().length > 120) {
+    return 'Share label must be 120 characters or fewer.'
+  }
+  if (expiresAtLocal.trim()) {
+    const parsed = new Date(expiresAtLocal)
+    if (Number.isNaN(parsed.getTime()) || parsed.getTime() <= Date.now()) {
+      return 'Expiration date and time must be in the future.'
+    }
   }
   return null
 }

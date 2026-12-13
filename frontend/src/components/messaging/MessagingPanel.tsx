@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { MessageSquarePlus, RefreshCw, Send, ShieldAlert } from 'lucide-react'
 import {
@@ -14,12 +14,15 @@ import {
 import { dateTime, humanize } from '../../pages/admin/adminData'
 import {
   createConversation,
+  getConversationSummary,
+  getMessagingUnreadCount,
   listAuthorizedRecipients,
   listConversationMessages,
   listConversations,
   markConversationRead,
   sendMessage,
 } from '../../services/messageService'
+import { formatApiError } from '../../services/serviceHelpers'
 import {
   CONVERSATION_CONTEXT_TYPES,
   DEFAULT_NEW_CONVERSATION_FORM,
@@ -35,6 +38,7 @@ import type {
   ConversationSummary,
   MessagePage,
   MessageServiceResult,
+  MessagingUnreadSummary,
   NewConversationFormValues,
 } from '../../types/message'
 
@@ -77,6 +81,7 @@ function useMessagingDirectory(
   const [data, setData] = useState<{
     conversations: MessageServiceResult<MessagePage<ConversationSummary>>
     recipients: MessageServiceResult<AuthorizedRecipientOption[]>
+    unread: MessageServiceResult<MessagingUnreadSummary>
   } | undefined>(undefined)
   const [failed, setFailed] = useState(false)
   const [retryCount, setRetryCount] = useState(0)
@@ -86,10 +91,11 @@ function useMessagingDirectory(
     Promise.all([
       listConversations(portal, filters),
       listAuthorizedRecipients(portal),
+      getMessagingUnreadCount(portal),
     ])
-      .then(([conversations, recipients]) => {
+      .then(([conversations, recipients, unread]) => {
         if (!active) return
-        setData({ conversations, recipients })
+        setData({ conversations, recipients, unread })
         setFailed(false)
       })
       .catch(() => {
@@ -136,10 +142,24 @@ export default function MessagingPanel({
   const [newShowErrors, setNewShowErrors] = useState(false)
   const [newBusy, setNewBusy] = useState(false)
   const [actionNotice, setActionNotice] = useState('')
+  const [selectedRecipientKey, setSelectedRecipientKey] = useState('')
+
+  const mountedRef = useRef(true)
+  const threadSeqRef = useRef(0)
+  const sendLockRef = useRef(false)
+  const createLockRef = useRef(false)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
 
   const directory = useMessagingDirectory(portal, filters, revision)
   const conversationsResult = directory.data?.conversations
   const recipientsResult = directory.data?.recipients
+  const unreadResult = directory.data?.unread
   const apiUnavailable =
     conversationsResult?.status === 'unavailable' || recipientsResult?.status === 'unavailable'
 
@@ -153,11 +173,16 @@ export default function MessagingPanel({
     recipientsResult?.status === 'available' ? recipientsResult.data : []
 
   useEffect(() => {
-    if (activeConversationId === null) return
-    let active = true
-    listConversationMessages(activeConversationId, messagePage, 25)
-      .then(result => {
-        if (!active) return
+    if (activeConversationId === null) {
+      return
+    }
+    const seq = ++threadSeqRef.current
+    Promise.all([
+      listConversationMessages(activeConversationId, messagePage, 25),
+      messagePage === 0 ? getConversationSummary(activeConversationId) : Promise.resolve(null),
+    ])
+      .then(([result]) => {
+        if (!mountedRef.current || threadSeqRef.current !== seq) return
         setThreadLoading(false)
         setThreadError(false)
         if (result.status === 'available') {
@@ -166,18 +191,21 @@ export default function MessagingPanel({
           )
           setThreadTotalPages(result.data.totalPages)
           if (selectedConversation && selectedConversation.unreadCount > 0) {
-            void markConversationRead(activeConversationId)
+            void markConversationRead(activeConversationId).then(() => {
+              if (mountedRef.current && threadSeqRef.current === seq) {
+                setRevision(value => value + 1)
+              }
+            })
           }
         } else {
           setThreadMessages([])
         }
       })
       .catch(() => {
-        if (!active) return
+        if (!mountedRef.current || threadSeqRef.current !== seq) return
         setThreadLoading(false)
         setThreadError(true)
       })
-    return () => { active = false }
   }, [activeConversationId, messagePage, revision, selectedConversation])
 
   const composerError = validateMessageBody(composerText)
@@ -186,11 +214,13 @@ export default function MessagingPanel({
   async function handleSend(event: FormEvent) {
     event.preventDefault()
     setComposerTouched(true)
-    if (composerError || activeConversationId === null || apiUnavailable) return
+    if (composerError || activeConversationId === null || apiUnavailable || sendLockRef.current) return
+    sendLockRef.current = true
     setSendBusy(true)
     setActionNotice('')
     try {
       const response = await sendMessage(activeConversationId, composerText.trim())
+      if (!mountedRef.current) return
       if (response.status === 'unavailable') {
         setActionNotice(response.reason)
       } else {
@@ -198,25 +228,31 @@ export default function MessagingPanel({
         setComposerTouched(false)
         setRevision(value => value + 1)
       }
-    } catch {
-      setActionNotice('Message delivery failed. Please retry.')
+    } catch (failure) {
+      if (mountedRef.current) {
+        setActionNotice(formatApiError(failure, 'Message delivery failed. Your draft is preserved—please retry.'))
+      }
     } finally {
-      setSendBusy(false)
+      sendLockRef.current = false
+      if (mountedRef.current) setSendBusy(false)
     }
   }
 
   async function handleCreateConversation(event: FormEvent) {
     event.preventDefault()
     setNewShowErrors(true)
-    if (Object.keys(newFormErrors).length > 0 || apiUnavailable) return
+    if (Object.keys(newFormErrors).length > 0 || apiUnavailable || createLockRef.current) return
+    createLockRef.current = true
     setNewBusy(true)
     setActionNotice('')
     try {
       const response = await createConversation(portal, newValues)
+      if (!mountedRef.current) return
       if (response.status === 'unavailable') {
         setActionNotice(response.reason)
       } else {
         setNewValues(DEFAULT_NEW_CONVERSATION_FORM)
+        setSelectedRecipientKey('')
         setNewTouched({})
         setNewShowErrors(false)
         setNewOpen(false)
@@ -224,10 +260,13 @@ export default function MessagingPanel({
         setMessagePage(0)
         setRevision(value => value + 1)
       }
-    } catch {
-      setActionNotice('Could not start conversation. Verify participant permissions and try again.')
+    } catch (failure) {
+      if (mountedRef.current) {
+        setActionNotice(formatApiError(failure, 'Could not start conversation. Verify participant permissions and try again.'))
+      }
     } finally {
-      setNewBusy(false)
+      createLockRef.current = false
+      if (mountedRef.current) setNewBusy(false)
     }
   }
 
@@ -303,48 +342,63 @@ export default function MessagingPanel({
                 <label className="block text-sm">
                   <span className="mb-1 block font-medium text-slate-800">Authorized recipient *</span>
                   <select
-                    value={newValues.recipientUserId}
-                    onChange={event =>
-                      setNewValues(current => ({ ...current, recipientUserId: event.target.value }))
-                    }
+                    value={selectedRecipientKey}
+                    onChange={event => {
+                      const key = event.target.value
+                      setSelectedRecipientKey(key)
+                      const chosen = recipients.find(
+                        item => `${item.userId}:${item.contextType}:${item.contextId}` === key,
+                      )
+                      if (chosen) {
+                        setNewValues(current => ({
+                          ...current,
+                          recipientUserId: String(chosen.userId),
+                          contextType: chosen.contextType,
+                          contextId: String(chosen.contextId),
+                        }))
+                      } else {
+                        setNewValues(current => ({
+                          ...current,
+                          recipientUserId: '',
+                          contextId: '',
+                        }))
+                      }
+                    }}
                     onBlur={() => setNewTouched(current => ({ ...current, recipientUserId: true }))}
                     disabled={apiUnavailable || recipients.length === 0}
                     className={field}
                   >
                     <option value="">
-                      {recipients.length > 0 ? 'Select recipient' : 'No authorized recipients loaded'}
+                      {recipients.length > 0 ? 'Select recipient & workflow context' : 'No authorized recipients loaded'}
                     </option>
-                    {recipients.map(recipient => (
-                      <option key={recipient.userId} value={String(recipient.userId)}>
-                        {recipient.displayName} ({recipient.roleLabel}
-                        {recipient.organizationName ? ` · ${recipient.organizationName}` : ''})
-                      </option>
-                    ))}
+                    {recipients.map(recipient => {
+                      const key = `${recipient.userId}:${recipient.contextType}:${recipient.contextId}`
+                      return (
+                        <option key={key} value={key}>
+                          {recipient.displayName} ({recipient.roleLabel}
+                          {recipient.organizationName ? ` · ${recipient.organizationName}` : ''}) —{' '}
+                          {humanize(recipient.contextType)}
+                          {recipient.contextReference ? ` (${recipient.contextReference})` : ''}
+                        </option>
+                      )
+                    })}
                   </select>
                   {(newTouched.recipientUserId || newShowErrors) && newFormErrors.recipientUserId && (
                     <span className="mt-1 block text-xs text-rose-700">{newFormErrors.recipientUserId}</span>
                   )}
                 </label>
 
-                <label className="block text-sm">
-                  <span className="mb-1 block font-medium text-slate-800">Related workflow context</span>
-                  <select
-                    value={newValues.contextType}
-                    onChange={event =>
-                      setNewValues(current => ({
-                        ...current,
-                        contextType: event.target.value as NewConversationFormValues['contextType'],
-                      }))
-                    }
-                    className={field}
-                  >
-                    {CONVERSATION_CONTEXT_TYPES.map(context => (
-                      <option key={context} value={context}>
-                        {humanize(context)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <div className="block text-sm">
+                  <span className="mb-1 block font-medium text-slate-800">Bound workflow context</span>
+                  <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">
+                    {newValues.contextId
+                      ? `${humanize(newValues.contextType || 'BOOKING')} #${newValues.contextId}`
+                      : 'Automatically bound from selected authorized recipient'}
+                  </div>
+                  {(newTouched.recipientUserId || newShowErrors) && newFormErrors.contextId && (
+                    <span className="mt-1 block text-xs text-rose-700">{newFormErrors.contextId}</span>
+                  )}
+                </div>
 
                 <label className="block text-sm sm:col-span-2">
                   <span className="mb-1 block font-medium text-slate-800">Subject *</span>
@@ -404,13 +458,20 @@ export default function MessagingPanel({
 
           <div className="grid gap-6 lg:grid-cols-12">
             <section className={panel + ' space-y-4 p-5 lg:col-span-5'}>
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <h2 className="text-base font-semibold text-slate-900">Conversations</h2>
-                <span className="text-xs text-slate-500">
-                  {conversationsResult?.status === 'available'
-                    ? `${conversationsResult.data.totalElements} threads`
-                    : 'Pending API'}
-                </span>
+                <div className="flex items-center gap-2 text-xs text-slate-500">
+                  {unreadResult?.status === 'available' && unreadResult.data.unreadMessagesCount > 0 && (
+                    <span className="rounded-full bg-teal-700 px-2 py-0.5 font-semibold text-white">
+                      {unreadResult.data.unreadMessagesCount} unread
+                    </span>
+                  )}
+                  <span>
+                    {conversationsResult?.status === 'available'
+                      ? `${conversationsResult.data.totalElements} threads`
+                      : 'Pending API'}
+                  </span>
+                </div>
               </div>
 
               {conversations.length > 0 ? (

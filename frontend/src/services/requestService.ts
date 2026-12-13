@@ -2,21 +2,28 @@ import axios from 'axios'
 import { authorized } from '../context/authSession'
 import type {
   CollegeDepartmentOption,
+  CollegeScheduleResponseAction,
   CustomExposureRequest,
+  CustomRequestDecisionAction,
   CustomRequestFormValues,
+  CustomRequestScheduleFormValues,
   IndustryOption,
   ParticipationDecisionAction,
   ParticipationRequest,
   ParticipationRequestFormValues,
-  RequestDecisionAction,
   RequestFilterParams,
   RequestPage,
   RequestServiceResult,
 } from '../types/request'
-import { buildApiQuery, isServiceUnavailableError } from './serviceHelpers'
+import {
+  buildApiQuery,
+  isCollectionEndpointUnavailable,
+  isResourceEndpointUnavailable,
+  isServiceUnavailableError,
+} from './serviceHelpers'
 
 const PENDING_CUSTOM_REQUEST_API =
-  'College Custom Exposure Request backend endpoints are not available yet on origin/feature/backend. Submission and live status tracking remain disabled until Developer 1 implements them.'
+  'Custom exposure request endpoints are not yet available on the connected backend.'
 
 /**
  * Confirmed backend API: GET /api/v1/college/departments (CollegeController.java).
@@ -26,10 +33,14 @@ export async function fetchCollegeDepartmentsForRequests(): Promise<CollegeDepar
 }
 
 export async function listVerifiedIndustriesForCustomRequest(): Promise<RequestServiceResult<IndustryOption[]>> {
-  return {
-    status: 'unavailable',
-    reason:
-      'A college-accessible Verified Industries lookup endpoint is not available yet. Target industry selection is disabled until Developer 1 exposes it.',
+  try {
+    const data = await authorized<IndustryOption[]>('get', '/college/industries')
+    return { status: 'available', data }
+  } catch (failure) {
+    if (isCollectionEndpointUnavailable(failure)) {
+      return { status: 'unavailable', reason: PENDING_CUSTOM_REQUEST_API }
+    }
+    throw failure
   }
 }
 
@@ -114,23 +125,177 @@ export async function withdrawStudentParticipationRequest(
   }
 }
 
+function buildCollegeCustomRequestBody(values: CustomRequestFormValues, includeSubmitFlag: boolean) {
+  const payload: Record<string, unknown> = {
+    industryId: Number(values.industryId),
+    title: values.title.trim(),
+    exposureType: values.exposureType,
+    description: values.description.trim() || null,
+    departmentId: values.departmentId ? Number(values.departmentId) : null,
+    departmentName: values.departmentName.trim() || null,
+    participantCount: Number(values.participantCount),
+    preferredStartDate: values.preferredStartDate,
+    preferredEndDate: values.preferredEndDate,
+    learningObjectives: values.learningObjectives.trim(),
+    specialRequirements: values.specialRequirements.trim() || null,
+    additionalNotes: values.additionalNotes.trim() || null,
+  }
+  if (includeSubmitFlag) {
+    payload.submitImmediately = values.submitImmediately
+  }
+  return payload
+}
+
 export async function listCollegeCustomRequests(
   filters: RequestFilterParams,
 ): Promise<RequestServiceResult<RequestPage<CustomExposureRequest>>> {
-  void filters
-  return {
-    status: 'unavailable',
-    reason: PENDING_CUSTOM_REQUEST_API,
+  const query = buildApiQuery({
+    search: filters.search.trim(),
+    exposureType: filters.exposureType,
+    status: filters.status,
+    industryId: filters.industryId ? Number(filters.industryId) : undefined,
+    page: filters.page,
+    size: filters.size,
+  })
+  try {
+    const data = await authorized<RequestPage<CustomExposureRequest>>(
+      'get',
+      `/college/custom-requests${query}`,
+    )
+    return { status: 'available', data }
+  } catch (failure) {
+    if (isCollectionEndpointUnavailable(failure)) {
+      return { status: 'unavailable', reason: PENDING_CUSTOM_REQUEST_API }
+    }
+    throw failure
+  }
+}
+
+export async function getCollegeCustomRequest(
+  requestId: number,
+): Promise<RequestServiceResult<CustomExposureRequest>> {
+  try {
+    const data = await authorized<CustomExposureRequest>('get', `/college/custom-requests/${requestId}`)
+    return { status: 'available', data }
+  } catch (failure) {
+    if (isResourceEndpointUnavailable(failure)) {
+      return { status: 'unavailable', reason: PENDING_CUSTOM_REQUEST_API }
+    }
+    throw failure
   }
 }
 
 export async function submitCollegeCustomRequest(
   values: CustomRequestFormValues,
 ): Promise<RequestServiceResult<CustomExposureRequest>> {
-  void values
-  return {
-    status: 'unavailable',
-    reason: PENDING_CUSTOM_REQUEST_API,
+  try {
+    const data = await authorized<CustomExposureRequest>(
+      'post',
+      '/college/custom-requests',
+      buildCollegeCustomRequestBody(values, true),
+    )
+    return { status: 'available', data }
+  } catch (failure) {
+    if (isCollectionEndpointUnavailable(failure)) {
+      return { status: 'unavailable', reason: PENDING_CUSTOM_REQUEST_API }
+    }
+    throw failure
+  }
+}
+
+export async function updateCollegeCustomRequestDraft(
+  requestId: number,
+  values: CustomRequestFormValues,
+): Promise<RequestServiceResult<CustomExposureRequest>> {
+  try {
+    const data = await authorized<CustomExposureRequest>(
+      'put',
+      `/college/custom-requests/${requestId}`,
+      buildCollegeCustomRequestBody(values, false),
+    )
+    return { status: 'available', data }
+  } catch (failure) {
+    if (isResourceEndpointUnavailable(failure)) {
+      return { status: 'unavailable', reason: PENDING_CUSTOM_REQUEST_API }
+    }
+    throw failure
+  }
+}
+
+export async function submitCollegeCustomRequestDraft(
+  requestId: number,
+): Promise<RequestServiceResult<CustomExposureRequest>> {
+  try {
+    const data = await authorized<CustomExposureRequest>(
+      'post',
+      `/college/custom-requests/${requestId}/submit`,
+    )
+    return { status: 'available', data }
+  } catch (failure) {
+    if (isResourceEndpointUnavailable(failure)) {
+      return { status: 'unavailable', reason: PENDING_CUSTOM_REQUEST_API }
+    }
+    throw failure
+  }
+}
+
+export async function respondToCustomRequestSchedule(
+  requestId: number,
+  decision: CollegeScheduleResponseAction,
+  remarks?: string,
+): Promise<RequestServiceResult<CustomExposureRequest>> {
+  try {
+    const data = await authorized<CustomExposureRequest>(
+      'post',
+      `/college/custom-requests/${requestId}/respond-schedule`,
+      { decision, remarks: remarks?.trim() || null },
+    )
+    return { status: 'available', data }
+  } catch (failure) {
+    if (isResourceEndpointUnavailable(failure)) {
+      return { status: 'unavailable', reason: PENDING_CUSTOM_REQUEST_API }
+    }
+    throw failure
+  }
+}
+
+export async function cancelCollegeCustomRequest(
+  requestId: number,
+  reason?: string,
+): Promise<RequestServiceResult<CustomExposureRequest>> {
+  try {
+    const body = reason?.trim() ? { reason: reason.trim() } : undefined
+    const data = await authorized<CustomExposureRequest>(
+      'post',
+      `/college/custom-requests/${requestId}/cancel`,
+      body,
+    )
+    return { status: 'available', data }
+  } catch (failure) {
+    if (isResourceEndpointUnavailable(failure)) {
+      return { status: 'unavailable', reason: PENDING_CUSTOM_REQUEST_API }
+    }
+    throw failure
+  }
+}
+
+export async function withdrawCollegeCustomRequest(
+  requestId: number,
+  reason?: string,
+): Promise<RequestServiceResult<CustomExposureRequest>> {
+  try {
+    const body = reason?.trim() ? { reason: reason.trim() } : undefined
+    const data = await authorized<CustomExposureRequest>(
+      'post',
+      `/college/custom-requests/${requestId}/withdraw`,
+      body,
+    )
+    return { status: 'available', data }
+  } catch (failure) {
+    if (isResourceEndpointUnavailable(failure)) {
+      return { status: 'unavailable', reason: PENDING_CUSTOM_REQUEST_API }
+    }
+    throw failure
   }
 }
 
@@ -198,23 +363,181 @@ export async function decideParticipationRequest(
 export async function listIncomingCustomRequests(
   filters: RequestFilterParams,
 ): Promise<RequestServiceResult<RequestPage<CustomExposureRequest>>> {
-  void filters
-  return {
-    status: 'unavailable',
-    reason: PENDING_CUSTOM_REQUEST_API,
+  const query = buildApiQuery({
+    search: filters.search.trim(),
+    exposureType: filters.exposureType,
+    status: filters.status,
+    collegeId: filters.collegeId ? Number(filters.collegeId) : undefined,
+    page: filters.page,
+    size: filters.size,
+  })
+  try {
+    const data = await authorized<RequestPage<CustomExposureRequest>>(
+      'get',
+      `/industry/custom-requests${query}`,
+    )
+    return { status: 'available', data }
+  } catch (failure) {
+    if (isCollectionEndpointUnavailable(failure)) {
+      return { status: 'unavailable', reason: PENDING_CUSTOM_REQUEST_API }
+    }
+    throw failure
+  }
+}
+
+export async function getIncomingCustomRequest(
+  requestId: number,
+): Promise<RequestServiceResult<CustomExposureRequest>> {
+  try {
+    const data = await authorized<CustomExposureRequest>(
+      'get',
+      `/industry/custom-requests/${requestId}`,
+    )
+    return { status: 'available', data }
+  } catch (failure) {
+    if (isResourceEndpointUnavailable(failure)) {
+      return { status: 'unavailable', reason: PENDING_CUSTOM_REQUEST_API }
+    }
+    throw failure
   }
 }
 
 export async function decideCustomRequest(
   requestId: number,
-  action: RequestDecisionAction,
+  action: CustomRequestDecisionAction,
   remarks: string,
-): Promise<RequestServiceResult<void>> {
-  void requestId
-  void action
-  void remarks
-  return {
-    status: 'unavailable',
-    reason: 'Custom request approval actions remain disabled until Developer 1 implements the Industry Custom Request APIs.',
+): Promise<RequestServiceResult<CustomExposureRequest>> {
+  try {
+    const data = await authorized<CustomExposureRequest>(
+      'post',
+      `/industry/custom-requests/${requestId}/decision`,
+      { action, remarks: remarks.trim() || null },
+    )
+    return { status: 'available', data }
+  } catch (failure) {
+    if (isResourceEndpointUnavailable(failure)) {
+      return { status: 'unavailable', reason: PENDING_CUSTOM_REQUEST_API }
+    }
+    throw failure
+  }
+}
+
+export async function proposeCustomRequestSchedule(
+  requestId: number,
+  values: CustomRequestScheduleFormValues,
+): Promise<RequestServiceResult<CustomExposureRequest>> {
+  try {
+    const data = await authorized<CustomExposureRequest>(
+      'post',
+      `/industry/custom-requests/${requestId}/propose-schedule`,
+      {
+        startAt: values.startAt,
+        endAt: values.endAt,
+        deliveryMode: values.deliveryMode,
+        location: values.deliveryMode === 'REMOTE' ? values.location.trim() || null : values.location.trim(),
+        capacity: Number(values.capacity),
+        pricingType: values.pricingType,
+        price: values.pricingType === 'FREE' ? 0 : Number(values.price),
+        currency: (values.currency.trim() || 'INR').toUpperCase(),
+        notes: values.notes.trim() || null,
+      },
+    )
+    return { status: 'available', data }
+  } catch (failure) {
+    if (isResourceEndpointUnavailable(failure)) {
+      return { status: 'unavailable', reason: PENDING_CUSTOM_REQUEST_API }
+    }
+    throw failure
+  }
+}
+
+export async function confirmCustomRequestSchedule(
+  requestId: number,
+  values?: Partial<CustomRequestScheduleFormValues>,
+): Promise<RequestServiceResult<CustomExposureRequest>> {
+  try {
+    const payload = values
+      ? {
+          opportunityTitle: values.opportunityTitle?.trim() || null,
+          sessionTitle: values.sessionTitle?.trim() || null,
+          startAt: values.startAt || null,
+          endAt: values.endAt || null,
+          deliveryMode: values.deliveryMode || null,
+          location: values.location?.trim() || null,
+          capacity: values.capacity ? Number(values.capacity) : null,
+          pricingType: values.pricingType || null,
+          price: values.pricingType === 'FREE' ? 0 : values.price ? Number(values.price) : null,
+          currency: values.currency?.trim().toUpperCase() || null,
+          eligibilityCriteria: values.eligibilityCriteria?.trim() || null,
+          safetyNotes: values.safetyNotes?.trim() || null,
+        }
+      : {}
+    const data = await authorized<CustomExposureRequest>(
+      'post',
+      `/industry/custom-requests/${requestId}/schedule`,
+      payload,
+    )
+    if (
+      data.status === 'SCHEDULED' &&
+      (data.resultingOpportunityId == null || data.resultingSessionId == null)
+    ) {
+      try {
+        const refreshed = await getIncomingCustomRequest(requestId)
+        if (refreshed.status === 'available') {
+          return { status: 'available', data: refreshed.data }
+        }
+      } catch {
+        // Return the original confirmed response if detail refresh fails.
+      }
+    }
+    return { status: 'available', data }
+  } catch (failure) {
+    if (isResourceEndpointUnavailable(failure)) {
+      return { status: 'unavailable', reason: PENDING_CUSTOM_REQUEST_API }
+    }
+    throw failure
+  }
+}
+
+export async function listAdminCustomRequests(
+  filters: RequestFilterParams,
+): Promise<RequestServiceResult<RequestPage<CustomExposureRequest>>> {
+  const query = buildApiQuery({
+    search: filters.search.trim(),
+    exposureType: filters.exposureType,
+    status: filters.status,
+    industryId: filters.industryId ? Number(filters.industryId) : undefined,
+    collegeId: filters.collegeId ? Number(filters.collegeId) : undefined,
+    page: filters.page,
+    size: filters.size,
+  })
+  try {
+    const data = await authorized<RequestPage<CustomExposureRequest>>(
+      'get',
+      `/admin/custom-requests${query}`,
+    )
+    return { status: 'available', data }
+  } catch (failure) {
+    if (isCollectionEndpointUnavailable(failure)) {
+      return { status: 'unavailable', reason: PENDING_CUSTOM_REQUEST_API }
+    }
+    throw failure
+  }
+}
+
+export async function getAdminCustomRequest(
+  requestId: number,
+): Promise<RequestServiceResult<CustomExposureRequest>> {
+  try {
+    const data = await authorized<CustomExposureRequest>(
+      'get',
+      `/admin/custom-requests/${requestId}`,
+    )
+    return { status: 'available', data }
+  } catch (failure) {
+    if (isResourceEndpointUnavailable(failure)) {
+      return { status: 'unavailable', reason: PENDING_CUSTOM_REQUEST_API }
+    }
+    throw failure
   }
 }

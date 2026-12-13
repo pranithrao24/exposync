@@ -1,5 +1,5 @@
 import { lazy, useEffect, useState } from 'react'
-import type { ReactNode } from 'react'
+import type { FormEvent, ReactNode } from 'react'
 import {
   ArrowUpRight, Award, BadgeCheck, Bell, Briefcase, CalendarCheck, ChevronDown, ChevronRight,
   ClipboardCheck, FolderKanban, GraduationCap, LayoutDashboard, LogOut, Menu, MessageSquare,
@@ -28,10 +28,18 @@ import {
   getStudentOverview,
   getStudentProfile,
   resolveCollegeName,
+  submitSafetyConsent,
+  updateEmergencyContact,
   verifyStudentPortalAccess,
 } from '../../services/studentService'
+import { formatApiError } from '../../services/serviceHelpers'
 import type { Booking } from '../../types/booking'
 import type { Opportunity, OpportunitySession } from '../../types/opportunity'
+import {
+  DEFAULT_SAFETY_POLICY_VERSION,
+  validateEmergencyContactInput,
+  validateSafetyConsentInput,
+} from '../../types/student'
 import type {
   ServiceResult,
   StudentModuleKey,
@@ -282,6 +290,228 @@ function OverviewPanel({
   )
 }
 
+function ProfileInteractiveForms({
+  profile,
+  profileUnavailable,
+  persistedContactNotice,
+  persistedConsentNotice,
+  onContactSaved,
+  onConsentSaved,
+}: {
+  profile: StudentProfile | null
+  profileUnavailable: boolean
+  persistedContactNotice: { tone: 'ok' | 'error'; text: string } | null
+  persistedConsentNotice: { tone: 'ok' | 'error'; text: string } | null
+  onContactSaved: (message: string) => void
+  onConsentSaved: (message: string) => void
+}) {
+  const [contactName, setContactName] = useState(profile?.emergencyContact?.contactName ?? '')
+  const [relationship, setRelationship] = useState(profile?.emergencyContact?.relationship ?? '')
+  const [phone, setPhone] = useState(profile?.emergencyContact?.phone ?? '')
+  const [contactErrors, setContactErrors] = useState<{ contactName?: string; relationship?: string; phone?: string }>({})
+  const [contactErrorNotice, setContactErrorNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
+  const [savingContact, setSavingContact] = useState(false)
+
+  const [consentAccepted, setConsentAccepted] = useState(profile?.safetyConsent?.accepted ?? false)
+  const [consentErrorNotice, setConsentErrorNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
+  const [savingConsent, setSavingConsent] = useState(false)
+
+  const policyVersion = profile?.safetyConsent?.policyVersion || DEFAULT_SAFETY_POLICY_VERSION
+  const contactNotice = contactErrorNotice ?? persistedContactNotice
+  const consentNotice = consentErrorNotice ?? persistedConsentNotice
+
+  async function handleEmergencyContactSubmit(event: FormEvent) {
+    event.preventDefault()
+    const errs = validateEmergencyContactInput({ contactName, relationship, phone })
+    setContactErrors(errs)
+    if (Object.keys(errs).length > 0) return
+
+    setSavingContact(true)
+    setContactErrorNotice(null)
+    try {
+      const res = await updateEmergencyContact({ contactName, relationship, phone })
+      if (res.status === 'unavailable') {
+        setContactErrorNotice({ tone: 'error', text: res.reason })
+        return
+      }
+      onContactSaved('Emergency contact details saved.')
+    } catch (failure) {
+      setContactErrorNotice({ tone: 'error', text: formatApiError(failure, 'Unable to save emergency contact.') })
+    } finally {
+      setSavingContact(false)
+    }
+  }
+
+  async function handleSafetyConsentSubmit(event: FormEvent) {
+    event.preventDefault()
+    const policyErr = validateSafetyConsentInput(policyVersion)
+    if (policyErr) {
+      setConsentErrorNotice({ tone: 'error', text: policyErr })
+      return
+    }
+    setSavingConsent(true)
+    setConsentErrorNotice(null)
+    try {
+      const res = await submitSafetyConsent({ policyVersion, accepted: consentAccepted })
+      if (res.status === 'unavailable') {
+        setConsentErrorNotice({ tone: 'error', text: res.reason })
+        return
+      }
+      onConsentSaved(
+        res.data.accepted
+          ? `Safety consent accepted (${res.data.policyVersion}).`
+          : `Safety consent withdrawn (${res.data.policyVersion}).`,
+      )
+    } catch (failure) {
+      setConsentErrorNotice({ tone: 'error', text: formatApiError(failure, 'Unable to update safety consent.') })
+    } finally {
+      setSavingConsent(false)
+    }
+  }
+
+  return (
+    <>
+      <form
+        className={panel + ' space-y-4 p-6'}
+        onSubmit={e => void handleEmergencyContactSubmit(e)}
+      >
+        <div>
+          <h2 className="text-lg font-semibold">Emergency contact details</h2>
+          <p className="mt-1 text-sm text-slate-600">
+            Required before participating in on-site industrial visits, equipment sessions or training programs.
+          </p>
+        </div>
+        {contactNotice && (
+          <div
+            role={contactNotice.tone === 'error' ? 'alert' : 'status'}
+            className={`rounded-lg border p-3 text-sm ${
+              contactNotice.tone === 'error'
+                ? 'border-rose-200 bg-rose-50 text-rose-900'
+                : 'border-emerald-200 bg-emerald-50 text-emerald-900'
+            }`}
+          >
+            {contactNotice.text}
+          </div>
+        )}
+        <div className="grid gap-4 sm:grid-cols-3">
+          <label className="block text-sm font-medium">
+            Contact name
+            <input
+              className={field + ' mt-1 disabled:bg-slate-50 disabled:text-slate-500'}
+              name="contactName"
+              maxLength={120}
+              value={contactName}
+              onChange={e => setContactName(e.target.value)}
+              placeholder="Full name"
+              disabled={profileUnavailable || savingContact}
+            />
+            {contactErrors.contactName && (
+              <span className="mt-1 block text-xs text-rose-700">{contactErrors.contactName}</span>
+            )}
+          </label>
+          <label className="block text-sm font-medium">
+            Relationship
+            <input
+              className={field + ' mt-1 disabled:bg-slate-50 disabled:text-slate-500'}
+              name="relationship"
+              maxLength={80}
+              value={relationship}
+              onChange={e => setRelationship(e.target.value)}
+              placeholder="e.g. Parent, Guardian"
+              disabled={profileUnavailable || savingContact}
+            />
+            {contactErrors.relationship && (
+              <span className="mt-1 block text-xs text-rose-700">{contactErrors.relationship}</span>
+            )}
+          </label>
+          <label className="block text-sm font-medium">
+            Phone number
+            <input
+              className={field + ' mt-1 disabled:bg-slate-50 disabled:text-slate-500'}
+              name="phone"
+              type="tel"
+              maxLength={40}
+              value={phone}
+              onChange={e => setPhone(e.target.value)}
+              placeholder="+91 98765 43210"
+              disabled={profileUnavailable || savingContact}
+            />
+            {contactErrors.phone && (
+              <span className="mt-1 block text-xs text-rose-700">{contactErrors.phone}</span>
+            )}
+          </label>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="submit" className={button} disabled={profileUnavailable || savingContact}>
+            {savingContact ? 'Saving…' : 'Save emergency contact'}
+          </button>
+        </div>
+      </form>
+
+      <form
+        className={panel + ' space-y-4 p-6'}
+        onSubmit={e => void handleSafetyConsentSubmit(e)}
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold">Safety consent</h2>
+            <p className="mt-1 text-sm text-slate-600">
+              Acknowledge workplace safety guidelines and institutional exposure policies (Policy {policyVersion}).
+            </p>
+          </div>
+          {profile?.safetyConsent?.accepted
+            ? <Status value="VERIFIED" />
+            : <span className="inline-block rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
+              {profile?.safetyConsent ? 'Withdrawn' : 'Not accepted'}
+            </span>}
+        </div>
+        {consentNotice && (
+          <div
+            role={consentNotice.tone === 'error' ? 'alert' : 'status'}
+            className={`rounded-lg border p-3 text-sm ${
+              consentNotice.tone === 'error'
+                ? 'border-rose-200 bg-rose-50 text-rose-900'
+                : 'border-emerald-200 bg-emerald-50 text-emerald-900'
+            }`}
+          >
+            {consentNotice.text}
+          </div>
+        )}
+        <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
+          Participants must follow host industry safety rules, supervisor instructions and personal protective
+          requirements during industrial exposure activities.
+          {profile?.safetyConsent?.acceptedAt && (
+            <p className="mt-2 text-xs text-slate-600">
+              Accepted at (UTC): <strong>{profile.safetyConsent.acceptedAt}</strong>
+            </p>
+          )}
+        </div>
+        <label className="flex items-start gap-3 text-sm">
+          <input
+            type="checkbox"
+            className="mt-1"
+            checked={consentAccepted}
+            onChange={e => setConsentAccepted(e.target.checked)}
+            disabled={profileUnavailable || savingConsent}
+          />
+          <span className="text-slate-800">
+            I have read and agree to the ExpoSync industrial exposure safety guidelines ({policyVersion}).
+          </span>
+        </label>
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="submit" className={button} disabled={profileUnavailable || savingConsent}>
+            {savingConsent
+              ? 'Updating…'
+              : consentAccepted
+                ? 'Save safety consent'
+                : 'Record withdrawal / Save'}
+          </button>
+        </div>
+      </form>
+    </>
+  )
+}
+
 function ProfilePanel({
   account,
   result,
@@ -293,7 +523,23 @@ function ProfilePanel({
   const collegeValue = profile?.collegeName
     ?? result.data?.collegeName
     ?? (account.organizationId !== null ? `College #${account.organizationId}` : 'Unavailable')
-  const writeApiUnavailable = true
+  const profileUnavailable = result.data?.profile.status === 'unavailable'
+  const profileFormKey = `${profile?.studentId ?? 'none'}-${profile?.emergencyContact?.contactName ?? ''}-${profile?.emergencyContact?.phone ?? ''}-${profile?.safetyConsent?.accepted ?? ''}-${profile?.safetyConsent?.acceptedAt ?? ''}`
+
+  const [persistedContactNotice, setPersistedContactNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
+  const [persistedConsentNotice, setPersistedConsentNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
+
+  useEffect(() => {
+    if (!persistedContactNotice) return
+    const timer = window.setTimeout(() => setPersistedContactNotice(null), 5000)
+    return () => window.clearTimeout(timer)
+  }, [persistedContactNotice])
+
+  useEffect(() => {
+    if (!persistedConsentNotice) return
+    const timer = window.setTimeout(() => setPersistedConsentNotice(null), 5000)
+    return () => window.clearTimeout(timer)
+  }, [persistedConsentNotice])
 
   return (
     <Loading result={result}>
@@ -372,108 +618,21 @@ function ProfilePanel({
             </div>
           </section>
 
-          <form
-            className={panel + ' space-y-4 p-6'}
-            onSubmit={event => event.preventDefault()}
-          >
-            <div>
-              <h2 className="text-lg font-semibold">Emergency contact details</h2>
-              <p className="mt-1 text-sm text-slate-600">
-                Required before participating in on-site industrial visits, equipment sessions or training programs.
-              </p>
-            </div>
-            <div className="grid gap-4 sm:grid-cols-3">
-              <label className="block text-sm font-medium">
-                Contact name
-                <input
-                  className={field + ' mt-1 disabled:bg-slate-50 disabled:text-slate-500'}
-                  name="contactName"
-                  maxLength={120}
-                  defaultValue={profile?.emergencyContact?.contactName ?? ''}
-                  placeholder="Pending API"
-                  disabled={writeApiUnavailable}
-                />
-              </label>
-              <label className="block text-sm font-medium">
-                Relationship
-                <input
-                  className={field + ' mt-1 disabled:bg-slate-50 disabled:text-slate-500'}
-                  name="relationship"
-                  maxLength={80}
-                  defaultValue={profile?.emergencyContact?.relationship ?? ''}
-                  placeholder="Pending API"
-                  disabled={writeApiUnavailable}
-                />
-              </label>
-              <label className="block text-sm font-medium">
-                Phone number
-                <input
-                  className={field + ' mt-1 disabled:bg-slate-50 disabled:text-slate-500'}
-                  name="phone"
-                  type="tel"
-                  maxLength={40}
-                  defaultValue={profile?.emergencyContact?.phone ?? ''}
-                  placeholder="Pending API"
-                  disabled={writeApiUnavailable}
-                />
-              </label>
-            </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <button type="submit" className={button} disabled={writeApiUnavailable}>
-                Save emergency contact
-              </button>
-              {writeApiUnavailable && (
-                <span className="text-xs text-slate-600">
-                  Saving is disabled until the Student Emergency Contact endpoint is available.
-                </span>
-              )}
-            </div>
-          </form>
-
-          <form
-            className={panel + ' space-y-4 p-6'}
-            onSubmit={event => event.preventDefault()}
-          >
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-semibold">Safety consent</h2>
-                <p className="mt-1 text-sm text-slate-600">
-                  Acknowledge workplace safety guidelines and institutional exposure policies for booked sessions.
-                </p>
-              </div>
-              {profile?.safetyConsent?.accepted
-                ? <Status value="VERIFIED" />
-                : <span className="inline-block rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
-                  Status unavailable
-                </span>}
-            </div>
-            <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
-              Participants must follow host industry safety rules, supervisor instructions and personal protective
-              requirements during industrial exposure activities. Consent records are versioned per booking once enabled.
-            </div>
-            <label className="flex items-start gap-3 text-sm">
-              <input
-                type="checkbox"
-                className="mt-1"
-                checked={profile?.safetyConsent?.accepted ?? false}
-                onChange={() => {}}
-                disabled={writeApiUnavailable}
-              />
-              <span className={writeApiUnavailable ? 'text-slate-500' : 'text-slate-800'}>
-                I have read and agree to the ExpoSync industrial exposure safety guidelines.
-              </span>
-            </label>
-            <div className="flex flex-wrap items-center gap-3">
-              <button type="submit" className={button} disabled={writeApiUnavailable}>
-                Submit safety consent
-              </button>
-              {writeApiUnavailable && (
-                <span className="text-xs text-slate-600">
-                  Submission is disabled until the Student Safety Consent endpoint is available.
-                </span>
-              )}
-            </div>
-          </form>
+          <ProfileInteractiveForms
+            key={profileFormKey}
+            profile={profile}
+            profileUnavailable={profileUnavailable}
+            persistedContactNotice={persistedContactNotice}
+            persistedConsentNotice={persistedConsentNotice}
+            onContactSaved={message => {
+              setPersistedContactNotice({ tone: 'ok', text: message })
+              result.retry()
+            }}
+            onConsentSaved={message => {
+              setPersistedConsentNotice({ tone: 'ok', text: message })
+              result.retry()
+            }}
+          />
         </div>
       )}
     </Loading>
@@ -693,7 +852,7 @@ function StudentDashboardContent({ account }: { account: AuthAccount }) {
         <MessagingPanel
           portal="student"
           onOpenContext={contextType => {
-            if (contextType === 'PROJECT') navigate(`${root}/projects`)
+            if (contextType === 'PARTICIPATION_REQUEST') navigate(`${root}/requests`)
             else if (contextType === 'OPPORTUNITY') navigate(`${root}/opportunities`)
             else navigate(`${root}/bookings`)
           }}

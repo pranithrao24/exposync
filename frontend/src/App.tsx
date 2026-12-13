@@ -16,6 +16,7 @@ const FacultyInvitationPage = lazy(() => import('./pages/auth/FacultyInvitationP
 const IndustryInvitationPage = lazy(() => import('./pages/auth/IndustryInvitationPage'))
 const ApplicationPage = lazy(() => import('./pages/auth/ApplicationPage'))
 const CertificateVerificationPage = lazy(() => import('./pages/public/CertificateVerificationPage'))
+const SharedPassportPage = lazy(() => import('./pages/public/SharedPassportPage'))
 
 const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard'))
 const CollegeDashboard = lazy(() => import('./pages/college/CollegeDashboard'))
@@ -37,6 +38,7 @@ export default function App() {
             <Route path="/industry-invite" element={<IndustryInvitationPage />} />
             <Route path="/application" element={<ApplicationPage />} />
             <Route path="/verify-certificate" element={<CertificateVerificationPage />} />
+            <Route path="/shared-passport" element={<SharedPassportPage />} />
             <Route path="/portals/admin/*" element={<AdminDashboard />} />
             <Route path="/portals/college/*" element={<CollegeDashboard />} />
             <Route path="/portals/industry/*" element={<IndustryDashboard />} />

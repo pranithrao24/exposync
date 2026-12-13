@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, Building2, CalendarCheck, MapPin, ShieldAlert, ShieldCheck, Users } from 'lucide-react'
+import { ArrowLeft, Building2, CalendarCheck, MapPin, ShieldAlert, ShieldCheck, Star, Users } from 'lucide-react'
 import { Loading, Status, Table, button, panel, secondary } from '../../pages/admin/AdminComponents'
 import { dateTime, humanize } from '../../pages/admin/adminData'
 import {
   createCollegeBookingDraft,
   getPublishedOpportunityDetails,
 } from '../../services/opportunityService'
+import { getIndustryRatingSummary, listOpportunityReviews } from '../../services/reviewService'
 import { exposureTypeLabel } from '../../types/opportunity'
 import type { Opportunity, OpportunityDetails, OpportunitySession, ServiceResult } from '../../types/opportunity'
+import type { ReviewOverviewResponse, ReviewRatingSummary, ReviewServiceResult } from '../../types/review'
 
 export default function OpportunityDetailView({
   audience,
@@ -27,6 +29,24 @@ export default function OpportunityDetailView({
   const [retryCount, setRetryCount] = useState(0)
   const [actionMessage, setActionMessage] = useState('')
   const [busy, setBusy] = useState(false)
+  const [reviewsState, setReviewsState] = useState<{
+    reviews: ReviewServiceResult<ReviewOverviewResponse> | null
+    industrySummary: ReviewServiceResult<ReviewRatingSummary> | null
+  }>({ reviews: null, industrySummary: null })
+
+  useEffect(() => {
+    let active = true
+    Promise.all([
+      listOpportunityReviews(opportunity.id, 0, 5).catch(() => null),
+      getIndustryRatingSummary(opportunity.industryId).catch(() => null),
+    ]).then(([reviews, industrySummary]) => {
+      if (!active) return
+      setReviewsState({ reviews, industrySummary })
+    })
+    return () => {
+      active = false
+    }
+  }, [opportunity.id, opportunity.industryId])
 
   useEffect(() => {
     let active = true
@@ -232,6 +252,68 @@ export default function OpportunityDetailView({
           </Table>
         </Loading>
       </section>
+
+      {reviewsState.reviews?.status === 'available' && (
+        <section className={panel + ' space-y-4 p-6'}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="flex items-center gap-2 text-lg font-semibold">
+                <Star size={18} className="text-amber-600" aria-hidden="true" />
+                Verified participant reviews
+              </h3>
+              <p className="text-xs text-slate-600">
+                Feedback from verified participants who completed this exposure.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-4 text-xs text-slate-700">
+              <span>
+                Opportunity rating:{' '}
+                <strong>
+                  {reviewsState.reviews.data.summary.averageRating !== null
+                    ? `${reviewsState.reviews.data.summary.averageRating.toFixed(2)} / 5`
+                    : 'No ratings yet'}
+                </strong>{' '}
+                ({reviewsState.reviews.data.summary.totalReviews ?? 0})
+              </span>
+              {reviewsState.industrySummary?.status === 'available' && (
+                <span>
+                  Partner industry overall:{' '}
+                  <strong>
+                    {reviewsState.industrySummary.data.averageRating !== null
+                      ? `${reviewsState.industrySummary.data.averageRating.toFixed(2)} / 5`
+                      : 'No ratings yet'}
+                  </strong>{' '}
+                  ({reviewsState.industrySummary.data.totalReviews ?? 0})
+                </span>
+              )}
+            </div>
+          </div>
+
+          {reviewsState.reviews.data.page.items.length > 0 ? (
+            <ul className="space-y-3">
+              {reviewsState.reviews.data.page.items.map(review => (
+                <li key={review.id} className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold text-slate-900">
+                      {review.reviewerDisplayName} · {review.rating}/5
+                    </span>
+                    <span className="text-xs text-slate-500">{dateTime(review.createdAt)}</span>
+                  </div>
+                  <p className="mt-1 whitespace-pre-line text-slate-700">{review.comment}</p>
+                  {review.industryResponse && (
+                    <div className="mt-2 rounded border border-slate-200 bg-white p-2.5 text-xs text-slate-700">
+                      <span className="font-semibold text-slate-900">Industry response: </span>
+                      {review.industryResponse}
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-slate-600">No published reviews for this opportunity yet.</p>
+          )}
+        </section>
+      )}
     </div>
   )
 }

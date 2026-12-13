@@ -1,22 +1,54 @@
 import { Component, Suspense } from 'react'
 import type { ErrorInfo, ReactNode } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 
 type ErrorBoundaryProps = {
   children: ReactNode
   compact?: boolean
+  resetKey: string
 }
 
 type ErrorBoundaryState = {
   hasError: boolean
+  isChunkError: boolean
   attempt: number
+  lastResetKey: string
+}
+
+function isDynamicImportError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false
+  return /Failed to fetch dynamically imported module|Importing a module script failed|Loading chunk/i.test(
+    error.message,
+  )
 }
 
 class ChunkErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
-  state: ErrorBoundaryState = { hasError: false, attempt: 0 }
+  state: ErrorBoundaryState = {
+    hasError: false,
+    isChunkError: false,
+    attempt: 0,
+    lastResetKey: this.props.resetKey,
+  }
 
-  static getDerivedStateFromError(): Partial<ErrorBoundaryState> {
-    return { hasError: true }
+  static getDerivedStateFromProps(
+    props: ErrorBoundaryProps,
+    state: ErrorBoundaryState,
+  ): Partial<ErrorBoundaryState> | null {
+    if (props.resetKey !== state.lastResetKey) {
+      return {
+        hasError: false,
+        isChunkError: false,
+        lastResetKey: props.resetKey,
+      }
+    }
+    return null
+  }
+
+  static getDerivedStateFromError(error: Error): Partial<ErrorBoundaryState> {
+    return {
+      hasError: true,
+      isChunkError: isDynamicImportError(error),
+    }
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
@@ -25,7 +57,11 @@ class ChunkErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryStat
   }
 
   private retry = () => {
-    this.setState(prev => ({ hasError: false, attempt: prev.attempt + 1 }))
+    if (this.state.isChunkError) {
+      window.location.reload()
+      return
+    }
+    this.setState(prev => ({ hasError: false, isChunkError: false, attempt: prev.attempt + 1 }))
   }
 
   render() {
@@ -77,8 +113,9 @@ export function RouteLoadGuard({
   label?: string
   compact?: boolean
 }) {
+  const { pathname } = useLocation()
   return (
-    <ChunkErrorBoundary compact={compact}>
+    <ChunkErrorBoundary compact={compact} resetKey={pathname}>
       <Suspense
         fallback={
           <div

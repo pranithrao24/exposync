@@ -9,6 +9,9 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react(), tailwindcss()],
+    optimizeDeps: {
+      include: ['uqr'],
+    },
     server: {
       host: 'localhost',
       port: 5173,

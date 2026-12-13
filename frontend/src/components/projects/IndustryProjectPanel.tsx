@@ -1,6 +1,19 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { ArrowLeft, CheckCircle2, Plus, RotateCcw, ShieldAlert } from 'lucide-react'
+import {
+  Archive,
+  ArrowLeft,
+  CheckCircle2,
+  Download,
+  Edit3,
+  Plus,
+  RotateCcw,
+  Send,
+  ShieldAlert,
+  Trash2,
+  UserPlus,
+  XCircle,
+} from 'lucide-react'
 import {
   ActionDialog,
   Filters,
@@ -17,31 +30,49 @@ import {
 import type { Action } from '../../pages/admin/AdminComponents'
 import { dateTime, humanize } from '../../pages/admin/adminData'
 import {
+  addIndustryProjectMilestone,
+  assignIndustryProjectMentor,
+  assignIndustryProjectParticipant,
+  cancelIndustryProject,
+  closeIndustryProject,
   completeIndustryProject,
   createIndustryProject,
+  downloadIndustryProjectAttachment,
   fetchEligibleIndustryMentors,
+  getIndustryProject,
   listIndustryProjects,
+  publishIndustryProject,
+  removeIndustryProjectParticipant,
   reviewProjectSubmission,
+  updateIndustryProject,
 } from '../../services/projectService'
+import { formatApiError } from '../../services/serviceHelpers'
 import { EXPOSURE_TYPES, exposureTypeLabel } from '../../types/opportunity'
 import type { ExposureType } from '../../types/opportunity'
 import {
   DEFAULT_PROJECT_FORM,
   PROJECT_MODES,
   PROJECT_STATUSES,
+  canCompleteProject,
+  isProjectActiveExecution,
+  isProjectMutable,
+  validateMilestoneRequest,
   validateProjectForm,
+  validateSubmissionReviewForm,
 } from '../../types/project'
 import type {
   IndustryMentorOption,
+  MilestoneRequest,
   Project,
   ProjectFilterParams,
   ProjectFormValues,
   ProjectMode,
   ProjectPage,
   ProjectServiceResult,
+  SubmissionDecision,
 } from '../../types/project'
 
-type SubTab = 'directory' | 'create'
+type SubTab = 'directory' | 'create' | 'edit'
 
 const DEFAULT_FILTERS: ProjectFilterParams = {
   search: '',
@@ -53,7 +84,7 @@ const DEFAULT_FILTERS: ProjectFilterParams = {
   size: 10,
 }
 
-function PendingNotice({ message }: { message: string }) {
+function UnavailableNotice({ message }: { message: string }) {
   return (
     <div
       role="status"
@@ -63,6 +94,31 @@ function PendingNotice({ message }: { message: string }) {
       <p>{message}</p>
     </div>
   )
+}
+
+function toProjectFormValues(project: Project): ProjectFormValues {
+  return {
+    title: project.title,
+    description: project.description,
+    opportunityId: project.opportunityId ? String(project.opportunityId) : '',
+    exposureType: project.exposureType,
+    mode: project.mode,
+    teamName: project.teamName ?? '',
+    mentorUserId: project.mentorUserId ? String(project.mentorUserId) : '',
+    objectives: project.objectives,
+    requirements: project.requirements ?? '',
+    submissionInstructions: project.submissionInstructions ?? '',
+    capacity: String(project.capacity),
+    startDate: project.startDate,
+    deadline: project.deadline,
+    publish: project.status !== 'DRAFT',
+    milestones: project.milestones.map(m => ({
+      title: m.title,
+      description: m.description ?? '',
+      dueDate: m.dueDate ?? '',
+      sequenceNo: m.sequenceNo,
+    })),
+  }
 }
 
 function useIndustryProjectResources(
@@ -88,9 +144,9 @@ function useIndustryProjectResources(
           .catch(() => ({ items: [] as IndustryMentorOption[], error: true }))
         : Promise.resolve({ items: [] as IndustryMentorOption[], error: false }),
     ])
-      .then(([projects, mentorRes]) => {
+      .then(([projects, mentorResult]) => {
         if (!active) return
-        setData({ projects, mentors: mentorRes.items, mentorsError: mentorRes.error })
+        setData({ projects, mentors: mentorResult.items, mentorsError: mentorResult.error })
         setFailed(false)
       })
       .catch(() => {
@@ -111,286 +167,676 @@ function useIndustryProjectResources(
   }
 }
 
-function CreateProjectForm({
-  canManageProjects,
+function ProjectDetailView({
+  project,
   mentors,
-  mentorsError,
+  canManageProjects,
+  canReviewSubmissions,
   apiUnavailable,
-  onCreated,
-  onCancel,
+  onBack,
+  onEdit,
+  onUpdated,
 }: {
-  canManageProjects: boolean
+  project: Project
   mentors: IndustryMentorOption[]
-  mentorsError: boolean
+  canManageProjects: boolean
+  canReviewSubmissions: boolean
   apiUnavailable: boolean
-  onCreated: () => void
-  onCancel: () => void
+  onBack: () => void
+  onEdit: () => void
+  onUpdated: (updated: Project) => void
 }) {
-  const [values, setValues] = useState<ProjectFormValues>(DEFAULT_PROJECT_FORM)
-  const [touched, setTouched] = useState<Record<string, boolean>>({})
-  const [showErrors, setShowErrors] = useState(false)
-  const [validationNotice, setValidationNotice] = useState('')
-  const [submitError, setSubmitError] = useState('')
-  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
+  const [busyKey, setBusyKey] = useState<string | null>(null)
 
-  const errors = validateProjectForm(values, {
-    requireOpportunity: false,
-    requireMentor: mentors.length > 0,
+  // Mentor assignment state
+  const [mentorInput, setMentorInput] = useState(project.mentorUserId ? String(project.mentorUserId) : '')
+
+  // Add milestone form state
+  const [milestoneForm, setMilestoneForm] = useState<MilestoneRequest>({
+    title: '',
+    description: '',
+    dueDate: '',
+    sequenceNo: undefined,
   })
-  const hasErrors = Object.keys(errors).length > 0
-  const writeDisabled = !canManageProjects || apiUnavailable || busy
 
-  function setField<K extends keyof ProjectFormValues>(key: K, nextValue: ProjectFormValues[K]) {
-    setValues(prev => ({ ...prev, [key]: nextValue }))
-    setValidationNotice('')
-    setSubmitError('')
-  }
+  // Assign participant form state
+  const [participantStudentId, setParticipantStudentId] = useState('')
+  const [participantBookingId, setParticipantBookingId] = useState('')
+  const [participantTeamName, setParticipantTeamName] = useState(project.teamName ?? '')
 
-  function visibleError(key: keyof ProjectFormValues) {
-    return (showErrors || touched[key]) ? errors[key] : undefined
-  }
+  // Submission review state
+  const [activeSubmissionId, setActiveSubmissionId] = useState<number | null>(null)
+  const [reviewDecision, setReviewDecision] = useState<SubmissionDecision>('APPROVE')
+  const [reviewFeedback, setReviewFeedback] = useState('')
 
-  function validateNow() {
-    setShowErrors(true)
-    setSubmitError('')
-    if (hasErrors) {
-      setValidationNotice('Fix the highlighted project fields below.')
-    } else {
-      setValidationNotice(
-        apiUnavailable
-          ? 'All project fields are valid. Creation remains disabled until the Industry Project API is implemented.'
-          : 'All project fields are valid.',
-      )
+  // Lifecycle ActionDialog state
+  const [lifecycleAction, setLifecycleAction] = useState<{
+    kind: 'complete' | 'close' | 'cancel' | 'removeParticipant'
+    title: string
+    label: string
+    studentUserId?: number
+  } | null>(null)
+
+  const mutable = isProjectMutable(project.status)
+  const activeExecution = isProjectActiveExecution(project.status)
+
+  async function refreshProject() {
+    const fresh = await getIndustryProject(project.id)
+    if (fresh.status === 'available') {
+      onUpdated(fresh.data)
     }
   }
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setShowErrors(true)
-    setValidationNotice('')
-    setSubmitError('')
-    if (hasErrors || writeDisabled) return
-
-    setBusy(true)
+  async function handlePublish() {
+    setBusyKey('publish')
+    setNotice(null)
     try {
-      const response = await createIndustryProject(values)
-      if (response.status === 'unavailable') {
-        setSubmitError(response.reason)
+      const result = await publishIndustryProject(project.id)
+      if (result.status === 'unavailable') {
+        setNotice({ tone: 'error', text: result.reason })
         return
       }
-      onCreated()
-    } catch {
-      setSubmitError('Project could not be created. Please review the form and try again.')
+      onUpdated(result.data)
+      setNotice({ tone: 'ok', text: 'Project published and moved to ACTIVE.' })
+    } catch (failure) {
+      setNotice({ tone: 'error', text: formatApiError(failure, 'Unable to publish project.') })
     } finally {
-      setBusy(false)
+      setBusyKey(null)
     }
   }
 
+  async function handleAssignMentor(event: FormEvent) {
+    event.preventDefault()
+    const mentorId = Number(mentorInput)
+    if (!Number.isInteger(mentorId) || mentorId < 1) {
+      setNotice({ tone: 'error', text: 'Select or enter a valid mentor user ID.' })
+      return
+    }
+    setBusyKey('mentor')
+    setNotice(null)
+    try {
+      const result = await assignIndustryProjectMentor(project.id, mentorId)
+      if (result.status === 'unavailable') {
+        setNotice({ tone: 'error', text: result.reason })
+        return
+      }
+      onUpdated(result.data)
+      setNotice({ tone: 'ok', text: 'Project mentor assignment updated.' })
+    } catch (failure) {
+      setNotice({ tone: 'error', text: formatApiError(failure, 'Unable to assign mentor.') })
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  async function handleAddMilestone(event: FormEvent) {
+    event.preventDefault()
+    const err = validateMilestoneRequest(milestoneForm, project.startDate, project.deadline)
+    if (err) {
+      setNotice({ tone: 'error', text: err })
+      return
+    }
+    setBusyKey('milestone')
+    setNotice(null)
+    try {
+      const result = await addIndustryProjectMilestone(project.id, milestoneForm)
+      if (result.status === 'unavailable') {
+        setNotice({ tone: 'error', text: result.reason })
+        return
+      }
+      setMilestoneForm({ title: '', description: '', dueDate: '', sequenceNo: undefined })
+      await refreshProject()
+      setNotice({ tone: 'ok', text: `Milestone "${result.data.title}" added.` })
+    } catch (failure) {
+      setNotice({ tone: 'error', text: formatApiError(failure, 'Unable to add milestone.') })
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  async function handleAssignParticipant(event: FormEvent) {
+    event.preventDefault()
+    const studentId = Number(participantStudentId)
+    if (!Number.isInteger(studentId) || studentId < 1) {
+      setNotice({ tone: 'error', text: 'Enter a valid student user ID.' })
+      return
+    }
+    const bookingId = participantBookingId.trim() ? Number(participantBookingId.trim()) : null
+    if (bookingId !== null && (!Number.isInteger(bookingId) || bookingId < 1)) {
+      setNotice({ tone: 'error', text: 'Booking ID must be a positive number.' })
+      return
+    }
+    setBusyKey('participant')
+    setNotice(null)
+    try {
+      const result = await assignIndustryProjectParticipant(project.id, {
+        studentUserId: studentId,
+        bookingId,
+        teamName: participantTeamName,
+      })
+      if (result.status === 'unavailable') {
+        setNotice({ tone: 'error', text: result.reason })
+        return
+      }
+      setParticipantStudentId('')
+      setParticipantBookingId('')
+      onUpdated(result.data)
+      setNotice({ tone: 'ok', text: 'Participant assigned to project.' })
+    } catch (failure) {
+      setNotice({ tone: 'error', text: formatApiError(failure, 'Unable to assign participant.') })
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  async function handleReviewSubmit(event: FormEvent, submissionId: number) {
+    event.preventDefault()
+    const err = validateSubmissionReviewForm(reviewDecision, reviewFeedback)
+    if (err) {
+      setNotice({ tone: 'error', text: err })
+      return
+    }
+    setBusyKey(`review-${submissionId}`)
+    setNotice(null)
+    try {
+      const result = await reviewProjectSubmission(project.id, submissionId, reviewDecision, reviewFeedback)
+      if (result.status === 'unavailable') {
+        setNotice({ tone: 'error', text: result.reason })
+        return
+      }
+      setActiveSubmissionId(null)
+      setReviewFeedback('')
+      await refreshProject()
+      setNotice({ tone: 'ok', text: 'Submission review recorded.' })
+    } catch (failure) {
+      setNotice({ tone: 'error', text: formatApiError(failure, 'Unable to review submission.') })
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  async function handleDownloadAttachment(submissionId: number, fileName: string) {
+    setBusyKey(`download-${submissionId}`)
+    setNotice(null)
+    try {
+      await downloadIndustryProjectAttachment(project.id, submissionId, fileName)
+    } catch (failure) {
+      setNotice({ tone: 'error', text: formatApiError(failure, 'Unable to download attachment.') })
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  const dialogAction: Action | null = lifecycleAction
+    ? {
+        title: lifecycleAction.title,
+        description: `Provide a reason or note for ${lifecycleAction.title.toLowerCase()}.`,
+        run: async reason => {
+          if (lifecycleAction.kind === 'complete') {
+            const res = await completeIndustryProject(project.id, reason)
+            if (res.status === 'unavailable') throw new Error(res.reason)
+            onUpdated(res.data)
+            setNotice({ tone: 'ok', text: 'Project marked COMPLETED.' })
+          } else if (lifecycleAction.kind === 'close') {
+            const res = await closeIndustryProject(project.id, reason)
+            if (res.status === 'unavailable') throw new Error(res.reason)
+            onUpdated(res.data)
+            setNotice({ tone: 'ok', text: 'Project archived.' })
+          } else if (lifecycleAction.kind === 'cancel') {
+            if (!reason || reason.trim().length < 3) {
+              throw new Error('Provide a cancellation reason of at least 3 characters.')
+            }
+            const res = await cancelIndustryProject(project.id, reason)
+            if (res.status === 'unavailable') throw new Error(res.reason)
+            onUpdated(res.data)
+            setNotice({ tone: 'ok', text: 'Project cancelled.' })
+          } else if (lifecycleAction.kind === 'removeParticipant' && lifecycleAction.studentUserId) {
+            const res = await removeIndustryProjectParticipant(
+              project.id,
+              lifecycleAction.studentUserId,
+              reason,
+            )
+            if (res.status === 'unavailable') throw new Error(res.reason)
+            onUpdated(res.data)
+            setNotice({ tone: 'ok', text: 'Participant removed from project.' })
+          }
+        },
+      }
+    : null
+
   return (
-    <div className="max-w-4xl space-y-5">
-      {apiUnavailable && (
-        <PendingNotice message="Project creation is disabled until Developer 1 implements the Industry Project APIs. Mentor selection uses confirmed active Industry staff when available." />
-      )}
-
-      <form className={panel + ' space-y-5 p-6'} onSubmit={event => void handleSubmit(event)} noValidate>
-        <h3 className="text-lg font-semibold">Create industry project</h3>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block text-sm font-medium sm:col-span-2">
-            Project title
-            <input
-              className={field + ' mt-1'}
-              maxLength={160}
-              value={values.title}
-              onChange={event => setField('title', event.target.value)}
-              onBlur={() => setTouched(prev => ({ ...prev, title: true }))}
-              disabled={!canManageProjects || busy}
-              aria-invalid={Boolean(visibleError('title'))}
-              placeholder="e.g. Industrial IoT Telemetry Prototype"
-            />
-            {visibleError('title') && (
-              <span role="alert" className="mt-1 block text-xs text-rose-800">{visibleError('title')}</span>
-            )}
-          </label>
-
-          <label className="block text-sm font-medium">
-            Exposure type
-            <select
-              className={field + ' mt-1'}
-              value={values.exposureType}
-              onChange={event => setField('exposureType', event.target.value as ExposureType)}
-              disabled={!canManageProjects || busy}
-            >
-              {EXPOSURE_TYPES.map(item => (
-                <option key={item.value} value={item.value}>{item.label}</option>
-              ))}
-            </select>
-          </label>
-
-          <label className="block text-sm font-medium">
-            Project mode
-            <select
-              className={field + ' mt-1'}
-              value={values.mode}
-              onChange={event => setField('mode', event.target.value as ProjectMode)}
-              disabled={!canManageProjects || busy}
-            >
-              {PROJECT_MODES.map(mode => (
-                <option key={mode} value={mode}>{humanize(mode)}</option>
-              ))}
-            </select>
-          </label>
-
-          {values.mode === 'TEAM' && (
-            <label className="block text-sm font-medium sm:col-span-2">
-              Team / group label
-              <input
-                className={field + ' mt-1'}
-                maxLength={120}
-                value={values.teamName}
-                onChange={event => setField('teamName', event.target.value)}
-                onBlur={() => setTouched(prev => ({ ...prev, teamName: true }))}
-                disabled={!canManageProjects || busy}
-                aria-invalid={Boolean(visibleError('teamName'))}
-                placeholder="e.g. Cohort Team A"
-              />
-              {visibleError('teamName') && (
-                <span role="alert" className="mt-1 block text-xs text-rose-800">{visibleError('teamName')}</span>
-              )}
-            </label>
-          )}
-
-          <label className="block text-sm font-medium sm:col-span-2">
-            Assigned industry mentor
-            <select
-              className={field + ' mt-1'}
-              value={values.mentorUserId}
-              onChange={event => setField('mentorUserId', event.target.value)}
-              onBlur={() => setTouched(prev => ({ ...prev, mentorUserId: true }))}
-              disabled={!canManageProjects || mentors.length === 0 || busy}
-              aria-invalid={Boolean(visibleError('mentorUserId'))}
-            >
-              <option value="">
-                {mentors.length
-                  ? 'Select active mentor or supervisor'
-                  : mentorsError
-                    ? 'Could not load active staff directory'
-                    : 'No active mentors loaded (invite mentors under Supervisors & Mentors)'}
-              </option>
-              {mentors.map(m => (
-                <option key={m.userId} value={m.userId}>
-                  {m.name} ({humanize(m.role)} · {m.email})
-                </option>
-              ))}
-            </select>
-            {visibleError('mentorUserId') && (
-              <span role="alert" className="mt-1 block text-xs text-rose-800">{visibleError('mentorUserId')}</span>
-            )}
-          </label>
-
-          <label className="block text-sm font-medium">
-            Start date
-            <input
-              type="date"
-              className={field + ' mt-1'}
-              value={values.startDate}
-              onChange={event => setField('startDate', event.target.value)}
-              onBlur={() => setTouched(prev => ({ ...prev, startDate: true }))}
-              disabled={!canManageProjects || busy}
-              aria-invalid={Boolean(visibleError('startDate'))}
-            />
-            {visibleError('startDate') && (
-              <span role="alert" className="mt-1 block text-xs text-rose-800">{visibleError('startDate')}</span>
-            )}
-          </label>
-
-          <label className="block text-sm font-medium">
-            Deadline
-            <input
-              type="date"
-              className={field + ' mt-1'}
-              value={values.deadline}
-              onChange={event => setField('deadline', event.target.value)}
-              onBlur={() => setTouched(prev => ({ ...prev, deadline: true }))}
-              disabled={!canManageProjects || busy}
-              aria-invalid={Boolean(visibleError('deadline'))}
-            />
-            {visibleError('deadline') && (
-              <span role="alert" className="mt-1 block text-xs text-rose-800">{visibleError('deadline')}</span>
-            )}
-          </label>
-
-          <label className="block text-sm font-medium sm:col-span-2">
-            Description
-            <textarea
-              className={field + ' mt-1'}
-              rows={3}
-              maxLength={2000}
-              value={values.description}
-              onChange={event => setField('description', event.target.value)}
-              onBlur={() => setTouched(prev => ({ ...prev, description: true }))}
-              disabled={!canManageProjects || busy}
-              aria-invalid={Boolean(visibleError('description'))}
-              placeholder="Project scope, deliverables, and collaboration expectations."
-            />
-            {visibleError('description') && (
-              <span role="alert" className="mt-1 block text-xs text-rose-800">{visibleError('description')}</span>
-            )}
-          </label>
-
-          <label className="block text-sm font-medium sm:col-span-2">
-            Learning objectives
-            <textarea
-              className={field + ' mt-1'}
-              rows={2}
-              maxLength={1500}
-              value={values.objectives}
-              onChange={event => setField('objectives', event.target.value)}
-              onBlur={() => setTouched(prev => ({ ...prev, objectives: true }))}
-              disabled={!canManageProjects || busy}
-              aria-invalid={Boolean(visibleError('objectives'))}
-              placeholder="Technical and practical outcomes students should achieve."
-            />
-            {visibleError('objectives') && (
-              <span role="alert" className="mt-1 block text-xs text-rose-800">{visibleError('objectives')}</span>
-            )}
-          </label>
-
-          <label className="block text-sm font-medium sm:col-span-2">
-            Project requirements & submission instructions (optional)
-            <textarea
-              className={field + ' mt-1'}
-              rows={2}
-              maxLength={1500}
-              value={values.requirements}
-              onChange={event => setField('requirements', event.target.value)}
-              disabled={!canManageProjects || busy}
-              placeholder="Deliverable format, safety rules, or milestone schedule."
-            />
-          </label>
-        </div>
-
-        {validationNotice && (
-          <p role="status" className={`text-sm ${hasErrors ? 'text-rose-800' : 'text-teal-800'}`}>
-            {validationNotice}
-          </p>
-        )}
-        {submitError && <p role="alert" className="text-sm text-rose-800">{submitError}</p>}
-
-        <div className="flex flex-wrap gap-3">
-          <button type="submit" className={button} disabled={writeDisabled}>
-            {busy ? 'Creating…' : 'Create project'}
-          </button>
-          {canManageProjects && (
-            <button type="button" className={secondary} onClick={validateNow} disabled={busy}>
-              Validate fields
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <button type="button" className={secondary} onClick={onBack}>
+          <ArrowLeft size={16} /> Back to projects
+        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Status value={project.status} />
+          {canManageProjects && mutable && (
+            <button type="button" className={secondary} onClick={onEdit} disabled={apiUnavailable}>
+              <Edit3 size={15} /> Edit project
             </button>
           )}
-          <button type="button" className={secondary} onClick={onCancel} disabled={busy}>
-            Back to directory
-          </button>
+          {canManageProjects && project.status === 'DRAFT' && (
+            <button
+              type="button"
+              className={button}
+              disabled={apiUnavailable || busyKey === 'publish'}
+              onClick={() => void handlePublish()}
+            >
+              <Send size={15} /> {busyKey === 'publish' ? 'Publishing…' : 'Publish'}
+            </button>
+          )}
+          {canManageProjects && canCompleteProject(project) && (
+            <button
+              type="button"
+              className={button}
+              disabled={apiUnavailable || busyKey !== null}
+              onClick={() =>
+                setLifecycleAction({
+                  kind: 'complete',
+                  title: 'Complete project',
+                  label: 'Mark completed',
+                })
+              }
+            >
+              <CheckCircle2 size={15} /> Complete
+            </button>
+          )}
+          {canManageProjects && mutable && (
+            <button
+              type="button"
+              className="inline-flex items-center gap-2 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-800 hover:bg-rose-100 disabled:opacity-60"
+              disabled={apiUnavailable || busyKey !== null}
+              onClick={() =>
+                setLifecycleAction({
+                  kind: 'cancel',
+                  title: 'Cancel project',
+                  label: 'Cancel project',
+                })
+              }
+            >
+              <XCircle size={15} /> Cancel
+            </button>
+          )}
+          {canManageProjects && project.status !== 'ARCHIVED' && project.status !== 'CANCELLED' && (
+            <button
+              type="button"
+              className={secondary}
+              disabled={apiUnavailable || busyKey !== null}
+              onClick={() =>
+                setLifecycleAction({
+                  kind: 'close',
+                  title: 'Archive project',
+                  label: 'Archive project',
+                })
+              }
+            >
+              <Archive size={15} /> Archive
+            </button>
+          )}
         </div>
-      </form>
+      </div>
+
+      {notice && (
+        <div
+          role={notice.tone === 'error' ? 'alert' : 'status'}
+          className={`rounded-xl border p-4 text-sm ${
+            notice.tone === 'error'
+              ? 'border-rose-200 bg-rose-50 text-rose-900'
+              : 'border-emerald-200 bg-emerald-50 text-emerald-900'
+          }`}
+        >
+          {notice.text}
+        </div>
+      )}
+
+      <section className={panel + ' p-6'}>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="text-xs font-semibold tracking-wider text-teal-800 uppercase">
+              {exposureTypeLabel(project.exposureType)} · {humanize(project.mode)}
+              {project.teamName ? ` · ${project.teamName}` : ''}
+            </p>
+            <h2 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">{project.title}</h2>
+            <p className="mt-1 text-sm text-slate-600">
+              {project.opportunityTitle ? `Opportunity: ${project.opportunityTitle}` : 'Independent Industry Project'}
+            </p>
+          </div>
+          <div className="text-right text-sm text-slate-600">
+            <p>
+              Capacity: <strong className="text-slate-900">{project.enrolledCount}/{project.capacity}</strong>
+            </p>
+            <p className="mt-1">
+              Progress: <strong className="text-slate-900">{project.progressPercent}%</strong>
+            </p>
+          </div>
+        </div>
+
+        <p className="mt-4 text-sm leading-6 text-slate-700">{project.description}</p>
+
+        <dl className="mt-5 grid gap-4 border-t border-slate-100 pt-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+          <div>
+            <dt className="text-slate-500">Timeline</dt>
+            <dd className="mt-0.5 font-medium text-slate-900">{project.startDate} to {project.deadline}</dd>
+          </div>
+          <div>
+            <dt className="text-slate-500">Assigned Mentor</dt>
+            <dd className="mt-0.5 font-medium text-slate-900">{project.mentorName ?? 'Not assigned'}</dd>
+          </div>
+          <div>
+            <dt className="text-slate-500">Participants</dt>
+            <dd className="mt-0.5 font-medium text-slate-900">{project.participants.length} active</dd>
+          </div>
+          <div>
+            <dt className="text-slate-500">Last Updated</dt>
+            <dd className="mt-0.5 font-medium text-slate-900">{dateTime(project.updatedAt)}</dd>
+          </div>
+        </dl>
+
+        <div className="mt-5 grid gap-4 border-t border-slate-100 pt-4 text-sm md:grid-cols-2">
+          <div>
+            <h3 className="font-semibold text-slate-900">Objectives</h3>
+            <p className="mt-1 whitespace-pre-line text-slate-700">{project.objectives}</p>
+          </div>
+          <div>
+            <h3 className="font-semibold text-slate-900">Requirements & Submission Instructions</h3>
+            <p className="mt-1 text-slate-700">{project.requirements || 'No prerequisites specified.'}</p>
+            {project.submissionInstructions && (
+              <p className="mt-2 text-slate-600">{project.submissionInstructions}</p>
+            )}
+          </div>
+        </div>
+
+        {canManageProjects && mutable && (
+          <form onSubmit={handleAssignMentor} className="mt-5 flex flex-wrap items-end gap-3 border-t border-slate-100 pt-4">
+            <label className="text-sm font-medium text-slate-700">
+              Assign or change mentor
+              {mentors.length > 0 ? (
+                <select
+                  className={field + ' mt-1 min-w-60'}
+                  value={mentorInput}
+                  onChange={e => setMentorInput(e.target.value)}
+                >
+                  <option value="">Select mentor…</option>
+                  {mentors.map(m => (
+                    <option key={m.userId} value={m.userId}>
+                      {m.name} ({humanize(m.role)})
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  type="number"
+                  min={1}
+                  className={field + ' mt-1 w-48'}
+                  placeholder="Mentor user ID"
+                  value={mentorInput}
+                  onChange={e => setMentorInput(e.target.value)}
+                />
+              )}
+            </label>
+            <button type="submit" className={secondary} disabled={apiUnavailable || busyKey === 'mentor'}>
+              {busyKey === 'mentor' ? 'Assigning…' : 'Update mentor'}
+            </button>
+          </form>
+        )}
+      </section>
+
+      <div className="grid gap-6 xl:grid-cols-2">
+        <section className={panel + ' p-5'}>
+          <h3 className="text-lg font-semibold text-slate-900">
+            Milestones ({project.milestones.length})
+          </h3>
+          {project.milestones.length === 0 ? (
+            <p className="mt-3 text-sm text-slate-500">No milestones defined for this project.</p>
+          ) : (
+            <ul className="mt-3 space-y-3">
+              {project.milestones.map(m => (
+                <li key={m.id} className="rounded-lg border border-slate-200 p-3 text-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-semibold text-slate-900">
+                      #{m.sequenceNo} {m.title}
+                    </p>
+                    <Status value={m.status} />
+                  </div>
+                  {m.description && <p className="mt-1 text-slate-600">{m.description}</p>}
+                  {m.dueDate && <p className="mt-1 text-xs text-slate-500">Due: {m.dueDate}</p>}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {canManageProjects && mutable && (
+            <form onSubmit={handleAddMilestone} className="mt-4 space-y-3 border-t border-slate-100 pt-4">
+              <h4 className="text-sm font-semibold text-slate-800">Add milestone</h4>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <input
+                  className={field}
+                  placeholder="Milestone title (3–160 chars)"
+                  value={milestoneForm.title}
+                  onChange={e => setMilestoneForm(prev => ({ ...prev, title: e.target.value }))}
+                />
+                <input
+                  type="date"
+                  className={field}
+                  value={milestoneForm.dueDate}
+                  onChange={e => setMilestoneForm(prev => ({ ...prev, dueDate: e.target.value }))}
+                />
+              </div>
+              <input
+                className={field}
+                placeholder="Optional description"
+                value={milestoneForm.description}
+                onChange={e => setMilestoneForm(prev => ({ ...prev, description: e.target.value }))}
+              />
+              <button type="submit" className={secondary} disabled={apiUnavailable || busyKey === 'milestone'}>
+                <Plus size={15} /> {busyKey === 'milestone' ? 'Adding…' : 'Add milestone'}
+              </button>
+            </form>
+          )}
+        </section>
+
+        <section className={panel + ' p-5'}>
+          <h3 className="text-lg font-semibold text-slate-900">
+            Participants ({project.participants.length})
+          </h3>
+          {project.participants.length === 0 ? (
+            <p className="mt-3 text-sm text-slate-500">No active participants enrolled yet.</p>
+          ) : (
+            <ul className="mt-3 space-y-3">
+              {project.participants.map(p => (
+                <li key={p.userId} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 p-3 text-sm">
+                  <div>
+                    <p className="font-semibold text-slate-900">{p.name}</p>
+                    <p className="text-xs text-slate-600">
+                      {p.collegeName}
+                      {p.departmentName ? ` · ${p.departmentName}` : ''}
+                      {p.rollNumber ? ` · ${p.rollNumber}` : ''}
+                      {p.teamName ? ` · Team: ${p.teamName}` : ''}
+                    </p>
+                  </div>
+                  {canManageProjects && activeExecution && (
+                    <button
+                      type="button"
+                      className="inline-flex items-center gap-1 rounded-lg border border-rose-200 px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+                      onClick={() =>
+                        setLifecycleAction({
+                          kind: 'removeParticipant',
+                          title: `Remove ${p.name}`,
+                          label: 'Remove participant',
+                          studentUserId: p.userId,
+                        })
+                      }
+                    >
+                      <Trash2 size={13} /> Remove
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {canManageProjects && activeExecution && (
+            <form onSubmit={handleAssignParticipant} className="mt-4 space-y-3 border-t border-slate-100 pt-4">
+              <h4 className="text-sm font-semibold text-slate-800">Assign participant</h4>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <input
+                  type="number"
+                  min={1}
+                  className={field}
+                  placeholder="Student user ID"
+                  value={participantStudentId}
+                  onChange={e => setParticipantStudentId(e.target.value)}
+                />
+                <input
+                  type="number"
+                  min={1}
+                  className={field}
+                  placeholder="Booking ID (optional)"
+                  value={participantBookingId}
+                  onChange={e => setParticipantBookingId(e.target.value)}
+                />
+                <input
+                  className={field}
+                  placeholder="Team name (optional)"
+                  value={participantTeamName}
+                  onChange={e => setParticipantTeamName(e.target.value)}
+                />
+              </div>
+              <button type="submit" className={secondary} disabled={apiUnavailable || busyKey === 'participant'}>
+                <UserPlus size={15} /> {busyKey === 'participant' ? 'Assigning…' : 'Assign student'}
+              </button>
+            </form>
+          )}
+        </section>
+      </div>
+
+      <section className={panel + ' p-5'}>
+        <h3 className="text-lg font-semibold text-slate-900">
+          Submissions & Mentor Review ({project.submissions.length})
+        </h3>
+        {project.submissions.length === 0 ? (
+          <p className="mt-3 text-sm text-slate-500">No student deliverable submissions yet.</p>
+        ) : (
+          <div className="mt-4 space-y-4">
+            {project.submissions.map(sub => (
+              <div key={sub.id} className="rounded-xl border border-slate-200 p-4 text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="font-semibold text-slate-900">
+                      {sub.submittedByName} · Revision #{sub.revision}
+                      {sub.milestoneTitle ? ` · ${sub.milestoneTitle}` : ''}
+                    </p>
+                    <p className="text-xs text-slate-500">Submitted {dateTime(sub.submittedAt)}</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Status value={sub.status} />
+                    {sub.reportFileName && (
+                      <button
+                        type="button"
+                        className={secondary}
+                        disabled={busyKey === `download-${sub.id}`}
+                        onClick={() => void handleDownloadAttachment(sub.id, sub.reportFileName ?? 'attachment')}
+                      >
+                        <Download size={14} /> {sub.reportFileName}
+                      </button>
+                    )}
+                  </div>
+                </div>
+                {sub.textContent && <p className="mt-3 whitespace-pre-line text-slate-700">{sub.textContent}</p>}
+                <div className="mt-2 flex flex-wrap gap-4 text-xs">
+                  {sub.repositoryUrl && (
+                    <a href={sub.repositoryUrl} target="_blank" rel="noopener noreferrer" className="text-teal-800 underline">
+                      Repository link
+                    </a>
+                  )}
+                  {sub.demonstrationUrl && (
+                    <a href={sub.demonstrationUrl} target="_blank" rel="noopener noreferrer" className="text-teal-800 underline">
+                      Demonstration link
+                    </a>
+                  )}
+                </div>
+                {sub.notes && <p className="mt-2 text-xs text-slate-500">Notes: {sub.notes}</p>}
+
+                {sub.feedback.length > 0 && (
+                  <ul className="mt-3 space-y-2 border-t border-slate-100 pt-3">
+                    {sub.feedback.map(fb => (
+                      <li key={fb.id} className="rounded-lg bg-slate-50 p-2.5 text-xs">
+                        <span className="font-semibold text-slate-900">{fb.authorName}</span>{' '}
+                        <span className="text-slate-500">({humanize(fb.authorRole)}) · {dateTime(fb.createdAt)}</span>
+                        <p className="mt-1 text-slate-700">{fb.comment}</p>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                {canReviewSubmissions && activeExecution && sub.status !== 'APPROVED' && (
+                  <div className="mt-3 border-t border-slate-100 pt-3">
+                    {activeSubmissionId === sub.id ? (
+                      <form onSubmit={e => void handleReviewSubmit(e, sub.id)} className="space-y-3">
+                        <div className="flex flex-wrap gap-3">
+                          <select
+                            className={field + ' max-w-xs'}
+                            value={reviewDecision}
+                            onChange={e => setReviewDecision(e.target.value as SubmissionDecision)}
+                          >
+                            <option value="APPROVE">Approve submission</option>
+                            <option value="REQUEST_REVISION">Request revision</option>
+                          </select>
+                        </div>
+                        <textarea
+                          rows={3}
+                          className={field}
+                          placeholder="Enter review feedback (3–2000 characters)…"
+                          value={reviewFeedback}
+                          onChange={e => setReviewFeedback(e.target.value)}
+                        />
+                        <div className="flex gap-2">
+                          <button type="submit" className={button} disabled={busyKey === `review-${sub.id}`}>
+                            {busyKey === `review-${sub.id}` ? 'Submitting…' : 'Submit review'}
+                          </button>
+                          <button
+                            type="button"
+                            className={secondary}
+                            onClick={() => {
+                              setActiveSubmissionId(null)
+                              setReviewFeedback('')
+                            }}
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </form>
+                    ) : (
+                      <button
+                        type="button"
+                        className={secondary}
+                        onClick={() => {
+                          setActiveSubmissionId(sub.id)
+                          setReviewDecision('APPROVE')
+                          setReviewFeedback('')
+                        }}
+                      >
+                        Review submission
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {dialogAction && (
+        <ActionDialog
+          action={dialogAction}
+          close={() => setLifecycleAction(null)}
+          completed={() => setLifecycleAction(null)}
+        />
+      )}
     </div>
   )
 }
@@ -407,277 +853,449 @@ export default function IndustryProjectPanel({
   const [tab, setTab] = useState<SubTab>('directory')
   const [filters, setFilters] = useState<ProjectFilterParams>(DEFAULT_FILTERS)
   const [revision, setRevision] = useState(0)
-  const [selectedProject, setSelectedProject] = useState<Project | null>(null)
-  const [dialogAction, setDialogAction] = useState<Action | null>(null)
-  const [notice, setNotice] = useState('')
+  const [selected, setSelected] = useState<Project | null>(null)
+  const [editingId, setEditingId] = useState<number | null>(null)
+  const [form, setForm] = useState<ProjectFormValues>(DEFAULT_PROJECT_FORM)
+  const [formErrors, setFormErrors] = useState<Partial<Record<keyof ProjectFormValues, string>>>({})
+  const [saving, setSaving] = useState(false)
+  const [saveMessage, setSaveMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
 
-  const state = useIndustryProjectResources(filters, canLoadStaffDirectory, revision)
-  const projectService = state.data?.projects
-  const apiUnavailable = projectService?.status === 'unavailable'
-  const pageData = projectService?.status === 'available' ? projectService.data : null
-  const projects = pageData?.items ?? []
+  const { data, failed, retry } = useIndustryProjectResources(filters, canLoadStaffDirectory, revision)
+  const apiUnavailable = data?.projects.status === 'unavailable'
+  const pageData = data?.projects.status === 'available' ? data.projects.data : null
+  const mentors = data?.mentors ?? []
 
-  if (selectedProject) {
+  function startCreate() {
+    setForm(DEFAULT_PROJECT_FORM)
+    setFormErrors({})
+    setSaveMessage(null)
+    setEditingId(null)
+    setTab('create')
+  }
+
+  function startEdit(project: Project) {
+    setForm(toProjectFormValues(project))
+    setFormErrors({})
+    setSaveMessage(null)
+    setEditingId(project.id)
+    setTab('edit')
+  }
+
+  async function handleSaveProject(event: FormEvent) {
+    event.preventDefault()
+    const isEdit = tab === 'edit' && editingId !== null
+    const errors = validateProjectForm(form, { isEdit })
+    setFormErrors(errors)
+    if (Object.keys(errors).length > 0) return
+
+    setSaving(true)
+    setSaveMessage(null)
+    try {
+      const result = isEdit
+        ? await updateIndustryProject(editingId, form)
+        : await createIndustryProject(form)
+      if (result.status === 'unavailable') {
+        setSaveMessage({ tone: 'error', text: result.reason })
+        return
+      }
+      setSelected(result.data)
+      setRevision(r => r + 1)
+      setTab('directory')
+      setSaveMessage({
+        tone: 'ok',
+        text: isEdit ? 'Project updated.' : 'Project created.',
+      })
+    } catch (failure) {
+      setSaveMessage({ tone: 'error', text: formatApiError(failure, 'Unable to save project.') })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (failed) {
     return (
-      <div className="space-y-6">
-        <button type="button" className={secondary} onClick={() => setSelectedProject(null)}>
-          <ArrowLeft size={16} aria-hidden="true" />
-          Back to project directory
+      <div className={panel + ' p-6 text-sm'}>
+        <p className="text-rose-700">Unable to load industry project resources.</p>
+        <button type="button" className={secondary + ' mt-3'} onClick={retry}>
+          <RotateCcw size={15} /> Retry
         </button>
-
-        <section className={panel + ' p-6'}>
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-block rounded-full bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-900">
-                  {exposureTypeLabel(selectedProject.exposureType)}
-                </span>
-                <Status value={selectedProject.status} />
-              </div>
-              <h3 className="mt-3 text-xl font-bold">{selectedProject.title}</h3>
-              <p className="mt-1 text-sm text-slate-600">
-                Mentor: {selectedProject.mentorName ?? 'Unassigned'} · {selectedProject.startDate} to{' '}
-                {selectedProject.deadline}
-              </p>
-            </div>
-            {canManageProjects && selectedProject.status !== 'COMPLETED' && (
-              <button
-                type="button"
-                className={button}
-                disabled={apiUnavailable}
-                onClick={() =>
-                  setDialogAction({
-                    title: 'Mark project completed',
-                    description: `Record completion for "${selectedProject.title}".`,
-                    run: async reason => {
-                      const res = await completeIndustryProject(selectedProject.id, reason)
-                      if (res.status === 'unavailable') throw new Error(res.reason)
-                    },
-                  })
-                }
-              >
-                <CheckCircle2 size={16} aria-hidden="true" />
-                Complete project
-              </button>
-            )}
-          </div>
-          <p className="mt-4 text-sm text-slate-700">{selectedProject.description}</p>
-        </section>
-
-        <section className="space-y-3">
-          <h4 className="text-base font-semibold">Assigned participants</h4>
-          <Table
-            headers={['Student', 'College', 'Department', 'Team']}
-            empty="No participants assigned to this project yet."
-          >
-            {!!selectedProject.participants.length && selectedProject.participants.map(p => (
-              <tr key={p.userId}>
-                <td className="font-medium">{p.name}</td>
-                <td>{p.collegeName ?? '—'}</td>
-                <td>{p.departmentName ?? '—'}</td>
-                <td>{p.teamName ?? humanize(selectedProject.mode)}</td>
-              </tr>
-            ))}
-          </Table>
-        </section>
-
-        <section className="space-y-3">
-          <h4 className="text-base font-semibold">Student submissions & mentor reviews</h4>
-          <Table
-            headers={['Rev', 'Submitted by', 'Deliverable', 'Submitted', 'Status', 'Actions']}
-            empty="No student deliverables submitted yet."
-          >
-            {!!selectedProject.submissions.length && selectedProject.submissions.map(sub => (
-              <tr key={sub.id}>
-                <td>v{sub.revision}</td>
-                <td>{sub.submittedByName}</td>
-                <td className="text-xs">
-                  {sub.reportFileName && <p>File: {sub.reportFileName}</p>}
-                  {sub.repositoryUrl && <p className="break-all">Repo: {sub.repositoryUrl}</p>}
-                </td>
-                <td className="whitespace-nowrap">{dateTime(sub.submittedAt)}</td>
-                <td><Status value={sub.status} /></td>
-                <td>
-                  {canReviewSubmissions && (
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        className={secondary}
-                        disabled={apiUnavailable}
-                        onClick={() =>
-                          setDialogAction({
-                            title: 'Approve submission',
-                            description: `Record mentor approval feedback for ${sub.submittedByName} (v${sub.revision}).`,
-                            run: async feedback => {
-                              const res = await reviewProjectSubmission(
-                                selectedProject.id,
-                                sub.id,
-                                'APPROVE',
-                                feedback,
-                              )
-                              if (res.status === 'unavailable') throw new Error(res.reason)
-                            },
-                          })
-                        }
-                      >
-                        Approve
-                      </button>
-                      <button
-                        type="button"
-                        className={secondary}
-                        disabled={apiUnavailable}
-                        onClick={() =>
-                          setDialogAction({
-                            title: 'Request revision',
-                            description: `Provide revision instructions for ${sub.submittedByName}.`,
-                            run: async feedback => {
-                              const res = await reviewProjectSubmission(
-                                selectedProject.id,
-                                sub.id,
-                                'REQUEST_REVISION',
-                                feedback,
-                              )
-                              if (res.status === 'unavailable') throw new Error(res.reason)
-                            },
-                          })
-                        }
-                      >
-                        <RotateCcw size={14} aria-hidden="true" />
-                        Request revision
-                      </button>
-                    </div>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </Table>
-        </section>
-
-        {dialogAction && (
-          <ActionDialog
-            action={dialogAction}
-            close={() => setDialogAction(null)}
-            completed={() => {
-              setDialogAction(null)
-              setSelectedProject(null)
-              setNotice('Project action saved.')
-              setRevision(value => value + 1)
-            }}
-          />
-        )}
       </div>
     )
   }
 
-  return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Industry project views">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'directory'}
-            className={tab === 'directory' ? button : secondary}
-            onClick={() => setTab('directory')}
-          >
-            Project Directory
-          </button>
-          {canManageProjects && (
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'create'}
-              className={tab === 'create' ? button : secondary}
-              onClick={() => setTab('create')}
+  if (tab === 'create' || tab === 'edit') {
+    const isEdit = tab === 'edit'
+    return (
+      <div className="space-y-4">
+        <button type="button" className={secondary} onClick={() => setTab('directory')}>
+          <ArrowLeft size={16} /> Back to projects
+        </button>
+        <form onSubmit={handleSaveProject} className={panel + ' space-y-5 p-6'}>
+          <h2 className="text-xl font-bold text-slate-900">
+            {isEdit ? 'Edit project' : 'Create live industry project'}
+          </h2>
+          {saveMessage && (
+            <div
+              role="alert"
+              className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-900"
             >
-              <Plus size={16} aria-hidden="true" />
-              Create Project
-            </button>
+              {saveMessage.text}
+            </div>
           )}
+
+          <div className="grid gap-4 md:grid-cols-2">
+            <label className="text-sm font-medium text-slate-700">
+              Project title *
+              <input
+                className={field + ' mt-1'}
+                value={form.title}
+                onChange={e => setForm(prev => ({ ...prev, title: e.target.value }))}
+              />
+              {formErrors.title && <span className="mt-1 block text-xs text-rose-700">{formErrors.title}</span>}
+            </label>
+
+            <label className="text-sm font-medium text-slate-700">
+              Exposure type *
+              <select
+                className={field + ' mt-1'}
+                value={form.exposureType}
+                onChange={e => setForm(prev => ({ ...prev, exposureType: e.target.value as ExposureType }))}
+              >
+                {EXPOSURE_TYPES.map(item => (
+                  <option key={item.value} value={item.value}>{item.label}</option>
+                ))}
+              </select>
+            </label>
+
+            <label className="text-sm font-medium text-slate-700">
+              Project mode *
+              <select
+                className={field + ' mt-1'}
+                value={form.mode}
+                onChange={e => {
+                  const mode = e.target.value as ProjectMode
+                  setForm(prev => ({
+                    ...prev,
+                    mode,
+                    capacity: prev.capacity === '1' && mode === 'TEAM' ? '5' : prev.capacity,
+                  }))
+                }}
+              >
+                {PROJECT_MODES.map(mode => (
+                  <option key={mode} value={mode}>{humanize(mode)}</option>
+                ))}
+              </select>
+            </label>
+
+            <label className="text-sm font-medium text-slate-700">
+              Team name {form.mode === 'TEAM' ? '*' : '(optional)'}
+              <input
+                className={field + ' mt-1'}
+                value={form.teamName}
+                onChange={e => setForm(prev => ({ ...prev, teamName: e.target.value }))}
+              />
+              {formErrors.teamName && <span className="mt-1 block text-xs text-rose-700">{formErrors.teamName}</span>}
+            </label>
+
+            <label className="text-sm font-medium text-slate-700">
+              Linked opportunity ID (optional)
+              <input
+                type="number"
+                min={1}
+                className={field + ' mt-1'}
+                value={form.opportunityId}
+                onChange={e => setForm(prev => ({ ...prev, opportunityId: e.target.value }))}
+              />
+            </label>
+
+            <label className="text-sm font-medium text-slate-700">
+              Capacity (1–500) *
+              <input
+                type="number"
+                min={1}
+                max={500}
+                className={field + ' mt-1'}
+                value={form.capacity}
+                onChange={e => setForm(prev => ({ ...prev, capacity: e.target.value }))}
+              />
+              {formErrors.capacity && <span className="mt-1 block text-xs text-rose-700">{formErrors.capacity}</span>}
+            </label>
+
+            <label className="text-sm font-medium text-slate-700">
+              Start date *
+              <input
+                type="date"
+                className={field + ' mt-1'}
+                value={form.startDate}
+                onChange={e => setForm(prev => ({ ...prev, startDate: e.target.value }))}
+              />
+              {formErrors.startDate && <span className="mt-1 block text-xs text-rose-700">{formErrors.startDate}</span>}
+            </label>
+
+            <label className="text-sm font-medium text-slate-700">
+              Deadline *
+              <input
+                type="date"
+                className={field + ' mt-1'}
+                value={form.deadline}
+                onChange={e => setForm(prev => ({ ...prev, deadline: e.target.value }))}
+              />
+              {formErrors.deadline && <span className="mt-1 block text-xs text-rose-700">{formErrors.deadline}</span>}
+            </label>
+
+            {mentors.length > 0 && (
+              <label className="text-sm font-medium text-slate-700">
+                Assigned mentor (optional)
+                <select
+                  className={field + ' mt-1'}
+                  value={form.mentorUserId}
+                  onChange={e => setForm(prev => ({ ...prev, mentorUserId: e.target.value }))}
+                >
+                  <option value="">Assign later</option>
+                  {mentors.map(m => (
+                    <option key={m.userId} value={m.userId}>
+                      {m.name} ({humanize(m.role)})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
+
+          <label className="block text-sm font-medium text-slate-700">
+            Description *
+            <textarea
+              rows={3}
+              className={field + ' mt-1'}
+              value={form.description}
+              onChange={e => setForm(prev => ({ ...prev, description: e.target.value }))}
+            />
+            {formErrors.description && <span className="mt-1 block text-xs text-rose-700">{formErrors.description}</span>}
+          </label>
+
+          <label className="block text-sm font-medium text-slate-700">
+            Objectives *
+            <textarea
+              rows={3}
+              className={field + ' mt-1'}
+              value={form.objectives}
+              onChange={e => setForm(prev => ({ ...prev, objectives: e.target.value }))}
+            />
+            {formErrors.objectives && <span className="mt-1 block text-xs text-rose-700">{formErrors.objectives}</span>}
+          </label>
+
+          <div className="grid gap-4 md:grid-cols-2">
+            <label className="text-sm font-medium text-slate-700">
+              Requirements (optional)
+              <textarea
+                rows={2}
+                className={field + ' mt-1'}
+                value={form.requirements}
+                onChange={e => setForm(prev => ({ ...prev, requirements: e.target.value }))}
+              />
+            </label>
+            <label className="text-sm font-medium text-slate-700">
+              Submission instructions (optional)
+              <textarea
+                rows={2}
+                className={field + ' mt-1'}
+                value={form.submissionInstructions}
+                onChange={e => setForm(prev => ({ ...prev, submissionInstructions: e.target.value }))}
+              />
+            </label>
+          </div>
+
+          {!isEdit && (
+            <>
+              <div className="space-y-3 rounded-xl border border-slate-200 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold text-slate-900">Structured milestones (optional)</h3>
+                  <button
+                    type="button"
+                    className={secondary}
+                    onClick={() =>
+                      setForm(prev => ({
+                        ...prev,
+                        milestones: [
+                          ...prev.milestones,
+                          { title: '', description: '', dueDate: '', sequenceNo: prev.milestones.length + 1 },
+                        ],
+                      }))
+                    }
+                  >
+                    <Plus size={14} /> Add milestone
+                  </button>
+                </div>
+                {formErrors.milestones && (
+                  <p className="text-xs text-rose-700">{formErrors.milestones}</p>
+                )}
+                {form.milestones.map((m, index) => (
+                  <div key={index} className="grid gap-2 rounded-lg bg-slate-50 p-3 sm:grid-cols-4">
+                    <input
+                      className={field}
+                      placeholder="Title"
+                      value={m.title}
+                      onChange={e =>
+                        setForm(prev => ({
+                          ...prev,
+                          milestones: prev.milestones.map((item, idx) =>
+                            idx === index ? { ...item, title: e.target.value } : item,
+                          ),
+                        }))
+                      }
+                    />
+                    <input
+                      className={field}
+                      placeholder="Description"
+                      value={m.description}
+                      onChange={e =>
+                        setForm(prev => ({
+                          ...prev,
+                          milestones: prev.milestones.map((item, idx) =>
+                            idx === index ? { ...item, description: e.target.value } : item,
+                          ),
+                        }))
+                      }
+                    />
+                    <input
+                      type="date"
+                      className={field}
+                      value={m.dueDate}
+                      onChange={e =>
+                        setForm(prev => ({
+                          ...prev,
+                          milestones: prev.milestones.map((item, idx) =>
+                            idx === index ? { ...item, dueDate: e.target.value } : item,
+                          ),
+                        }))
+                      }
+                    />
+                    <button
+                      type="button"
+                      className={secondary}
+                      onClick={() =>
+                        setForm(prev => ({
+                          ...prev,
+                          milestones: prev.milestones.filter((_, idx) => idx !== index),
+                        }))
+                      }
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              <label className="flex items-center gap-2 text-sm font-medium text-slate-800">
+                <input
+                  type="checkbox"
+                  checked={form.publish}
+                  onChange={e => setForm(prev => ({ ...prev, publish: e.target.checked }))}
+                />
+                Publish immediately (set status to ACTIVE)
+              </label>
+            </>
+          )}
+
+          <div className="flex gap-3">
+            <button type="submit" className={button} disabled={saving}>
+              {saving ? 'Saving…' : isEdit ? 'Save changes' : 'Create project'}
+            </button>
+            <button type="button" className={secondary} onClick={() => setTab('directory')}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      </div>
+    )
+  }
+
+  if (selected) {
+    return (
+      <ProjectDetailView
+        project={selected}
+        mentors={mentors}
+        canManageProjects={canManageProjects}
+        canReviewSubmissions={canReviewSubmissions}
+        apiUnavailable={apiUnavailable}
+        onBack={() => setSelected(null)}
+        onEdit={() => startEdit(selected)}
+        onUpdated={updated => {
+          setSelected(updated)
+          setRevision(r => r + 1)
+        }}
+      />
+    )
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-bold text-slate-900">Industry projects</h2>
+          <p className="text-sm text-slate-600">
+            Create projects, manage milestones and participants, review deliverables, and finalize completion.
+          </p>
         </div>
+        {canManageProjects && (
+          <button type="button" className={button} onClick={startCreate} disabled={apiUnavailable}>
+            <Plus size={16} /> New project
+          </button>
+        )}
       </div>
 
-      {!canManageProjects && (
-        <PendingNotice message="As an Industry Mentor, you can monitor and review submissions on projects assigned to you. Creating projects and assigning mentors require Industry Administrator or Supervisor authority." />
-      )}
+      {data?.projects.status === 'unavailable' && <UnavailableNotice message={data.projects.reason} />}
 
-      {notice && <p role="status" className="text-sm font-medium text-teal-800">{notice}</p>}
+      <Filters onSearch={value => setFilters(prev => ({ ...prev, search: value, page: 0 }))}>
+        <SelectFilter
+          label="Exposure type"
+          value={filters.exposureType}
+          options={EXPOSURE_TYPES.map(t => t.value)}
+          onChange={value => setFilters(prev => ({ ...prev, exposureType: value, page: 0 }))}
+        />
+        <SelectFilter
+          label="Status"
+          value={filters.status}
+          options={PROJECT_STATUSES}
+          onChange={value => setFilters(prev => ({ ...prev, status: value, page: 0 }))}
+        />
+      </Filters>
 
-      <Loading result={state}>
-        {state.data && (
-          tab === 'create' ? (
-            <CreateProjectForm
-              canManageProjects={canManageProjects}
-              mentors={state.data.mentors}
-              mentorsError={state.data.mentorsError}
-              apiUnavailable={apiUnavailable}
-              onCreated={() => {
-                setNotice('Project created.')
-                setRevision(value => value + 1)
-                setTab('directory')
-              }}
-              onCancel={() => setTab('directory')}
+      <Loading result={{ data: pageData, failed, retry }}>
+        {pageData && (
+          <>
+            <Table
+              headers={['Project', 'Mode', 'Mentor', 'Capacity', 'Deadline', 'Status', 'Action']}
+              empty="No industry projects match the current filters."
+            >
+              {pageData.items.map(project => (
+                <tr key={project.id}>
+                  <td>
+                    <p className="font-semibold text-slate-900">{project.title}</p>
+                    <p className="text-xs text-slate-500">{exposureTypeLabel(project.exposureType)}</p>
+                  </td>
+                  <td>{humanize(project.mode)}</td>
+                  <td>{project.mentorName ?? 'Unassigned'}</td>
+                  <td>{project.enrolledCount}/{project.capacity}</td>
+                  <td className="whitespace-nowrap">{project.deadline}</td>
+                  <td><Status value={project.status} /></td>
+                  <td>
+                    <button
+                      type="button"
+                      className={secondary}
+                      onClick={() => setSelected(project)}
+                    >
+                      View
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </Table>
+            <Pagination
+              data={pageData}
+              onPage={page => setFilters(prev => ({ ...prev, page }))}
             />
-          ) : (
-            <div className="space-y-5">
-              {projectService?.status === 'unavailable' && <PendingNotice message={projectService.reason} />}
-
-              <Filters onSearch={value => setFilters(prev => ({ ...prev, search: value, page: 0 }))}>
-                <SelectFilter
-                  label="Exposure type"
-                  value={filters.exposureType}
-                  options={EXPOSURE_TYPES.map(item => item.value)}
-                  onChange={value => setFilters(prev => ({ ...prev, exposureType: value, page: 0 }))}
-                />
-                <SelectFilter
-                  label="Project status"
-                  value={filters.status}
-                  options={PROJECT_STATUSES}
-                  onChange={value => setFilters(prev => ({ ...prev, status: value, page: 0 }))}
-                />
-                {(filters.search || filters.exposureType || filters.status) && (
-                  <button type="button" className={secondary} onClick={() => setFilters(DEFAULT_FILTERS)}>
-                    Reset filters
-                  </button>
-                )}
-              </Filters>
-
-              <Table
-                headers={['Project', 'Exposure type', 'Mode', 'Mentor', 'Deadline', 'Progress', 'Status', 'Actions']}
-                empty={
-                  apiUnavailable
-                    ? 'No industry projects can be loaded yet. Projects and mentor assignments will appear here once Developer 1 completes the Project APIs.'
-                    : 'No industry projects match these filters.'
-                }
-              >
-                {!!projects.length && projects.map(item => (
-                  <tr key={item.id} className="hover:bg-slate-50">
-                    <td className="min-w-48">
-                      <p className="font-semibold text-slate-900">{item.title}</p>
-                      <p className="text-xs text-slate-500">{item.opportunityTitle}</p>
-                    </td>
-                    <td>{exposureTypeLabel(item.exposureType)}</td>
-                    <td>{humanize(item.mode)}</td>
-                    <td>{item.mentorName ?? 'Unassigned'}</td>
-                    <td className="whitespace-nowrap">{item.deadline}</td>
-                    <td>{item.progressPercent !== null ? `${item.progressPercent}%` : '—'}</td>
-                    <td><Status value={item.status} /></td>
-                    <td>
-                      <button type="button" className={secondary} onClick={() => setSelectedProject(item)}>
-                        Manage
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </Table>
-              {pageData && (
-                <Pagination
-                  data={pageData}
-                  onPage={nextPage => setFilters(prev => ({ ...prev, page: nextPage }))}
-                />
-              )}
-            </div>
-          )
+          </>
         )}
       </Loading>
     </div>

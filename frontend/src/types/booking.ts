@@ -1,3 +1,4 @@
+import axios from 'axios'
 import type { ExposureType, FieldErrors, PricingType } from './opportunity'
 
 export type BookingServiceResult<T> =
@@ -224,4 +225,91 @@ export function validateCollegeBookingForm(
   }
 
   return errors
+}
+
+export type CollegeBookingRecoveryResult =
+  | { status: 'recovered'; booking: Booking }
+  | { status: 'ambiguous' }
+  | { status: 'not_found' }
+
+export function isUncertainBookingOutcomeError(failure: unknown): boolean {
+  if (!axios.isAxiosError(failure)) return false
+  return !failure.response || failure.code === 'ECONNABORTED' || failure.code === 'ERR_NETWORK'
+}
+
+export function isBookingConflictError(failure: unknown): boolean {
+  return axios.isAxiosError(failure) && failure.response?.status === 409
+}
+
+export function findUnambiguousMatchingBooking(
+  items: Booking[],
+  values: CollegeBookingFormValues,
+): { kind: 'matched'; booking: Booking } | { kind: 'ambiguous' } | { kind: 'none' } {
+  const oppId = Number(values.opportunityId)
+  const sessId = Number(values.sessionId)
+  const count = Number(values.participantCount)
+  const deptId = values.departmentId ? Number(values.departmentId) : null
+  const approvedRequestId = values.approvedParticipationRequestId
+    ? Number(values.approvedParticipationRequestId)
+    : null
+  const selectedIds = values.selectedStudentIds
+
+  const candidates = items.filter(item => {
+    if (item.opportunityId !== oppId || item.sessionId !== sessId) return false
+    if (item.bookingStatus === 'CANCELLED' || item.bookingStatus === 'REJECTED' || item.bookingStatus === 'EXPIRED') {
+      return false
+    }
+    if (
+      approvedRequestId !== null &&
+      item.approvedParticipationRequestId != null &&
+      item.approvedParticipationRequestId !== approvedRequestId
+    ) {
+      return false
+    }
+    if (item.participantCount !== count) return false
+    if (deptId !== null && item.departmentId !== null && item.departmentId !== deptId) return false
+    if (selectedIds.length > 0) {
+      const participantIds = new Set(item.participants.map(p => p.userId))
+      if (!selectedIds.every(id => participantIds.has(id))) return false
+    }
+    return true
+  })
+
+  if (candidates.length === 1) return { kind: 'matched', booking: candidates[0] }
+  if (candidates.length > 1) return { kind: 'ambiguous' }
+  return { kind: 'none' }
+}
+
+export async function recoverCollegeBookingAfterUncertainOutcome(
+  values: CollegeBookingFormValues,
+  listFn: (filters: BookingFilterParams) => Promise<BookingServiceResult<BookingPage>>,
+): Promise<CollegeBookingRecoveryResult> {
+  try {
+    const pageSize = 20
+    const maxPages = 5
+    const allItems: Booking[] = []
+
+    for (let page = 0; page < maxPages; page += 1) {
+      const result = await listFn({
+        search: '',
+        exposureType: '',
+        bookingStatus: '',
+        paymentStatus: '',
+        page,
+        size: pageSize,
+      })
+      if (result.status !== 'available') return { status: 'not_found' }
+      allItems.push(...result.data.items)
+      if (result.data.items.length < pageSize || allItems.length >= result.data.total) {
+        break
+      }
+    }
+
+    const match = findUnambiguousMatchingBooking(allItems, values)
+    if (match.kind === 'matched') return { status: 'recovered', booking: match.booking }
+    if (match.kind === 'ambiguous') return { status: 'ambiguous' }
+    return { status: 'not_found' }
+  } catch {
+    return { status: 'not_found' }
+  }
 }

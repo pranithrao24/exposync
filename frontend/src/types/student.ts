@@ -55,6 +55,61 @@ export type SafetyConsent = {
   acceptedAt: string | null
 }
 
+export const DEFAULT_SAFETY_POLICY_VERSION = '2026-v1'
+
+export function normalizeContactField(value: string): string {
+  return value.trim().replace(/\s+/g, ' ')
+}
+
+function hasControlChars(value: string): boolean {
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i)
+    if (code < 32 || code === 127) return true
+  }
+  return false
+}
+
+export function validateEmergencyContactInput(contact: {
+  contactName: string
+  relationship: string
+  phone: string
+}): { contactName?: string; relationship?: string; phone?: string } {
+  const errors: { contactName?: string; relationship?: string; phone?: string } = {}
+
+  const name = normalizeContactField(contact.contactName)
+  if (hasControlChars(contact.contactName) || name.length < 2 || name.length > 120) {
+    errors.contactName = 'Enter a contact name between 2 and 120 characters.'
+  }
+
+  const rel = normalizeContactField(contact.relationship)
+  if (hasControlChars(contact.relationship) || rel.length < 2 || rel.length > 80) {
+    errors.relationship = 'Enter a relationship between 2 and 80 characters.'
+  }
+
+  const phone = normalizeContactField(contact.phone)
+  const digits = phone.replace(/\D/g, '')
+  if (
+    hasControlChars(contact.phone) ||
+    phone.length < 7 ||
+    phone.length > 40 ||
+    !/^[+]?[0-9(][0-9\s().-]*[0-9)]$/.test(phone) ||
+    digits.length < 7 ||
+    digits.length > 15
+  ) {
+    errors.phone = 'Enter a valid phone number (7–40 characters, 7–15 digits).'
+  }
+
+  return errors
+}
+
+export function validateSafetyConsentInput(policyVersion: string): string | null {
+  const trimmed = policyVersion.trim()
+  if (!trimmed || trimmed.length > 32 || !/^[A-Za-z0-9._-]+$/.test(trimmed)) {
+    return 'Invalid safety policy version.'
+  }
+  return null
+}
+
 export type StudentProfile = {
   studentId?: number
   fullName: string | null

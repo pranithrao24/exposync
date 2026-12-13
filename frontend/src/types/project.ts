@@ -6,7 +6,7 @@ export type ProjectServiceResult<T> =
   | { status: 'unavailable'; reason: string }
 
 /**
- * Provisional project & submission statuses aligned with DATABASE_ARCHITECTURE.md.
+ * Project & submission statuses aligned with V16 PROJECT_API_CONTRACT.md.
  */
 export type ProjectMode = 'INDIVIDUAL' | 'TEAM'
 
@@ -17,6 +17,7 @@ export type ProjectStatus =
   | 'REVISION_REQUESTED'
   | 'COMPLETED'
   | 'ARCHIVED'
+  | 'CANCELLED'
 
 export type MilestoneStatus = 'PENDING' | 'SUBMITTED' | 'REVISION_REQUESTED' | 'APPROVED'
 
@@ -27,6 +28,19 @@ export type SubmissionStatus =
   | 'REVISION_REQUESTED'
   | 'APPROVED'
 
+export type SubmissionDecision = 'APPROVE' | 'REQUEST_REVISION'
+
+export type ProjectParticipationStatus =
+  | 'SUBMITTED'
+  | 'NOMINATED'
+  | 'APPROVED'
+  | 'REJECTED'
+  | 'WITHDRAWN'
+
+export type ProjectParticipantStatus = 'ACTIVE' | 'REMOVED' | 'COMPLETED'
+
+export type CollegeRequestDecision = 'NOMINATE' | 'APPROVE' | 'REJECT'
+
 export const PROJECT_STATUSES: ProjectStatus[] = [
   'DRAFT',
   'ACTIVE',
@@ -34,12 +48,21 @@ export const PROJECT_STATUSES: ProjectStatus[] = [
   'REVISION_REQUESTED',
   'COMPLETED',
   'ARCHIVED',
+  'CANCELLED',
+]
+
+export const PROJECT_PARTICIPATION_STATUSES: ProjectParticipationStatus[] = [
+  'SUBMITTED',
+  'NOMINATED',
+  'APPROVED',
+  'REJECTED',
+  'WITHDRAWN',
 ]
 
 export const PROJECT_MODES: ProjectMode[] = ['INDIVIDUAL', 'TEAM']
 
 export const SUBMISSION_FILE_ACCEPT = '.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png'
-export const MAX_SUBMISSION_FILE_BYTES = 2 * 1024 * 1024
+export const MAX_SUBMISSION_FILE_BYTES = 2 * 1024 * 1024 // 2,097,152 bytes
 
 export type IndustryMentorOption = {
   userId: number
@@ -55,6 +78,13 @@ export type ProjectMilestone = {
   description: string | null
   dueDate: string | null
   status: MilestoneStatus
+}
+
+export type MilestoneRequest = {
+  title: string
+  description: string
+  dueDate: string
+  sequenceNo?: number | null
 }
 
 export type ProjectFeedback = {
@@ -88,7 +118,7 @@ export type ProjectParticipant = {
   name: string
   email: string
   rollNumber: string | null
-  collegeName: string | null
+  collegeName: string
   departmentName: string | null
   teamName: string | null
 }
@@ -97,11 +127,11 @@ export type Project = {
   id: number
   title: string
   description: string
-  opportunityId: number
-  opportunityTitle: string
+  opportunityId: number | null
+  opportunityTitle: string | null
   exposureType: ExposureType
   industryId: number
-  industryName: string | null
+  industryName: string
   mentorUserId: number | null
   mentorName: string | null
   mentorEmail: string | null
@@ -110,9 +140,11 @@ export type Project = {
   objectives: string
   requirements: string | null
   submissionInstructions: string | null
+  capacity: number
+  enrolledCount: number
   startDate: string
   deadline: string
-  progressPercent: number | null
+  progressPercent: number
   status: ProjectStatus
   participants: ProjectParticipant[]
   milestones: ProjectMilestone[]
@@ -133,12 +165,37 @@ export type CollegeProjectMonitorRecord = {
   projectTitle: string
   opportunityTitle: string
   exposureType: ExposureType
-  industryName: string | null
+  industryName: string
   mentorName: string | null
   deadline: string
-  progressPercent: number | null
+  progressPercent: number
   submissionStatus: SubmissionStatus | 'NOT_SUBMITTED'
   projectStatus: ProjectStatus
+}
+
+export type ProjectParticipationRequest = {
+  id: number
+  projectId: number
+  projectTitle: string
+  exposureType: ExposureType
+  industryId: number
+  industryName: string
+  collegeId: number
+  collegeName: string
+  departmentId: number | null
+  departmentName: string | null
+  studentUserId: number
+  studentName: string
+  studentEmail: string
+  rollNumber: string | null
+  bookingId: number | null
+  motivation: string
+  preferredTeamName: string | null
+  status: ProjectParticipationStatus
+  reviewerRemarks: string | null
+  reviewedAt: string | null
+  createdAt: string
+  updatedAt: string
 }
 
 export type ProjectFilterParams = {
@@ -147,6 +204,7 @@ export type ProjectFilterParams = {
   status: string
   departmentId: string
   opportunityId: string
+  industryId?: string
   page: number
   size: number
 }
@@ -169,9 +227,11 @@ export type ProjectFormValues = {
   objectives: string
   requirements: string
   submissionInstructions: string
+  capacity: string
   startDate: string
   deadline: string
-  milestonesSummary: string
+  publish: boolean
+  milestones: MilestoneRequest[]
 }
 
 export type ProjectSubmissionFormValues = {
@@ -181,6 +241,12 @@ export type ProjectSubmissionFormValues = {
   demonstrationUrl: string
   notes: string
   attachment: File | null
+}
+
+export type ProjectApplyFormValues = {
+  motivation: string
+  preferredTeamName: string
+  bookingId: string
 }
 
 export const DEFAULT_PROJECT_FORM: ProjectFormValues = {
@@ -194,9 +260,11 @@ export const DEFAULT_PROJECT_FORM: ProjectFormValues = {
   objectives: '',
   requirements: '',
   submissionInstructions: '',
+  capacity: '1',
   startDate: '',
   deadline: '',
-  milestonesSummary: '',
+  publish: false,
+  milestones: [],
 }
 
 export const DEFAULT_PROJECT_SUBMISSION_FORM: ProjectSubmissionFormValues = {
@@ -206,6 +274,29 @@ export const DEFAULT_PROJECT_SUBMISSION_FORM: ProjectSubmissionFormValues = {
   demonstrationUrl: '',
   notes: '',
   attachment: null,
+}
+
+export const DEFAULT_PROJECT_APPLY_FORM: ProjectApplyFormValues = {
+  motivation: '',
+  preferredTeamName: '',
+  bookingId: '',
+}
+
+export function isProjectMutable(status: ProjectStatus): boolean {
+  return status === 'DRAFT' || status === 'ACTIVE' || status === 'IN_REVIEW' || status === 'REVISION_REQUESTED'
+}
+
+export function isProjectActiveExecution(status: ProjectStatus): boolean {
+  return status === 'ACTIVE' || status === 'IN_REVIEW' || status === 'REVISION_REQUESTED'
+}
+
+export function canCompleteProject(project: Project): boolean {
+  if (!isProjectActiveExecution(project.status)) return false
+  if (project.enrolledCount < 1 || project.participants.length < 1) return false
+  const hasApproved = project.submissions.some(s => s.status === 'APPROVED')
+  if (!hasApproved) return false
+  if (project.milestones.some(m => m.status !== 'APPROVED')) return false
+  return true
 }
 
 export function isValidHttpUrl(value: string): boolean {
@@ -223,9 +314,37 @@ export function isSupportedSubmissionFile(file: File): boolean {
   return (validMime || validExt) && file.size > 0 && file.size <= MAX_SUBMISSION_FILE_BYTES
 }
 
+export function validateMilestoneRequest(
+  milestone: MilestoneRequest,
+  startDate?: string,
+  deadline?: string,
+): string | null {
+  const title = milestone.title.trim()
+  if (title.length < 3 || title.length > 160) {
+    return 'Milestone title must be between 3 and 160 characters.'
+  }
+  if (milestone.description.trim().length > 1000) {
+    return 'Milestone description must be 1000 characters or fewer.'
+  }
+  if (milestone.dueDate) {
+    if (startDate && milestone.dueDate < startDate) {
+      return 'Milestone due date must be on or after the project start date.'
+    }
+    if (deadline && milestone.dueDate > deadline) {
+      return 'Milestone due date must be on or before the project deadline.'
+    }
+  }
+  if (milestone.sequenceNo !== undefined && milestone.sequenceNo !== null) {
+    if (!Number.isInteger(milestone.sequenceNo) || milestone.sequenceNo < 1 || milestone.sequenceNo > 100) {
+      return 'Milestone sequence number must be between 1 and 100.'
+    }
+  }
+  return null
+}
+
 export function validateProjectForm(
   values: ProjectFormValues,
-  options: { requireOpportunity: boolean; requireMentor: boolean },
+  options: { requireOpportunity?: boolean; requireMentor?: boolean; isEdit?: boolean } = {},
 ): FieldErrors<Record<keyof ProjectFormValues, string>> {
   const errors: FieldErrors<Record<keyof ProjectFormValues, string>> = {}
 
@@ -245,8 +364,13 @@ export function validateProjectForm(
     errors.exposureType = 'Select a valid exposure type.'
   }
 
-  if (values.mode === 'TEAM' && values.teamName.trim().length < 2) {
-    errors.teamName = 'Enter a team or group name for team projects.'
+  if (values.mode === 'TEAM') {
+    const team = values.teamName.trim()
+    if (team.length < 2 || team.length > 120) {
+      errors.teamName = 'Enter a team or group name between 2 and 120 characters.'
+    }
+  } else if (values.teamName.trim().length > 120) {
+    errors.teamName = 'Team name must be 120 characters or fewer.'
   }
 
   if (options.requireMentor && !values.mentorUserId) {
@@ -265,6 +389,11 @@ export function validateProjectForm(
     errors.submissionInstructions = 'Submission instructions must be 1000 characters or fewer.'
   }
 
+  const capacityNum = Number(values.capacity)
+  if (!Number.isInteger(capacityNum) || capacityNum < 1 || capacityNum > 500) {
+    errors.capacity = 'Capacity must be a whole number between 1 and 500.'
+  }
+
   if (!values.startDate) errors.startDate = 'Select a project start date.'
   if (!values.deadline) {
     errors.deadline = 'Select a project deadline.'
@@ -272,6 +401,41 @@ export function validateProjectForm(
     errors.deadline = 'Project deadline must be on or after the start date.'
   }
 
+  if (!options.isEdit && values.milestones.length > 0) {
+    const seqSet = new Set<number>()
+    for (const milestone of values.milestones) {
+      const msg = validateMilestoneRequest(milestone, values.startDate, values.deadline)
+      if (msg) {
+        errors.milestones = msg
+        break
+      }
+      if (milestone.sequenceNo) {
+        if (seqSet.has(milestone.sequenceNo)) {
+          errors.milestones = 'Milestone sequence numbers must be unique.'
+          break
+        }
+        seqSet.add(milestone.sequenceNo)
+      }
+    }
+  }
+
+  return errors
+}
+
+export function validateProjectApplyForm(
+  values: ProjectApplyFormValues,
+): FieldErrors<Record<keyof ProjectApplyFormValues, string>> {
+  const errors: FieldErrors<Record<keyof ProjectApplyFormValues, string>> = {}
+  const motivation = values.motivation.trim()
+  if (motivation.length < 10) errors.motivation = 'Enter at least 10 characters explaining your interest.'
+  else if (motivation.length > 1000) errors.motivation = 'Motivation must be 1000 characters or fewer.'
+
+  if (values.preferredTeamName.trim().length > 120) {
+    errors.preferredTeamName = 'Preferred team name must be 120 characters or fewer.'
+  }
+  if (values.bookingId.trim() && (!Number.isInteger(Number(values.bookingId)) || Number(values.bookingId) < 1)) {
+    errors.bookingId = 'Booking ID must be a positive number.'
+  }
   return errors
 }
 
@@ -299,10 +463,14 @@ export function validateProjectSubmissionForm(
 
   if (repo && !isValidHttpUrl(repo)) {
     errors.repositoryUrl = 'Enter a valid http:// or https:// repository URL.'
+  } else if (repo.length > 500) {
+    errors.repositoryUrl = 'Repository URL must be 500 characters or fewer.'
   }
 
   if (demo && !isValidHttpUrl(demo)) {
     errors.demonstrationUrl = 'Enter a valid http:// or https:// demonstration URL.'
+  } else if (demo.length > 500) {
+    errors.demonstrationUrl = 'Demonstration URL must be 500 characters or fewer.'
   }
 
   if (values.attachment && !isSupportedSubmissionFile(values.attachment)) {
@@ -314,4 +482,20 @@ export function validateProjectSubmissionForm(
   }
 
   return errors
+}
+
+export function validateSubmissionReviewForm(
+  decision: SubmissionDecision,
+  feedback: string,
+): string | null {
+  const trimmed = feedback.trim()
+  if (trimmed.length < 3) {
+    return decision === 'REQUEST_REVISION'
+      ? 'Enter revision feedback of at least 3 characters.'
+      : 'Enter review feedback of at least 3 characters.'
+  }
+  if (trimmed.length > 2000) {
+    return 'Feedback must be 2000 characters or fewer.'
+  }
+  return null
 }

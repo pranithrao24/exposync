@@ -17,6 +17,31 @@ export function isServiceUnavailableError(failure: unknown): boolean {
   return axios.isAxiosError(failure) && (failure.response?.status === 404 || failure.response?.status === 501)
 }
 
+export function isCollectionEndpointUnavailable(failure: unknown): boolean {
+  return isServiceUnavailableError(failure)
+}
+
+export function isResourceEndpointUnavailable(failure: unknown): boolean {
+  if (!axios.isAxiosError(failure)) return false
+  const status = failure.response?.status
+  if (status === 501) return true
+  if (status !== 404) return false
+  const data = failure.response?.data as { message?: unknown } | undefined
+  return typeof data?.message === 'string' && data.message.startsWith('No static resource')
+}
+
+export function triggerBlobDownload(blob: Blob, fileName: string): void {
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = fileName
+  link.rel = 'noopener noreferrer'
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
 export function formatApiError(failure: unknown, fallback: string): string {
   if (!axios.isAxiosError(failure)) {
     return failure instanceof Error && failure.message ? failure.message : fallback

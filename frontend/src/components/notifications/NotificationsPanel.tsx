@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Bell, CheckCheck, ShieldAlert } from 'lucide-react'
 import {
   Loading,
@@ -15,6 +15,7 @@ import {
   markAllNotificationsRead,
   markNotificationRead,
 } from '../../services/notificationService'
+import { formatApiError } from '../../services/serviceHelpers'
 import { NOTIFICATION_TYPES } from '../../types/notification'
 import type {
   NotificationFilterParams,
@@ -23,6 +24,7 @@ import type {
   NotificationServiceResult,
   NotificationType,
 } from '../../types/notification'
+import { NOTIFICATION_SYNC_EVENT } from './NotificationBell'
 
 const DEFAULT_FILTERS: NotificationFilterParams = {
   type: '',
@@ -77,8 +79,11 @@ export default function NotificationsPanel({
   const resource = useNotificationsData(filters, revision)
   const serviceResult = resource.data
   const apiUnavailable = serviceResult?.status !== 'available'
+  const actionLockRef = useRef(false)
 
   async function handleMarkRead(notificationId: number) {
+    if (actionLockRef.current) return
+    actionLockRef.current = true
     setBusy(true)
     setActionMessage('')
     try {
@@ -87,13 +92,19 @@ export default function NotificationsPanel({
         setActionMessage(response.reason)
       } else {
         setRevision(value => value + 1)
+        window.dispatchEvent(new Event(NOTIFICATION_SYNC_EVENT))
       }
+    } catch (failure) {
+      setActionMessage(formatApiError(failure, 'Could not mark notification as read.'))
     } finally {
+      actionLockRef.current = false
       setBusy(false)
     }
   }
 
   async function handleMarkAllRead() {
+    if (actionLockRef.current) return
+    actionLockRef.current = true
     setBusy(true)
     setActionMessage('')
     try {
@@ -102,8 +113,13 @@ export default function NotificationsPanel({
         setActionMessage(response.reason)
       } else {
         setRevision(value => value + 1)
+        window.dispatchEvent(new Event(NOTIFICATION_SYNC_EVENT))
+        setActionMessage(`Marked ${response.data.markedCount} notification(s) as read.`)
       }
+    } catch (failure) {
+      setActionMessage(formatApiError(failure, 'Could not mark all notifications as read.'))
     } finally {
+      actionLockRef.current = false
       setBusy(false)
     }
   }

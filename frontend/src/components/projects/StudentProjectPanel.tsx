@@ -1,6 +1,16 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { ArrowLeft, FolderKanban, ShieldAlert, Upload } from 'lucide-react'
+import {
+  ArrowLeft,
+  Compass,
+  Download,
+  FileText,
+  FolderKanban,
+  RotateCcw,
+  Send,
+  ShieldAlert,
+  Upload,
+} from 'lucide-react'
 import {
   Filters,
   Loading,
@@ -14,21 +24,39 @@ import {
   secondary,
 } from '../../pages/admin/AdminComponents'
 import { dateTime, humanize } from '../../pages/admin/adminData'
-import { listStudentProjects, submitProjectDeliverable } from '../../services/projectService'
+import {
+  applyForStudentProject,
+  discoverStudentProjects,
+  downloadStudentProjectAttachment,
+  getStudentProject,
+  listStudentProjectRequests,
+  listStudentProjects,
+  submitProjectDeliverable,
+  withdrawStudentProjectRequest,
+} from '../../services/projectService'
+import { formatApiError } from '../../services/serviceHelpers'
 import { EXPOSURE_TYPES, exposureTypeLabel } from '../../types/opportunity'
 import {
+  DEFAULT_PROJECT_APPLY_FORM,
   DEFAULT_PROJECT_SUBMISSION_FORM,
+  PROJECT_PARTICIPATION_STATUSES,
   PROJECT_STATUSES,
   SUBMISSION_FILE_ACCEPT,
+  isProjectActiveExecution,
+  validateProjectApplyForm,
   validateProjectSubmissionForm,
 } from '../../types/project'
 import type {
   Project,
+  ProjectApplyFormValues,
   ProjectFilterParams,
   ProjectPage,
+  ProjectParticipationRequest,
   ProjectServiceResult,
   ProjectSubmissionFormValues,
 } from '../../types/project'
+
+type StudentTab = 'enrolled' | 'discover' | 'requests'
 
 const DEFAULT_FILTERS: ProjectFilterParams = {
   search: '',
@@ -40,7 +68,7 @@ const DEFAULT_FILTERS: ProjectFilterParams = {
   size: 10,
 }
 
-function PendingNotice({ message }: { message: string }) {
+function UnavailableNotice({ message }: { message: string }) {
   return (
     <div
       role="status"
@@ -52,452 +80,608 @@ function PendingNotice({ message }: { message: string }) {
   )
 }
 
-function useStudentProjects(filters: ProjectFilterParams, revision: number) {
-  const [data, setData] = useState<ProjectServiceResult<ProjectPage<Project>> | undefined>(undefined)
-  const [failed, setFailed] = useState(false)
-  const [retryCount, setRetryCount] = useState(0)
-
-  useEffect(() => {
-    let active = true
-    listStudentProjects(filters)
-      .then(response => {
-        if (!active) return
-        setData(response)
-        setFailed(false)
-      })
-      .catch(() => {
-        if (!active) return
-        setFailed(true)
-      })
-    return () => { active = false }
-  }, [filters, revision, retryCount])
-
-  return {
-    data,
-    failed,
-    retry: () => {
-      setData(undefined)
-      setFailed(false)
-      setRetryCount(count => count + 1)
-    },
-  }
-}
-
-function ProjectDetailView({
+function StudentProjectDetailView({
   project,
-  apiUnavailable,
+  enrolled,
   onBack,
-  onSubmitted,
+  onRefresh,
 }: {
   project: Project
-  apiUnavailable: boolean
+  enrolled: boolean
   onBack: () => void
-  onSubmitted: () => void
+  onRefresh: (updated?: Project) => void
 }) {
-  const [values, setValues] = useState<ProjectSubmissionFormValues>(DEFAULT_PROJECT_SUBMISSION_FORM)
-  const [touched, setTouched] = useState<Record<string, boolean>>({})
-  const [showErrors, setShowErrors] = useState(false)
-  const [validationNotice, setValidationNotice] = useState('')
-  const [submitError, setSubmitError] = useState('')
-  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
+  const [applyForm, setApplyForm] = useState<ProjectApplyFormValues>(DEFAULT_PROJECT_APPLY_FORM)
+  const [applyErrors, setApplyErrors] = useState<Partial<Record<keyof ProjectApplyFormValues, string>>>({})
+  const [applying, setApplying] = useState(false)
 
-  const errors = validateProjectSubmissionForm(values, project.milestones.length > 0)
-  const hasErrors = Object.keys(errors).length > 0
-  const writeDisabled = apiUnavailable || busy
+  const [subForm, setSubForm] = useState<ProjectSubmissionFormValues>(DEFAULT_PROJECT_SUBMISSION_FORM)
+  const [subErrors, setSubErrors] = useState<Partial<Record<keyof ProjectSubmissionFormValues, string>>>({})
+  const [submitting, setSubmitting] = useState(false)
+  const [downloadingId, setDownloadingId] = useState<number | null>(null)
 
-  function setField<K extends keyof ProjectSubmissionFormValues>(
-    key: K,
-    nextValue: ProjectSubmissionFormValues[K],
-  ) {
-    setValues(prev => ({ ...prev, [key]: nextValue }))
-    setValidationNotice('')
-    setSubmitError('')
-  }
+  const requireMilestone = project.milestones.length > 0
+  const canSubmit = enrolled && isProjectActiveExecution(project.status)
 
-  function validateNow() {
-    setShowErrors(true)
-    setSubmitError('')
-    if (hasErrors) {
-      setValidationNotice('Fix the highlighted submission fields below.')
-    } else {
-      setValidationNotice(
-        apiUnavailable
-          ? 'Submission fields and attachment are valid. Upload and submission remain disabled until the Project Submission API is available.'
-          : 'Submission fields are valid.',
-      )
+  async function handleApply(event: FormEvent) {
+    event.preventDefault()
+    const errs = validateProjectApplyForm(applyForm)
+    setApplyErrors(errs)
+    if (Object.keys(errs).length > 0) return
+
+    setApplying(true)
+    setNotice(null)
+    try {
+      const result = await applyForStudentProject(project.id, applyForm)
+      if (result.status === 'unavailable') {
+        setNotice({ tone: 'error', text: result.reason })
+        return
+      }
+      setApplyForm(DEFAULT_PROJECT_APPLY_FORM)
+      setNotice({ tone: 'ok', text: 'Participation request submitted for college review.' })
+      onRefresh()
+    } catch (failure) {
+      setNotice({ tone: 'error', text: formatApiError(failure, 'Unable to submit application.') })
+    } finally {
+      setApplying(false)
     }
   }
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmitDeliverable(event: FormEvent) {
     event.preventDefault()
-    setShowErrors(true)
-    setValidationNotice('')
-    setSubmitError('')
-    if (hasErrors || writeDisabled) return
+    const errs = validateProjectSubmissionForm(subForm, requireMilestone)
+    setSubErrors(errs)
+    if (Object.keys(errs).length > 0) return
 
-    setBusy(true)
+    setSubmitting(true)
+    setNotice(null)
     try {
-      const response = await submitProjectDeliverable(project.id, values)
-      if (response.status === 'unavailable') {
-        setSubmitError(response.reason)
+      const result = await submitProjectDeliverable(project.id, subForm)
+      if (result.status === 'unavailable') {
+        setNotice({ tone: 'error', text: result.reason })
         return
       }
-      onSubmitted()
-    } catch {
-      setSubmitError('Deliverable submission failed. Please try again.')
+      setSubForm(DEFAULT_PROJECT_SUBMISSION_FORM)
+      const fresh = await getStudentProject(project.id)
+      onRefresh(fresh.status === 'available' ? fresh.data : undefined)
+      setNotice({ tone: 'ok', text: `Deliverable revision #${result.data.revision} submitted.` })
+    } catch (failure) {
+      setNotice({ tone: 'error', text: formatApiError(failure, 'Unable to submit deliverable.') })
     } finally {
-      setBusy(false)
+      setSubmitting(false)
+    }
+  }
+
+  async function handleDownload(submissionId: number, fileName: string) {
+    setDownloadingId(submissionId)
+    setNotice(null)
+    try {
+      await downloadStudentProjectAttachment(project.id, submissionId, fileName)
+    } catch (failure) {
+      setNotice({ tone: 'error', text: formatApiError(failure, 'Unable to download attachment.') })
+    } finally {
+      setDownloadingId(null)
     }
   }
 
   return (
     <div className="space-y-6">
-      <button type="button" className={secondary} onClick={onBack}>
-        <ArrowLeft size={16} aria-hidden="true" />
-        Back to projects
-      </button>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <button type="button" className={secondary} onClick={onBack}>
+          <ArrowLeft size={16} /> Back
+        </button>
+        <Status value={project.status} />
+      </div>
 
-      {apiUnavailable && (
-        <PendingNotice message="Project deliverable submission and file uploads are disabled until Developer 1 implements the Project Submission APIs." />
+      {notice && (
+        <div
+          role={notice.tone === 'error' ? 'alert' : 'status'}
+          className={`rounded-xl border p-4 text-sm ${
+            notice.tone === 'error'
+              ? 'border-rose-200 bg-rose-50 text-rose-900'
+              : 'border-emerald-200 bg-emerald-50 text-emerald-900'
+          }`}
+        >
+          {notice.text}
+        </div>
       )}
 
       <section className={panel + ' p-6'}>
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="max-w-3xl">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-block rounded-full bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-900">
-                {exposureTypeLabel(project.exposureType)}
-              </span>
-              <span className="inline-block rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
-                {humanize(project.mode)}{project.teamName ? ` · ${project.teamName}` : ''}
-              </span>
-              <Status value={project.status} />
-            </div>
-            <h3 className="mt-3 text-2xl font-bold">{project.title}</h3>
-            <p className="mt-1 text-sm text-slate-600">
-              {project.industryName ?? `Industry #${project.industryId}`} · {project.opportunityTitle}
-            </p>
-          </div>
-          <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm">
-            <p className="text-xs text-slate-500">Progress</p>
-            <p className="mt-1 text-lg font-bold">
-              {project.progressPercent !== null ? `${project.progressPercent}%` : '—'}
-            </p>
-          </div>
-        </div>
+        <p className="text-xs font-semibold tracking-wider text-teal-800 uppercase">
+          {exposureTypeLabel(project.exposureType)} · {humanize(project.mode)}
+          {project.teamName ? ` · ${project.teamName}` : ''}
+        </p>
+        <h2 className="mt-1 text-2xl font-bold text-slate-900">{project.title}</h2>
+        <p className="mt-1 text-sm text-slate-600">{project.industryName}</p>
+        <p className="mt-4 text-sm leading-6 text-slate-700">{project.description}</p>
 
-        <p className="mt-4 text-sm leading-relaxed text-slate-700">{project.description}</p>
-
-        <dl className="mt-5 grid gap-4 border-t border-slate-100 pt-4 text-sm sm:grid-cols-3">
+        <dl className="mt-5 grid gap-4 border-t border-slate-100 pt-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <dt className="text-slate-500">Assigned mentor</dt>
-            <dd className="mt-1 font-medium">{project.mentorName ?? 'Not assigned yet'}</dd>
-            {project.mentorEmail && <dd className="text-xs text-slate-500">{project.mentorEmail}</dd>}
+            <dt className="text-slate-500">Timeline</dt>
+            <dd className="mt-0.5 font-medium text-slate-900">{project.startDate} to {project.deadline}</dd>
           </div>
           <div>
-            <dt className="text-slate-500">Start date</dt>
-            <dd className="mt-1 font-medium">{project.startDate}</dd>
+            <dt className="text-slate-500">Mentor</dt>
+            <dd className="mt-0.5 font-medium text-slate-900">{project.mentorName ?? 'Not assigned'}</dd>
           </div>
           <div>
-            <dt className="text-slate-500">Deadline</dt>
-            <dd className="mt-1 font-medium">{project.deadline}</dd>
+            <dt className="text-slate-500">Capacity</dt>
+            <dd className="mt-0.5 font-medium text-slate-900">{project.enrolledCount}/{project.capacity}</dd>
+          </div>
+          <div>
+            <dt className="text-slate-500">Progress</dt>
+            <dd className="mt-0.5 font-medium text-slate-900">{project.progressPercent}%</dd>
           </div>
         </dl>
 
-        <div className="mt-5 grid gap-4 border-t border-slate-100 pt-4 text-sm lg:grid-cols-2">
+        <div className="mt-5 grid gap-4 border-t border-slate-100 pt-4 text-sm md:grid-cols-2">
           <div>
-            <h4 className="font-semibold text-slate-800">Project objectives</h4>
+            <h3 className="font-semibold text-slate-900">Objectives</h3>
             <p className="mt-1 whitespace-pre-line text-slate-700">{project.objectives}</p>
           </div>
           <div>
-            <h4 className="font-semibold text-slate-800">Project requirements & instructions</h4>
-            <p className="mt-1 whitespace-pre-line text-slate-700">
-              {project.requirements ?? project.submissionInstructions ?? 'Follow mentor milestone guidelines.'}
-            </p>
+            <h3 className="font-semibold text-slate-900">Requirements & Instructions</h3>
+            <p className="mt-1 text-slate-700">{project.requirements || 'None specified.'}</p>
+            {project.submissionInstructions && (
+              <p className="mt-2 text-slate-600">{project.submissionInstructions}</p>
+            )}
           </div>
         </div>
       </section>
 
-      <section className="space-y-3">
-        <h4 className="text-base font-semibold">Tasks & milestones</h4>
-        <Table
-          headers={['#', 'Task / Milestone', 'Due date', 'Status']}
-          empty="No milestones or tasks have been published for this project yet."
-        >
-          {!!project.milestones.length && project.milestones.map(m => (
-            <tr key={m.id}>
-              <td>{m.sequenceNo}</td>
-              <td>
-                <p className="font-medium">{m.title}</p>
-                {m.description && <p className="text-xs text-slate-500">{m.description}</p>}
-              </td>
-              <td className="whitespace-nowrap">{m.dueDate ?? '—'}</td>
-              <td><Status value={m.status} /></td>
-            </tr>
-          ))}
-        </Table>
-      </section>
+      {project.milestones.length > 0 && (
+        <section className={panel + ' p-5'}>
+          <h3 className="text-lg font-semibold text-slate-900">Milestones</h3>
+          <ul className="mt-3 space-y-2.5">
+            {project.milestones.map(m => (
+              <li key={m.id} className="rounded-lg border border-slate-200 p-3 text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-semibold text-slate-900">#{m.sequenceNo} {m.title}</p>
+                  <Status value={m.status} />
+                </div>
+                {m.description && <p className="mt-1 text-slate-600">{m.description}</p>}
+                {m.dueDate && <p className="mt-1 text-xs text-slate-500">Due: {m.dueDate}</p>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
-      <form className={panel + ' space-y-4 p-6'} onSubmit={event => void handleSubmit(event)} noValidate>
-        <h4 className="flex items-center gap-2 text-lg font-semibold">
-          <Upload size={18} className="text-teal-800" aria-hidden="true" />
-          Submit deliverable / revision
-        </h4>
-        {project.submissionInstructions && (
-          <p className="text-sm text-slate-600">{project.submissionInstructions}</p>
-        )}
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block text-sm font-medium sm:col-span-2">
-            Milestone / task
-            <select
-              className={field + ' mt-1'}
-              value={values.milestoneId}
-              onChange={event => setField('milestoneId', event.target.value)}
-              onBlur={() => setTouched(prev => ({ ...prev, milestoneId: true }))}
-              disabled={project.milestones.length === 0 || busy}
-              aria-invalid={Boolean((showErrors || touched.milestoneId) && errors.milestoneId)}
-            >
-              <option value="">
-                {project.milestones.length ? 'Select milestone' : 'No milestones loaded'}
-              </option>
-              {project.milestones.map(m => (
-                <option key={m.id} value={m.id}>
-                  #{m.sequenceNo} {m.title}
-                </option>
-              ))}
-            </select>
-            {(showErrors || touched.milestoneId) && errors.milestoneId && (
-              <span role="alert" className="mt-1 block text-xs text-rose-800">{errors.milestoneId}</span>
-            )}
-          </label>
-
-          <label className="block text-sm font-medium sm:col-span-2">
-            Text submission / summary report
+      {!enrolled && project.status === 'ACTIVE' && (
+        <form onSubmit={handleApply} className={panel + ' space-y-4 p-6'}>
+          <h3 className="text-lg font-semibold text-slate-900">Apply for this project</h3>
+          <label className="block text-sm font-medium text-slate-700">
+            Motivation & relevant background *
             <textarea
+              rows={3}
               className={field + ' mt-1'}
-              rows={4}
-              maxLength={5000}
-              value={values.textContent}
-              onChange={event => setField('textContent', event.target.value)}
-              onBlur={() => setTouched(prev => ({ ...prev, textContent: true }))}
-              disabled={busy}
-              aria-invalid={Boolean((showErrors || touched.textContent) && errors.textContent)}
-              placeholder="Summarize implementation progress, findings, or deliverable notes."
+              placeholder="Describe why you want to join this project (10–1000 chars)…"
+              value={applyForm.motivation}
+              onChange={e => setApplyForm(prev => ({ ...prev, motivation: e.target.value }))}
             />
-            {(showErrors || touched.textContent) && errors.textContent && (
-              <span role="alert" className="mt-1 block text-xs text-rose-800">{errors.textContent}</span>
+            {applyErrors.motivation && (
+              <span className="mt-1 block text-xs text-rose-700">{applyErrors.motivation}</span>
             )}
           </label>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="text-sm font-medium text-slate-700">
+              Preferred team name (optional)
+              <input
+                className={field + ' mt-1'}
+                value={applyForm.preferredTeamName}
+                onChange={e => setApplyForm(prev => ({ ...prev, preferredTeamName: e.target.value }))}
+              />
+            </label>
+            <label className="text-sm font-medium text-slate-700">
+              Linked booking ID (optional)
+              <input
+                type="number"
+                min={1}
+                className={field + ' mt-1'}
+                value={applyForm.bookingId}
+                onChange={e => setApplyForm(prev => ({ ...prev, bookingId: e.target.value }))}
+              />
+              {applyErrors.bookingId && (
+                <span className="mt-1 block text-xs text-rose-700">{applyErrors.bookingId}</span>
+              )}
+            </label>
+          </div>
+          <button type="submit" className={button} disabled={applying}>
+            <Send size={15} /> {applying ? 'Submitting…' : 'Submit application'}
+          </button>
+        </form>
+      )}
 
-          <label className="block text-sm font-medium">
-            Repository link (optional)
-            <input
-              type="url"
+      {canSubmit && (
+        <form onSubmit={handleSubmitDeliverable} className={panel + ' space-y-4 p-6'}>
+          <h3 className="text-lg font-semibold text-slate-900">Submit deliverable</h3>
+          {requireMilestone && (
+            <label className="block text-sm font-medium text-slate-700">
+              Milestone *
+              <select
+                className={field + ' mt-1'}
+                value={subForm.milestoneId}
+                onChange={e => setSubForm(prev => ({ ...prev, milestoneId: e.target.value }))}
+              >
+                <option value="">Select milestone…</option>
+                {project.milestones
+                  .filter(m => m.status !== 'APPROVED')
+                  .map(m => (
+                    <option key={m.id} value={m.id}>
+                      #{m.sequenceNo} {m.title} ({humanize(m.status)})
+                    </option>
+                  ))}
+              </select>
+              {subErrors.milestoneId && (
+                <span className="mt-1 block text-xs text-rose-700">{subErrors.milestoneId}</span>
+              )}
+            </label>
+          )}
+          <label className="block text-sm font-medium text-slate-700">
+            Text summary (optional if providing URL or file)
+            <textarea
+              rows={3}
               className={field + ' mt-1'}
-              value={values.repositoryUrl}
-              onChange={event => setField('repositoryUrl', event.target.value)}
-              onBlur={() => setTouched(prev => ({ ...prev, repositoryUrl: true }))}
-              disabled={busy}
-              aria-invalid={Boolean((showErrors || touched.repositoryUrl) && errors.repositoryUrl)}
-              placeholder="https://github.com/..."
+              value={subForm.textContent}
+              onChange={e => setSubForm(prev => ({ ...prev, textContent: e.target.value }))}
             />
-            {(showErrors || touched.repositoryUrl) && errors.repositoryUrl && (
-              <span role="alert" className="mt-1 block text-xs text-rose-800">{errors.repositoryUrl}</span>
+            {subErrors.textContent && (
+              <span className="mt-1 block text-xs text-rose-700">{subErrors.textContent}</span>
             )}
           </label>
-
-          <label className="block text-sm font-medium">
-            Demonstration link (optional)
-            <input
-              type="url"
-              className={field + ' mt-1'}
-              value={values.demonstrationUrl}
-              onChange={event => setField('demonstrationUrl', event.target.value)}
-              onBlur={() => setTouched(prev => ({ ...prev, demonstrationUrl: true }))}
-              disabled={busy}
-              aria-invalid={Boolean((showErrors || touched.demonstrationUrl) && errors.demonstrationUrl)}
-              placeholder="https://..."
-            />
-            {(showErrors || touched.demonstrationUrl) && errors.demonstrationUrl && (
-              <span role="alert" className="mt-1 block text-xs text-rose-800">{errors.demonstrationUrl}</span>
-            )}
-          </label>
-
-          <label className="block text-sm font-medium sm:col-span-2">
-            Project report / attachment (PDF, JPG, JPEG, PNG up to 2 MB)
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="text-sm font-medium text-slate-700">
+              Repository URL
+              <input
+                type="url"
+                className={field + ' mt-1'}
+                placeholder="https://github.com/..."
+                value={subForm.repositoryUrl}
+                onChange={e => setSubForm(prev => ({ ...prev, repositoryUrl: e.target.value }))}
+              />
+              {subErrors.repositoryUrl && (
+                <span className="mt-1 block text-xs text-rose-700">{subErrors.repositoryUrl}</span>
+              )}
+            </label>
+            <label className="text-sm font-medium text-slate-700">
+              Demonstration URL
+              <input
+                type="url"
+                className={field + ' mt-1'}
+                placeholder="https://..."
+                value={subForm.demonstrationUrl}
+                onChange={e => setSubForm(prev => ({ ...prev, demonstrationUrl: e.target.value }))}
+              />
+              {subErrors.demonstrationUrl && (
+                <span className="mt-1 block text-xs text-rose-700">{subErrors.demonstrationUrl}</span>
+              )}
+            </label>
+          </div>
+          <label className="block text-sm font-medium text-slate-700">
+            Attachment (PDF, JPG, JPEG, PNG · max 2 MB)
             <input
               type="file"
               accept={SUBMISSION_FILE_ACCEPT}
-              className={field + ' mt-1'}
-              disabled={busy}
-              onChange={event => {
-                const file = event.target.files?.[0] ?? null
-                setField('attachment', file)
-                setTouched(prev => ({ ...prev, attachment: true }))
-              }}
+              className="mt-1 block w-full text-sm text-slate-700"
+              onChange={e =>
+                setSubForm(prev => ({ ...prev, attachment: e.target.files?.[0] ?? null }))
+              }
             />
-            {(showErrors || touched.attachment) && errors.attachment && (
-              <span role="alert" className="mt-1 block text-xs text-rose-800">{errors.attachment}</span>
+            {subErrors.attachment && (
+              <span className="mt-1 block text-xs text-rose-700">{subErrors.attachment}</span>
             )}
           </label>
-
-          <label className="block text-sm font-medium sm:col-span-2">
-            Submission notes (optional)
-            <textarea
+          <label className="block text-sm font-medium text-slate-700">
+            Notes (optional)
+            <input
               className={field + ' mt-1'}
-              rows={2}
-              maxLength={1000}
-              value={values.notes}
-              onChange={event => setField('notes', event.target.value)}
-              disabled={busy}
-              placeholder="Revision summary or questions for your mentor."
+              value={subForm.notes}
+              onChange={e => setSubForm(prev => ({ ...prev, notes: e.target.value }))}
             />
           </label>
-        </div>
-
-        {validationNotice && (
-          <p role="status" className={`text-sm ${hasErrors ? 'text-rose-800' : 'text-teal-800'}`}>
-            {validationNotice}
-          </p>
-        )}
-        {submitError && <p role="alert" className="text-sm text-rose-800">{submitError}</p>}
-
-        <div className="flex flex-wrap gap-3">
-          <button type="submit" className={button} disabled={writeDisabled}>
-            {busy ? 'Submitting…' : 'Submit deliverable'}
+          <button type="submit" className={button} disabled={submitting}>
+            <Upload size={15} /> {submitting ? 'Submitting…' : 'Submit deliverable'}
           </button>
-          <button type="button" className={secondary} onClick={validateNow} disabled={busy}>
-            Validate submission
-          </button>
-        </div>
-      </form>
+        </form>
+      )}
 
-      <section className="space-y-3">
-        <h4 className="text-base font-semibold">Submission history & mentor feedback</h4>
-        <Table
-          headers={['Rev', 'Milestone', 'Deliverable', 'Submitted', 'Status', 'Feedback']}
-          empty="No project submissions recorded yet."
-        >
-          {!!project.submissions.length && project.submissions.map(sub => (
-            <tr key={sub.id}>
-              <td>v{sub.revision}</td>
-              <td>{sub.milestoneTitle ?? 'General'}</td>
-              <td className="text-xs">
-                {sub.reportFileName && <p>File: {sub.reportFileName}</p>}
-                {sub.repositoryUrl && <p className="break-all">Repo: {sub.repositoryUrl}</p>}
-                {sub.demonstrationUrl && <p className="break-all">Demo: {sub.demonstrationUrl}</p>}
-                {sub.textContent && <p className="line-clamp-2">{sub.textContent}</p>}
-              </td>
-              <td className="whitespace-nowrap">{dateTime(sub.submittedAt)}</td>
-              <td><Status value={sub.status} /></td>
-              <td className="max-w-60 text-xs">
-                {sub.feedback.length ? sub.feedback.map(fb => fb.comment).join(' · ') : '—'}
-              </td>
-            </tr>
-          ))}
-        </Table>
-      </section>
+      {enrolled && (
+        <section className={panel + ' p-5'}>
+          <h3 className="text-lg font-semibold text-slate-900">
+            Submission History ({project.submissions.length})
+          </h3>
+          {project.submissions.length === 0 ? (
+            <p className="mt-3 text-sm text-slate-500">No submissions recorded yet.</p>
+          ) : (
+            <div className="mt-3 space-y-3">
+              {project.submissions.map(sub => (
+                <div key={sub.id} className="rounded-lg border border-slate-200 p-4 text-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-semibold text-slate-900">
+                      Revision #{sub.revision}
+                      {sub.milestoneTitle ? ` · ${sub.milestoneTitle}` : ''}
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <Status value={sub.status} />
+                      {sub.reportFileName && (
+                        <button
+                          type="button"
+                          className={secondary}
+                          disabled={downloadingId === sub.id}
+                          onClick={() => void handleDownload(sub.id, sub.reportFileName ?? 'attachment')}
+                        >
+                          <Download size={14} /> {sub.reportFileName}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <p className="mt-1 text-xs text-slate-500">
+                    {sub.submittedByName} · {dateTime(sub.submittedAt)}
+                  </p>
+                  {sub.textContent && <p className="mt-2 whitespace-pre-line text-slate-700">{sub.textContent}</p>}
+                  {sub.feedback.length > 0 && (
+                    <ul className="mt-3 space-y-1.5 border-t border-slate-100 pt-2">
+                      {sub.feedback.map(fb => (
+                        <li key={fb.id} className="rounded bg-slate-50 p-2 text-xs">
+                          <span className="font-semibold">{fb.authorName}:</span> {fb.comment}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
     </div>
   )
 }
 
 export default function StudentProjectPanel() {
+  const [tab, setTab] = useState<StudentTab>('enrolled')
   const [filters, setFilters] = useState<ProjectFilterParams>(DEFAULT_FILTERS)
   const [revision, setRevision] = useState(0)
-  const [selectedProject, setSelectedProject] = useState<Project | null>(null)
-  const [notice, setNotice] = useState('')
+  const [selected, setSelected] = useState<{ project: Project; enrolled: boolean } | null>(null)
+  const [notice, setNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
+  const [withdrawingId, setWithdrawingId] = useState<number | null>(null)
 
-  const state = useStudentProjects(filters, revision)
-  const serviceResponse = state.data
-  const apiUnavailable = serviceResponse?.status === 'unavailable'
-  const pageData = serviceResponse?.status === 'available' ? serviceResponse.data : null
-  const projects = pageData?.items ?? []
+  const [projectsResult, setProjectsResult] = useState<ProjectServiceResult<ProjectPage<Project>> | undefined>(undefined)
+  const [requestsResult, setRequestsResult] = useState<ProjectServiceResult<ProjectPage<ProjectParticipationRequest>> | undefined>(undefined)
+  const [failed, setFailed] = useState(false)
 
-  if (selectedProject) {
+  useEffect(() => {
+    let active = true
+    if (tab === 'requests') {
+      listStudentProjectRequests(filters)
+        .then(res => {
+          if (!active) return
+          setRequestsResult(res)
+          setFailed(false)
+        })
+        .catch(() => {
+          if (active) setFailed(true)
+        })
+    } else {
+      const loader = tab === 'discover' ? discoverStudentProjects(filters) : listStudentProjects(filters)
+      loader
+        .then(res => {
+          if (!active) return
+          setProjectsResult(res)
+          setFailed(false)
+        })
+        .catch(() => {
+          if (active) setFailed(true)
+        })
+    }
+    return () => { active = false }
+  }, [tab, filters, revision])
+
+  async function handleOpenProject(projectId: number, enrolled: boolean) {
+    try {
+      const res = await getStudentProject(projectId)
+      if (res.status === 'available') {
+        setSelected({ project: res.data, enrolled })
+      } else {
+        setNotice({ tone: 'error', text: res.reason })
+      }
+    } catch (failure) {
+      setNotice({ tone: 'error', text: formatApiError(failure, 'Unable to load project details.') })
+    }
+  }
+
+  async function handleWithdraw(requestId: number) {
+    setWithdrawingId(requestId)
+    setNotice(null)
+    try {
+      const res = await withdrawStudentProjectRequest(requestId)
+      if (res.status === 'unavailable') {
+        setNotice({ tone: 'error', text: res.reason })
+        return
+      }
+      setNotice({ tone: 'ok', text: 'Project application withdrawn.' })
+      setRevision(r => r + 1)
+    } catch (failure) {
+      setNotice({ tone: 'error', text: formatApiError(failure, 'Unable to withdraw application.') })
+    } finally {
+      setWithdrawingId(null)
+    }
+  }
+
+  if (selected) {
     return (
-      <ProjectDetailView
-        project={selectedProject}
-        apiUnavailable={apiUnavailable}
-        onBack={() => setSelectedProject(null)}
-        onSubmitted={() => {
-          setSelectedProject(null)
-          setNotice('Project deliverable submitted.')
-          setRevision(value => value + 1)
+      <StudentProjectDetailView
+        project={selected.project}
+        enrolled={selected.enrolled}
+        onBack={() => setSelected(null)}
+        onRefresh={updated => {
+          if (updated) setSelected({ project: updated, enrolled: selected.enrolled })
+          setRevision(r => r + 1)
         }}
       />
     )
   }
 
   return (
-    <div className="space-y-5">
-      <section className={panel + ' flex items-start gap-3 p-4 text-sm text-slate-700'}>
-        <FolderKanban size={18} className="mt-0.5 shrink-0 text-teal-800" aria-hidden="true" />
-        <p>
-          Projects apply where assigned to your confirmed industrial exposure (such as Live Industry Projects or Practical Training).
-        </p>
-      </section>
-
-      {notice && <p role="status" className="text-sm font-medium text-teal-800">{notice}</p>}
-
-      {serviceResponse?.status === 'unavailable' && <PendingNotice message={serviceResponse.reason} />}
-
-      <Filters onSearch={value => setFilters(prev => ({ ...prev, search: value, page: 0 }))}>
-        <SelectFilter
-          label="Exposure type"
-          value={filters.exposureType}
-          options={EXPOSURE_TYPES.map(item => item.value)}
-          onChange={value => setFilters(prev => ({ ...prev, exposureType: value, page: 0 }))}
-        />
-        <SelectFilter
-          label="Project status"
-          value={filters.status}
-          options={PROJECT_STATUSES}
-          onChange={value => setFilters(prev => ({ ...prev, status: value, page: 0 }))}
-        />
-        {(filters.search || filters.exposureType || filters.status) && (
-          <button type="button" className={secondary} onClick={() => setFilters(DEFAULT_FILTERS)}>
-            Reset filters
-          </button>
-        )}
-      </Filters>
-
-      <Loading result={state}>
-        <Table
-          headers={['Project', 'Exposure type', 'Mentor', 'Mode', 'Deadline', 'Progress', 'Status', 'Actions']}
-          empty={
-            apiUnavailable
-              ? 'No assigned projects can be loaded yet. Live industry projects, milestones and submission history will appear here once Developer 1 completes the Project APIs.'
-              : 'No projects match these filters.'
-          }
+    <div className="space-y-6">
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          className={tab === 'enrolled' ? button : secondary}
+          onClick={() => { setTab('enrolled'); setFilters(DEFAULT_FILTERS) }}
         >
-          {!!projects.length && projects.map(item => (
-            <tr key={item.id} className="hover:bg-slate-50">
-              <td className="min-w-48">
-                <p className="font-semibold text-slate-900">{item.title}</p>
-                <p className="text-xs text-slate-500">{item.industryName ?? `Industry #${item.industryId}`}</p>
-              </td>
-              <td>{exposureTypeLabel(item.exposureType)}</td>
-              <td>{item.mentorName ?? 'Unassigned'}</td>
-              <td>{humanize(item.mode)}</td>
-              <td className="whitespace-nowrap">{item.deadline}</td>
-              <td>{item.progressPercent !== null ? `${item.progressPercent}%` : '—'}</td>
-              <td><Status value={item.status} /></td>
-              <td>
-                <button type="button" className={secondary} onClick={() => setSelectedProject(item)}>
-                  Open
-                </button>
-              </td>
-            </tr>
-          ))}
-        </Table>
-        {pageData && (
-          <Pagination
-            data={pageData}
-            onPage={nextPage => setFilters(prev => ({ ...prev, page: nextPage }))}
-          />
-        )}
-      </Loading>
+          <FolderKanban size={15} /> My Projects
+        </button>
+        <button
+          type="button"
+          className={tab === 'discover' ? button : secondary}
+          onClick={() => { setTab('discover'); setFilters(DEFAULT_FILTERS) }}
+        >
+          <Compass size={15} /> Discover Projects
+        </button>
+        <button
+          type="button"
+          className={tab === 'requests' ? button : secondary}
+          onClick={() => { setTab('requests'); setFilters(DEFAULT_FILTERS) }}
+        >
+          <FileText size={15} /> My Applications
+        </button>
+      </div>
+
+      {notice && (
+        <div
+          role={notice.tone === 'error' ? 'alert' : 'status'}
+          className={`rounded-xl border p-4 text-sm ${
+            notice.tone === 'error'
+              ? 'border-rose-200 bg-rose-50 text-rose-900'
+              : 'border-emerald-200 bg-emerald-50 text-emerald-900'
+          }`}
+        >
+          {notice.text}
+        </div>
+      )}
+
+      {failed ? (
+        <div className={panel + ' p-6 text-sm'}>
+          <p className="text-rose-700">Unable to load project data.</p>
+          <button type="button" className={secondary + ' mt-3'} onClick={() => setRevision(r => r + 1)}>
+            <RotateCcw size={15} /> Retry
+          </button>
+        </div>
+      ) : tab === 'requests' ? (
+        <>
+          {requestsResult?.status === 'unavailable' && <UnavailableNotice message={requestsResult.reason} />}
+          <Filters onSearch={value => setFilters(prev => ({ ...prev, search: value, page: 0 }))}>
+            <SelectFilter
+              label="Status"
+              value={filters.status}
+              options={PROJECT_PARTICIPATION_STATUSES}
+              onChange={value => setFilters(prev => ({ ...prev, status: value, page: 0 }))}
+            />
+          </Filters>
+          <Loading result={{ data: requestsResult?.status === 'available' ? requestsResult.data : undefined, failed, retry: () => setRevision(r => r + 1) }}>
+            {requestsResult?.status === 'available' && (
+              <>
+                <Table
+                  headers={['Project', 'Industry', 'Submitted', 'Status', 'Remarks', 'Action']}
+                  empty="You have not submitted any project applications yet."
+                >
+                  {requestsResult.data.items.map(req => (
+                    <tr key={req.id}>
+                      <td>
+                        <p className="font-semibold text-slate-900">{req.projectTitle}</p>
+                        <p className="text-xs text-slate-500">{exposureTypeLabel(req.exposureType)}</p>
+                      </td>
+                      <td>{req.industryName}</td>
+                      <td className="whitespace-nowrap">{dateTime(req.createdAt)}</td>
+                      <td><Status value={req.status} /></td>
+                      <td className="max-w-xs text-xs text-slate-600">{req.reviewerRemarks ?? '—'}</td>
+                      <td>
+                        {(req.status === 'SUBMITTED' || req.status === 'NOMINATED') && (
+                          <button
+                            type="button"
+                            className={secondary}
+                            disabled={withdrawingId === req.id}
+                            onClick={() => void handleWithdraw(req.id)}
+                          >
+                            {withdrawingId === req.id ? 'Withdrawing…' : 'Withdraw'}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </Table>
+                <Pagination
+                  data={requestsResult.data}
+                  onPage={page => setFilters(prev => ({ ...prev, page }))}
+                />
+              </>
+            )}
+          </Loading>
+        </>
+      ) : (
+        <>
+          {projectsResult?.status === 'unavailable' && <UnavailableNotice message={projectsResult.reason} />}
+          <Filters onSearch={value => setFilters(prev => ({ ...prev, search: value, page: 0 }))}>
+            <SelectFilter
+              label="Exposure type"
+              value={filters.exposureType}
+              options={EXPOSURE_TYPES.map(t => t.value)}
+              onChange={value => setFilters(prev => ({ ...prev, exposureType: value, page: 0 }))}
+            />
+            {tab === 'enrolled' && (
+              <SelectFilter
+                label="Status"
+                value={filters.status}
+                options={PROJECT_STATUSES}
+                onChange={value => setFilters(prev => ({ ...prev, status: value, page: 0 }))}
+              />
+            )}
+          </Filters>
+          <Loading result={{ data: projectsResult?.status === 'available' ? projectsResult.data : undefined, failed, retry: () => setRevision(r => r + 1) }}>
+            {projectsResult?.status === 'available' && (
+              <>
+                <Table
+                  headers={['Project', 'Industry', 'Mode', 'Capacity', 'Deadline', 'Status', 'Action']}
+                  empty={
+                    tab === 'discover'
+                      ? 'No active projects are currently open for applications.'
+                      : 'You are not enrolled in any live industry projects yet.'
+                  }
+                >
+                  {projectsResult.data.items.map(project => (
+                    <tr key={project.id}>
+                      <td>
+                        <p className="font-semibold text-slate-900">{project.title}</p>
+                        <p className="text-xs text-slate-500">{exposureTypeLabel(project.exposureType)}</p>
+                      </td>
+                      <td>{project.industryName}</td>
+                      <td>{humanize(project.mode)}</td>
+                      <td>{project.enrolledCount}/{project.capacity}</td>
+                      <td className="whitespace-nowrap">{project.deadline}</td>
+                      <td><Status value={project.status} /></td>
+                      <td>
+                        <button
+                          type="button"
+                          className={secondary}
+                          onClick={() => void handleOpenProject(project.id, tab === 'enrolled')}
+                        >
+                          {tab === 'discover' ? 'View & Apply' : 'Open'}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </Table>
+                <Pagination
+                  data={projectsResult.data}
+                  onPage={page => setFilters(prev => ({ ...prev, page }))}
+                />
+              </>
+            )}
+          </Loading>
+        </>
+      )}
     </div>
   )
 }

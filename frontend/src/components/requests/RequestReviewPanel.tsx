@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, CheckCircle2, ShieldAlert, XCircle } from 'lucide-react'
+import type { FormEvent } from 'react'
+import { ArrowLeft, CalendarCheck, CheckCircle2, ShieldAlert, XCircle } from 'lucide-react'
 import {
   ActionDialog,
   Filters,
@@ -9,24 +10,35 @@ import {
   Status,
   Table,
   button,
+  field,
   panel,
   secondary,
 } from '../../pages/admin/AdminComponents'
 import type { Action } from '../../pages/admin/AdminComponents'
-import { dateTime } from '../../pages/admin/adminData'
+import { dateTime, humanize } from '../../pages/admin/adminData'
 import {
+  confirmCustomRequestSchedule,
   decideCustomRequest,
   decideParticipationRequest,
+  getIncomingCustomRequest,
   listIncomingCustomRequests,
   listIncomingParticipationRequests,
+  proposeCustomRequestSchedule,
 } from '../../services/requestService'
+import { formatApiError } from '../../services/serviceHelpers'
 import { EXPOSURE_TYPES, exposureTypeLabel } from '../../types/opportunity'
-import { CUSTOM_REQUEST_STATUSES, PARTICIPATION_STATUSES } from '../../types/request'
+import {
+  CUSTOM_REQUEST_STATUSES,
+  PARTICIPATION_STATUSES,
+  formatCustomScheduleSummary,
+  validateCustomRequestScheduleForm,
+} from '../../types/request'
 import type {
   CustomExposureRequest,
+  CustomRequestDecisionAction,
+  CustomRequestScheduleFormValues,
   ParticipationDecisionAction,
   ParticipationRequest,
-  RequestDecisionAction,
   RequestFilterParams,
   RequestPage,
   RequestServiceResult,
@@ -124,7 +136,7 @@ function ReviewActions({
   canApprove: boolean
   apiUnavailable: boolean
   subjectLabel: string
-  onDecision: (action: RequestDecisionAction) => void
+  onDecision: (action: CustomRequestDecisionAction) => void
 }) {
   if (!canApprove) {
     return (
@@ -160,7 +172,7 @@ function ReviewActions({
       </div>
       {apiUnavailable && (
         <p className="text-xs text-slate-600">
-          Decision actions are disabled until Developer 1 implements the backend review endpoints.
+          Decision actions are currently unavailable.
         </p>
       )}
     </div>
@@ -174,13 +186,28 @@ export default function RequestReviewPanel({
   portal: 'college' | 'industry'
   canApprove: boolean
 }) {
-  const [queueTab, setQueueTab] = useState<IndustryQueueTab>('participation')
+  const [queueTab, setQueueTab] = useState<IndustryQueueTab>(
+    portal === 'industry' && !canApprove ? 'custom' : 'participation',
+  )
   const [filters, setFilters] = useState<RequestFilterParams>(DEFAULT_FILTERS)
   const [revision, setRevision] = useState(0)
   const [selectedCustom, setSelectedCustom] = useState<CustomExposureRequest | null>(null)
   const [selectedParticipation, setSelectedParticipation] = useState<ParticipationRequest | null>(null)
   const [dialogAction, setDialogAction] = useState<Action | null>(null)
   const [notice, setNotice] = useState('')
+  const [scheduleBusy, setScheduleBusy] = useState(false)
+  const [scheduleError, setScheduleError] = useState('')
+  const [scheduleForm, setScheduleForm] = useState<CustomRequestScheduleFormValues>({
+    startAt: '',
+    endAt: '',
+    deliveryMode: 'ON_SITE',
+    location: '',
+    capacity: '25',
+    pricingType: 'FREE',
+    price: '0',
+    currency: 'INR',
+    notes: '',
+  })
 
   const queueState = useReviewQueue(portal, queueTab, filters, revision)
   const isCustomQueue = portal === 'industry' && queueTab === 'custom'
@@ -258,22 +285,222 @@ export default function RequestReviewPanel({
           </div>
 
           {!decided && (
-            <div className="mt-6 border-t border-slate-100 pt-4">
+            <div className="mt-6 space-y-3 border-t border-slate-100 pt-4">
+              {canApprove && selectedCustom.status === 'SUBMITTED' && (
+                <button
+                  type="button"
+                  className={secondary}
+                  disabled={apiUnavailable}
+                  onClick={() =>
+                    setDialogAction({
+                      title: 'Mark custom request under review',
+                      description: `Record optional review notes for "${selectedCustom.title}".`,
+                      run: async remarks => {
+                        const response = await decideCustomRequest(selectedCustom.id, 'UNDER_REVIEW', remarks)
+                        if (response.status === 'unavailable') throw new Error(response.reason)
+                        setSelectedCustom(response.data)
+                      },
+                    })
+                  }
+                >
+                  Mark under review
+                </button>
+              )}
               <ReviewActions
                 canApprove={canApprove}
                 apiUnavailable={apiUnavailable}
                 subjectLabel="request"
-                onDecision={decision =>
+                onDecision={(decision: CustomRequestDecisionAction) =>
                   setDialogAction({
                     title: `${decision === 'APPROVE' ? 'Approve' : 'Reject'} custom exposure request`,
                     description: `Record your decision and remarks for "${selectedCustom.title}".`,
                     run: async remarks => {
                       const response = await decideCustomRequest(selectedCustom.id, decision, remarks)
                       if (response.status === 'unavailable') throw new Error(response.reason)
+                      setSelectedCustom(response.data)
                     },
                   })
                 }
               />
+            </div>
+          )}
+
+          {selectedCustom.status === 'SCHEDULED' && (
+            <div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950">
+              <div className="flex items-center gap-2 font-semibold">
+                <CalendarCheck size={16} /> Exposure Scheduled
+              </div>
+              <p className="mt-1 font-medium">
+                {formatCustomScheduleSummary(selectedCustom)}
+              </p>
+              <p className="mt-1 text-xs text-emerald-900">
+                Scheduling creates or links an industry opportunity and session; college booking is a separate workflow.
+              </p>
+            </div>
+          )}
+
+          {canApprove && (selectedCustom.status === 'UNDER_REVIEW' || selectedCustom.status === 'APPROVED') && (
+            <div className="mt-6 space-y-4 border-t border-slate-100 pt-5">
+              <h4 className="text-base font-semibold text-slate-900">Schedule Proposal & Confirmation</h4>
+              {scheduleError && (
+                <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-900">
+                  {scheduleError}
+                </div>
+              )}
+              {selectedCustom.proposedStartAt && (
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
+                  Current proposal: {dateTime(selectedCustom.proposedStartAt)} to {dateTime(selectedCustom.proposedEndAt ?? '')} ·{' '}
+                  College response: <strong>{selectedCustom.collegeScheduleResponse ?? 'PENDING'}</strong>
+                </div>
+              )}
+              <form
+                className="space-y-3"
+                onSubmit={async (event: FormEvent) => {
+                  event.preventDefault()
+                  const errs = validateCustomRequestScheduleForm(scheduleForm, selectedCustom.participantCount)
+                  const firstErr = Object.values(errs)[0]
+                  if (firstErr) {
+                    setScheduleError(firstErr)
+                    return
+                  }
+                  setScheduleBusy(true)
+                  setScheduleError('')
+                  try {
+                    const res = await proposeCustomRequestSchedule(selectedCustom.id, scheduleForm)
+                    if (res.status === 'unavailable') {
+                      setScheduleError(res.reason)
+                      return
+                    }
+                    setSelectedCustom(res.data)
+                    setNotice('Schedule proposal sent to college.')
+                    setRevision(v => v + 1)
+                  } catch (failure) {
+                    setScheduleError(formatApiError(failure, 'Unable to propose schedule.'))
+                  } finally {
+                    setScheduleBusy(false)
+                  }
+                }}
+              >
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="text-xs font-medium text-slate-700">
+                    Start (UTC/Local ISO) *
+                    <input
+                      type="datetime-local"
+                      className={field + ' mt-1'}
+                      value={scheduleForm.startAt}
+                      onChange={e => setScheduleForm(prev => ({ ...prev, startAt: e.target.value }))}
+                    />
+                  </label>
+                  <label className="text-xs font-medium text-slate-700">
+                    End (UTC/Local ISO) *
+                    <input
+                      type="datetime-local"
+                      className={field + ' mt-1'}
+                      value={scheduleForm.endAt}
+                      onChange={e => setScheduleForm(prev => ({ ...prev, endAt: e.target.value }))}
+                    />
+                  </label>
+                  <label className="text-xs font-medium text-slate-700">
+                    Delivery mode *
+                    <select
+                      className={field + ' mt-1'}
+                      value={scheduleForm.deliveryMode}
+                      onChange={e =>
+                        setScheduleForm(prev => ({
+                          ...prev,
+                          deliveryMode: e.target.value as CustomRequestScheduleFormValues['deliveryMode'],
+                        }))
+                      }
+                    >
+                      <option value="ON_SITE">On-site</option>
+                      <option value="HYBRID">Hybrid</option>
+                      <option value="REMOTE">Remote</option>
+                    </select>
+                  </label>
+                  <label className="text-xs font-medium text-slate-700">
+                    Location {scheduleForm.deliveryMode !== 'REMOTE' ? '*' : '(optional)'}
+                    <input
+                      className={field + ' mt-1'}
+                      value={scheduleForm.location}
+                      onChange={e => setScheduleForm(prev => ({ ...prev, location: e.target.value }))}
+                    />
+                  </label>
+                  <label className="text-xs font-medium text-slate-700">
+                    Capacity (min {selectedCustom.participantCount}) *
+                    <input
+                      type="number"
+                      min={selectedCustom.participantCount}
+                      max={5000}
+                      className={field + ' mt-1'}
+                      value={scheduleForm.capacity}
+                      onChange={e => setScheduleForm(prev => ({ ...prev, capacity: e.target.value }))}
+                    />
+                  </label>
+                  <label className="text-xs font-medium text-slate-700">
+                    Pricing *
+                    <select
+                      className={field + ' mt-1'}
+                      value={scheduleForm.pricingType}
+                      onChange={e =>
+                        setScheduleForm(prev => ({
+                          ...prev,
+                          pricingType: e.target.value as 'FREE' | 'PAID',
+                        }))
+                      }
+                    >
+                      <option value="FREE">Free</option>
+                      <option value="PAID">Paid</option>
+                    </select>
+                  </label>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button type="submit" className={secondary} disabled={apiUnavailable || scheduleBusy}>
+                    {scheduleBusy ? 'Saving…' : 'Propose schedule'}
+                  </button>
+                  {selectedCustom.status === 'APPROVED' && (
+                    <button
+                      type="button"
+                      className={button}
+                      disabled={apiUnavailable || scheduleBusy}
+                      onClick={async () => {
+                        setScheduleBusy(true)
+                        setScheduleError('')
+                        try {
+                          const overrides = scheduleForm.startAt ? scheduleForm : undefined
+                          const res = await confirmCustomRequestSchedule(selectedCustom.id, overrides)
+                          if (res.status === 'unavailable') {
+                            setScheduleError(res.reason)
+                            return
+                          }
+                          setSelectedCustom(res.data)
+                          setNotice('Custom exposure scheduled.')
+                          setRevision(v => v + 1)
+                        } catch (failure) {
+                          setScheduleError(formatApiError(failure, 'Unable to confirm schedule.'))
+                        } finally {
+                          setScheduleBusy(false)
+                        }
+                      }}
+                    >
+                      <CalendarCheck size={15} /> Confirm & schedule
+                    </button>
+                  )}
+                </div>
+              </form>
+            </div>
+          )}
+
+          {selectedCustom.history && selectedCustom.history.length > 0 && (
+            <div className="mt-6 border-t border-slate-100 pt-4">
+              <h4 className="text-sm font-semibold text-slate-900">History</h4>
+              <ul className="mt-2 space-y-1.5 text-xs text-slate-600">
+                {selectedCustom.history.map(item => (
+                  <li key={item.id}>
+                    <strong>{humanize(item.eventType)}</strong> by {item.actorName} · {dateTime(item.occurredAt)}
+                    {item.remarks ? ` — ${item.remarks}` : ''}
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
         </section>
@@ -483,18 +710,20 @@ export default function RequestReviewPanel({
           >
             College Custom Requests
           </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={queueTab === 'participation'}
-            className={queueTab === 'participation' ? button : secondary}
-            onClick={() => {
-              setQueueTab('participation')
-              setFilters(DEFAULT_FILTERS)
-            }}
-          >
-            Student Participation Requests
-          </button>
+          {canApprove && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={queueTab === 'participation'}
+              className={queueTab === 'participation' ? button : secondary}
+              onClick={() => {
+                setQueueTab('participation')
+                setFilters(DEFAULT_FILTERS)
+              }}
+            >
+              Student Participation Requests
+            </button>
+          )}
         </div>
       )}
 
@@ -549,8 +778,19 @@ export default function RequestReviewPanel({
                   <td className="whitespace-nowrap">{item.preferredStartDate} – {item.preferredEndDate}</td>
                   <td><Status value={item.status} /></td>
                   <td>
-                    <button type="button" className={secondary} onClick={() => setSelectedCustom(item)}>
-                      Review
+                    <button
+                      type="button"
+                      className={secondary}
+                      onClick={async () => {
+                        try {
+                          const detail = await getIncomingCustomRequest(item.id)
+                          setSelectedCustom(detail.status === 'available' ? detail.data : item)
+                        } catch {
+                          setSelectedCustom(item)
+                        }
+                      }}
+                    >
+                      {canApprove ? 'Review' : 'View'}
                     </button>
                   </td>
                 </tr>

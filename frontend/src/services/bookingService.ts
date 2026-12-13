@@ -8,10 +8,24 @@ import type {
   BookingPage,
   BookingServiceResult,
   CollegeBookingFormValues,
+  CollegeBookingRecoveryResult,
+} from '../types/booking'
+import {
+  findUnambiguousMatchingBooking,
+  isBookingConflictError,
+  isUncertainBookingOutcomeError,
+  recoverCollegeBookingAfterUncertainOutcome as recoverCollegeBookingWithList,
 } from '../types/booking'
 import type { CollegeDepartmentOption, ParticipationRequest } from '../types/request'
 import { fetchCollegeDepartmentsForRequests } from './requestService'
 import { buildApiQuery, isServiceUnavailableError } from './serviceHelpers'
+
+export {
+  findUnambiguousMatchingBooking,
+  isBookingConflictError,
+  isUncertainBookingOutcomeError,
+}
+export type { CollegeBookingRecoveryResult }
 
 /**
  * Confirmed backend API: GET /api/v1/college/departments (CollegeController.java).
@@ -124,6 +138,13 @@ export async function listCollegeBookings(
  */
 export async function getCollegeBooking(bookingId: number): Promise<Booking> {
   return authorized<Booking>('get', `/college/bookings/${bookingId}`)
+}
+
+export async function recoverCollegeBookingAfterUncertainOutcome(
+  values: CollegeBookingFormValues,
+  listFn: (filters: BookingFilterParams) => Promise<BookingServiceResult<BookingPage>> = listCollegeBookings,
+): Promise<CollegeBookingRecoveryResult> {
+  return recoverCollegeBookingWithList(values, listFn)
 }
 
 /**

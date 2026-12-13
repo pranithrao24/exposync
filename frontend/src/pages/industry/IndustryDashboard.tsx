@@ -81,9 +81,9 @@ const sections = [
   { key: 'reviews', title: 'Reviews & Feedback', icon: Star },
   { key: 'messages', title: 'Messages', icon: MessageSquare },
   { key: 'notifications', title: 'Notifications', icon: Bell },
-  { key: 'requests', title: 'Requests', icon: Inbox, adminOnly: true },
+  { key: 'requests', title: 'Requests', icon: Inbox },
   { key: 'staff', title: 'Supervisors & Mentors', icon: Users, adminOnly: true },
-  { key: 'subscription', title: 'Subscription', icon: CreditCard, adminOnly: true },
+  { key: 'subscription', title: 'Subscription', icon: CreditCard },
   { key: 'settings', title: 'Account Settings', icon: Settings },
 ]
 
@@ -440,7 +440,7 @@ function IndustryDashboardContent({ account }: { account: NonNullable<ReturnType
         <MessagingPanel
           portal="industry"
           onOpenContext={contextType => {
-            if (contextType === 'PROJECT') navigate(`${root}/projects`)
+            if (contextType === 'PARTICIPATION_REQUEST') navigate(`${root}/requests`)
             else if (contextType === 'OPPORTUNITY') navigate(`${root}/opportunities`)
             else navigate(`${root}/bookings`)
           }}

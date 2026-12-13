@@ -1,6 +1,17 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { ArrowLeft, Plus, ShieldAlert } from 'lucide-react'
+import {
+  ArrowLeft,
+  CalendarCheck,
+  CheckCircle2,
+  Edit3,
+  Plus,
+  RotateCcw,
+  Save,
+  Send,
+  ShieldAlert,
+  XCircle,
+} from 'lucide-react'
 import {
   Filters,
   Loading,
@@ -13,22 +24,31 @@ import {
   panel,
   secondary,
 } from '../../pages/admin/AdminComponents'
-import { dateTime } from '../../pages/admin/adminData'
+import { dateTime, humanize } from '../../pages/admin/adminData'
 import {
+  cancelCollegeCustomRequest,
   fetchCollegeDepartmentsForRequests,
+  getCollegeCustomRequest,
   listCollegeCustomRequests,
   listVerifiedIndustriesForCustomRequest,
+  respondToCustomRequestSchedule,
   submitCollegeCustomRequest,
+  submitCollegeCustomRequestDraft,
+  updateCollegeCustomRequestDraft,
+  withdrawCollegeCustomRequest,
 } from '../../services/requestService'
+import { formatApiError } from '../../services/serviceHelpers'
 import { EXPOSURE_TYPES, exposureTypeLabel } from '../../types/opportunity'
 import type { ExposureType } from '../../types/opportunity'
 import {
   CUSTOM_REQUEST_STATUSES,
   DEFAULT_CUSTOM_REQUEST_FORM,
+  formatCustomScheduleSummary,
   validateCustomRequestForm,
 } from '../../types/request'
 import type {
   CollegeDepartmentOption,
+  CollegeScheduleResponseAction,
   CustomExposureRequest,
   CustomRequestFormValues,
   IndustryOption,
@@ -37,17 +57,18 @@ import type {
   RequestServiceResult,
 } from '../../types/request'
 
-type SubView = 'list' | 'create'
+type SubTab = 'history' | 'create' | 'edit'
 
 const DEFAULT_FILTERS: RequestFilterParams = {
   search: '',
   exposureType: '',
   status: '',
+  industryId: '',
   page: 0,
   size: 10,
 }
 
-function PendingNotice({ message }: { message: string }) {
+function UnavailableNotice({ message }: { message: string }) {
   return (
     <div
       role="status"
@@ -59,626 +80,718 @@ function PendingNotice({ message }: { message: string }) {
   )
 }
 
-function useCustomRequestResources(filters: RequestFilterParams, revision: number) {
-  const [data, setData] = useState<{
-    history: RequestServiceResult<RequestPage<CustomExposureRequest>>
-    industries: RequestServiceResult<IndustryOption[]>
-    departments: CollegeDepartmentOption[]
-    departmentsError: boolean
-  } | undefined>(undefined)
+function toFormValues(req: CustomExposureRequest): CustomRequestFormValues {
+  return {
+    industryId: String(req.industryId),
+    title: req.title,
+    exposureType: req.exposureType,
+    description: req.description ?? '',
+    departmentId: req.departmentId ? String(req.departmentId) : '',
+    departmentName: req.departmentName,
+    participantCount: String(req.participantCount),
+    preferredStartDate: req.preferredStartDate,
+    preferredEndDate: req.preferredEndDate,
+    learningObjectives: req.learningObjectives,
+    specialRequirements: req.specialRequirements ?? '',
+    additionalNotes: req.additionalNotes ?? '',
+    submitImmediately: false,
+  }
+}
+
+export default function CollegeCustomRequestsPanel({ canSubmit = true }: { canSubmit?: boolean }) {
+  const [tab, setTab] = useState<SubTab>('history')
+  const [filters, setFilters] = useState<RequestFilterParams>(DEFAULT_FILTERS)
+  const [revision, setRevision] = useState(0)
+  const [selected, setSelected] = useState<CustomExposureRequest | null>(null)
+  const [editingId, setEditingId] = useState<number | null>(null)
+  const [form, setForm] = useState<CustomRequestFormValues>(DEFAULT_CUSTOM_REQUEST_FORM)
+  const [formErrors, setFormErrors] = useState<Partial<Record<keyof CustomRequestFormValues, string>>>({})
+  const [saving, setSaving] = useState(false)
+  const [notice, setNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
+
+  const [busyAction, setBusyAction] = useState<string | null>(null)
+  const [actionReason, setActionReason] = useState('')
+  const [scheduleRemarks, setScheduleRemarks] = useState('')
+
+  const [requestsResult, setRequestsResult] = useState<
+    RequestServiceResult<RequestPage<CustomExposureRequest>> | undefined
+  >(undefined)
+  const [industriesResult, setIndustriesResult] = useState<
+    RequestServiceResult<IndustryOption[]> | undefined
+  >(undefined)
+  const [departments, setDepartments] = useState<CollegeDepartmentOption[]>([])
   const [failed, setFailed] = useState(false)
-  const [retryCount, setRetryCount] = useState(0)
 
   useEffect(() => {
     let active = true
     Promise.all([
       listCollegeCustomRequests(filters),
       listVerifiedIndustriesForCustomRequest(),
-      fetchCollegeDepartmentsForRequests()
-        .then(items => ({ items: items.filter(item => item.active), error: false }))
-        .catch(() => ({ items: [] as CollegeDepartmentOption[], error: true })),
+      fetchCollegeDepartmentsForRequests().catch(() => [] as CollegeDepartmentOption[]),
     ])
-      .then(([history, industries, deptResult]) => {
+      .then(([reqs, inds, depts]) => {
         if (!active) return
-        setData({
-          history,
-          industries,
-          departments: deptResult.items,
-          departmentsError: deptResult.error,
-        })
+        setRequestsResult(reqs)
+        setIndustriesResult(inds)
+        setDepartments(depts.filter(d => d.active))
         setFailed(false)
       })
       .catch(() => {
         if (!active) return
         setFailed(true)
       })
-    return () => {
-      active = false
-    }
-  }, [filters, revision, retryCount])
+    return () => { active = false }
+  }, [filters, revision])
 
-  return {
-    data,
-    failed,
-    retry: () => {
-      setData(undefined)
-      setFailed(false)
-      setRetryCount(count => count + 1)
-    },
-  }
-}
+  const industries = industriesResult?.status === 'available' ? industriesResult.data : []
+  const apiUnavailable = requestsResult?.status === 'unavailable'
 
-function CustomRequestDetailView({
-  request,
-  onBack,
-}: {
-  request: CustomExposureRequest
-  onBack: () => void
-}) {
-  return (
-    <div className="space-y-5">
-      <button type="button" className={secondary} onClick={onBack}>
-        <ArrowLeft size={16} aria-hidden="true" />
-        Back to custom requests
-      </button>
-
-      <section className={panel + ' p-6'}>
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-block rounded-full bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-900">
-                {exposureTypeLabel(request.exposureType)}
-              </span>
-              <Status value={request.status} />
-            </div>
-            <h3 className="mt-3 text-xl font-bold text-slate-900">{request.title}</h3>
-            <p className="mt-1 text-sm text-slate-600">
-              Target industry: {request.industryName ?? `Industry #${request.industryId}`}
-            </p>
-          </div>
-          <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm">
-            <p className="text-xs text-slate-500">Participating students</p>
-            <p className="mt-1 text-lg font-bold">{request.participantCount}</p>
-          </div>
-        </div>
-
-        <dl className="mt-5 grid gap-4 border-t border-slate-100 pt-4 text-sm sm:grid-cols-3">
-          <div>
-            <dt className="text-slate-500">Department / Program</dt>
-            <dd className="mt-1 font-medium">{request.departmentName}</dd>
-          </div>
-          <div>
-            <dt className="text-slate-500">Preferred dates</dt>
-            <dd className="mt-1 font-medium">
-              {request.preferredStartDate} to {request.preferredEndDate}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-slate-500">Submitted</dt>
-            <dd className="mt-1 font-medium">{dateTime(request.createdAt)}</dd>
-          </div>
-        </dl>
-
-        <div className="mt-5 space-y-4 border-t border-slate-100 pt-4 text-sm">
-          <div>
-            <h4 className="font-semibold text-slate-800">Learning objectives</h4>
-            <p className="mt-1 whitespace-pre-line text-slate-700">{request.learningObjectives}</p>
-          </div>
-          {request.specialRequirements && (
-            <div>
-              <h4 className="font-semibold text-slate-800">Special requirements</h4>
-              <p className="mt-1 whitespace-pre-line text-slate-700">{request.specialRequirements}</p>
-            </div>
-          )}
-          {request.additionalNotes && (
-            <div>
-              <h4 className="font-semibold text-slate-800">Additional notes</h4>
-              <p className="mt-1 whitespace-pre-line text-slate-700">{request.additionalNotes}</p>
-            </div>
-          )}
-        </div>
-      </section>
-
-      <section className={panel + ' p-6'}>
-        <h4 className="text-base font-semibold">Industry review & schedule outcome</h4>
-        {request.reviewerRemarks ? (
-          <div className="mt-2 space-y-1 text-sm">
-            <p className="text-slate-700">{request.reviewerRemarks}</p>
-            <p className="text-xs text-slate-500">
-              {request.reviewedByName ?? 'Industry reviewer'}
-              {request.reviewedAt ? ` · ${dateTime(request.reviewedAt)}` : ''}
-            </p>
-          </div>
-        ) : (
-          <p className="mt-2 text-sm text-slate-600">No industry review remarks recorded yet.</p>
-        )}
-      </section>
-    </div>
-  )
-}
-
-function CustomRequestForm({
-  canSubmit,
-  industries,
-  industriesUnavailableReason,
-  departments,
-  departmentsError,
-  apiUnavailable,
-  onSubmitted,
-  onCancel,
-}: {
-  canSubmit: boolean
-  industries: IndustryOption[]
-  industriesUnavailableReason: string | null
-  departments: CollegeDepartmentOption[]
-  departmentsError: boolean
-  apiUnavailable: boolean
-  onSubmitted: () => void
-  onCancel: () => void
-}) {
-  const [values, setValues] = useState<CustomRequestFormValues>(DEFAULT_CUSTOM_REQUEST_FORM)
-  const [touched, setTouched] = useState<Partial<Record<keyof CustomRequestFormValues, boolean>>>({})
-  const [showAllErrors, setShowAllErrors] = useState(false)
-  const [validationNotice, setValidationNotice] = useState('')
-  const [submitError, setSubmitError] = useState('')
-  const [busy, setBusy] = useState(false)
-
-  const hasDepartments = departments.length > 0
-  const errors = validateCustomRequestForm(values, {
-    requireIndustry: industries.length > 0,
-    hasDepartmentOptions: hasDepartments,
-  })
-  const hasErrors = Object.keys(errors).length > 0
-  const selectedExposure = EXPOSURE_TYPES.find(item => item.value === values.exposureType)
-  const writeDisabled = !canSubmit || apiUnavailable || Boolean(industriesUnavailableReason) || busy
-
-  function setField<K extends keyof CustomRequestFormValues>(key: K, nextValue: CustomRequestFormValues[K]) {
-    setValues(prev => ({ ...prev, [key]: nextValue }))
-    setValidationNotice('')
-    setSubmitError('')
+  function startCreate() {
+    setForm(DEFAULT_CUSTOM_REQUEST_FORM)
+    setFormErrors({})
+    setNotice(null)
+    setEditingId(null)
+    setTab('create')
   }
 
-  function markTouched(key: keyof CustomRequestFormValues) {
-    setTouched(prev => ({ ...prev, [key]: true }))
+  function startEdit(req: CustomExposureRequest) {
+    setForm(toFormValues(req))
+    setFormErrors({})
+    setNotice(null)
+    setEditingId(req.id)
+    setTab('edit')
   }
 
-  function visibleError(key: keyof CustomRequestFormValues) {
-    return (showAllErrors || touched[key]) ? errors[key] : undefined
-  }
-
-  function validateNow() {
-    setShowAllErrors(true)
-    setSubmitError('')
-    if (hasErrors) {
-      setValidationNotice('Fix the highlighted fields below.')
-    } else {
-      setValidationNotice(
-        apiUnavailable || industriesUnavailableReason
-          ? 'All custom request fields are valid. Submission remains disabled until backend Custom Request and Verified Industry endpoints are available.'
-          : 'All custom request fields are valid.',
-      )
-    }
-  }
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSave(event: FormEvent, submitNow: boolean) {
     event.preventDefault()
-    setShowAllErrors(true)
-    setValidationNotice('')
-    setSubmitError('')
-    if (hasErrors || writeDisabled) return
+    const payload: CustomRequestFormValues = { ...form, submitImmediately: submitNow }
+    const errs = validateCustomRequestForm(payload, {
+      requireIndustry: true,
+      hasDepartmentOptions: departments.length > 0,
+    })
+    setFormErrors(errs)
+    if (Object.keys(errs).length > 0) return
 
-    setBusy(true)
+    setSaving(true)
+    setNotice(null)
     try {
-      const response = await submitCollegeCustomRequest(values)
-      if (response.status === 'unavailable') {
-        setSubmitError(response.reason)
+      const isEdit = tab === 'edit' && editingId !== null
+      const res = isEdit
+        ? await updateCollegeCustomRequestDraft(editingId, payload)
+        : await submitCollegeCustomRequest(payload)
+      if (res.status === 'unavailable') {
+        setNotice({ tone: 'error', text: res.reason })
         return
       }
-      onSubmitted()
-    } catch {
-      setSubmitError('The custom exposure request could not be submitted. Please try again.')
+      setSelected(res.data)
+      setTab('history')
+      setRevision(r => r + 1)
+      setNotice({
+        tone: 'ok',
+        text: isEdit
+          ? 'Draft updated.'
+          : submitNow
+            ? 'Custom exposure request submitted to target industry.'
+            : 'Custom exposure request saved as draft.',
+      })
+    } catch (failure) {
+      setNotice({ tone: 'error', text: formatApiError(failure, 'Unable to save custom request.') })
     } finally {
-      setBusy(false)
+      setSaving(false)
     }
   }
 
-  return (
-    <div className="max-w-4xl space-y-5">
-      {!canSubmit && (
-        <PendingNotice message="Only College Administrators can submit college-wide custom exposure requests." />
-      )}
-      {canSubmit && (apiUnavailable || industriesUnavailableReason) && (
-        <PendingNotice
-          message={
-            industriesUnavailableReason
-              ?? 'Custom exposure request submission is disabled until Developer 1 implements the backend Custom Request endpoints.'
-          }
-        />
-      )}
+  async function handleOpenDetail(requestId: number) {
+    setNotice(null)
+    try {
+      const res = await getCollegeCustomRequest(requestId)
+      if (res.status === 'available') {
+        setSelected(res.data)
+      } else {
+        setNotice({ tone: 'error', text: res.reason })
+      }
+    } catch (failure) {
+      setNotice({ tone: 'error', text: formatApiError(failure, 'Unable to load request details.') })
+    }
+  }
 
-      <form className={panel + ' space-y-5 p-6'} onSubmit={event => void handleSubmit(event)} noValidate>
-        <div>
-          <h3 className="text-lg font-semibold">Request custom industrial exposure</h3>
-          <p className="mt-1 text-sm text-slate-600">
-            Propose a tailored visit, training, shadowing, live project or supervised equipment session for your students.
-          </p>
-        </div>
+  async function handleSubmitDraft(requestId: number) {
+    setBusyAction('submit-draft')
+    setNotice(null)
+    try {
+      const res = await submitCollegeCustomRequestDraft(requestId)
+      if (res.status === 'unavailable') {
+        setNotice({ tone: 'error', text: res.reason })
+        return
+      }
+      setSelected(res.data)
+      setRevision(r => r + 1)
+      setNotice({ tone: 'ok', text: 'Draft submitted to industry.' })
+    } catch (failure) {
+      setNotice({ tone: 'error', text: formatApiError(failure, 'Unable to submit draft.') })
+    } finally {
+      setBusyAction(null)
+    }
+  }
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block text-sm font-medium sm:col-span-2">
-            Target verified industry
-            <select
-              className={field + ' mt-1'}
-              name="industryId"
-              value={values.industryId}
-              onChange={event => setField('industryId', event.target.value)}
-              onBlur={() => markTouched('industryId')}
-              disabled={!canSubmit || industries.length === 0 || busy}
-              aria-invalid={Boolean(visibleError('industryId'))}
-            >
-              <option value="">
-                {industries.length ? 'Select target industry' : 'Verified industries lookup pending backend API'}
-              </option>
-              {industries.map(item => (
-                <option key={item.id} value={item.id}>{item.name}</option>
-              ))}
-            </select>
-            {visibleError('industryId') && (
-              <span role="alert" className="mt-1 block text-xs text-rose-800">{visibleError('industryId')}</span>
-            )}
-          </label>
+  async function handleScheduleResponse(requestId: number, decision: CollegeScheduleResponseAction) {
+    if (decision === 'DECLINE' && scheduleRemarks.trim().length < 3) {
+      setNotice({ tone: 'error', text: 'Enter remarks (at least 3 characters) when declining a schedule proposal.' })
+      return
+    }
+    setBusyAction(`respond-${decision}`)
+    setNotice(null)
+    try {
+      const res = await respondToCustomRequestSchedule(requestId, decision, scheduleRemarks)
+      if (res.status === 'unavailable') {
+        setNotice({ tone: 'error', text: res.reason })
+        return
+      }
+      setScheduleRemarks('')
+      setSelected(res.data)
+      setRevision(r => r + 1)
+      setNotice({
+        tone: 'ok',
+        text: decision === 'ACCEPT' ? 'Proposed schedule accepted.' : 'Proposed schedule declined.',
+      })
+    } catch (failure) {
+      setNotice({ tone: 'error', text: formatApiError(failure, 'Unable to respond to schedule.') })
+    } finally {
+      setBusyAction(null)
+    }
+  }
 
-          <label className="block text-sm font-medium sm:col-span-2">
-            Request title
-            <input
-              className={field + ' mt-1'}
-              name="title"
-              maxLength={160}
-              value={values.title}
-              onChange={event => setField('title', event.target.value)}
-              onBlur={() => markTouched('title')}
-              disabled={!canSubmit || busy}
-              aria-invalid={Boolean(visibleError('title'))}
-              placeholder="e.g. Third-Year Robotics & PLC Practical Training Cohort"
-            />
-            {visibleError('title') && (
-              <span role="alert" className="mt-1 block text-xs text-rose-800">{visibleError('title')}</span>
-            )}
-          </label>
+  async function handleCancelOrWithdraw(requestId: number, kind: 'cancel' | 'withdraw') {
+    setBusyAction(kind)
+    setNotice(null)
+    try {
+      const res =
+        kind === 'cancel'
+          ? await cancelCollegeCustomRequest(requestId, actionReason)
+          : await withdrawCollegeCustomRequest(requestId, actionReason)
+      if (res.status === 'unavailable') {
+        setNotice({ tone: 'error', text: res.reason })
+        return
+      }
+      setActionReason('')
+      setSelected(res.data)
+      setRevision(r => r + 1)
+      setNotice({
+        tone: 'ok',
+        text: kind === 'cancel' ? 'Custom request cancelled.' : 'Custom request withdrawn.',
+      })
+    } catch (failure) {
+      setNotice({ tone: 'error', text: formatApiError(failure, `Unable to ${kind} request.`) })
+    } finally {
+      setBusyAction(null)
+    }
+  }
 
-          <label className="block text-sm font-medium">
-            Exposure type
-            <select
-              className={field + ' mt-1'}
-              name="exposureType"
-              value={values.exposureType}
-              onChange={event => setField('exposureType', event.target.value as ExposureType)}
-              onBlur={() => markTouched('exposureType')}
-              disabled={!canSubmit || busy}
-              aria-invalid={Boolean(visibleError('exposureType'))}
-            >
-              {EXPOSURE_TYPES.map(item => (
-                <option key={item.value} value={item.value}>{item.label}</option>
-              ))}
-            </select>
-            {selectedExposure && (
-              <span className="mt-1 block text-xs text-slate-600">{selectedExposure.description}</span>
-            )}
-          </label>
+  if (failed) {
+    return (
+      <div className={panel + ' p-6 text-sm'}>
+        <p className="text-rose-700">Unable to load custom exposure requests.</p>
+        <button type="button" className={secondary + ' mt-3'} onClick={() => setRevision(r => r + 1)}>
+          <RotateCcw size={15} /> Retry
+        </button>
+      </div>
+    )
+  }
 
-          <label className="block text-sm font-medium">
-            Number of participating students
-            <input
-              type="number"
-              min={1}
-              max={500}
-              step={1}
-              className={field + ' mt-1'}
-              name="participantCount"
-              value={values.participantCount}
-              onChange={event => setField('participantCount', event.target.value)}
-              onBlur={() => markTouched('participantCount')}
-              disabled={!canSubmit || busy}
-              aria-invalid={Boolean(visibleError('participantCount'))}
-            />
-            {visibleError('participantCount') && (
-              <span role="alert" className="mt-1 block text-xs text-rose-800">{visibleError('participantCount')}</span>
-            )}
-          </label>
+  if (tab === 'create' || tab === 'edit') {
+    const isEdit = tab === 'edit'
+    return (
+      <div className="space-y-4">
+        <button type="button" className={secondary} onClick={() => setTab('history')}>
+          <ArrowLeft size={16} /> Back to custom requests
+        </button>
 
-          {hasDepartments ? (
-            <label className="block text-sm font-medium sm:col-span-2">
-              Department
+        <form onSubmit={e => void handleSave(e, true)} className={panel + ' space-y-5 p-6'}>
+          <h2 className="text-xl font-bold text-slate-900">
+            {isEdit ? 'Edit draft custom request' : 'New custom exposure request'}
+          </h2>
+          {notice && (
+            <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-900">
+              {notice.text}
+            </div>
+          )}
+
+          <div className="grid gap-4 md:grid-cols-2">
+            <label className="text-sm font-medium text-slate-700">
+              Target verified industry *
               <select
                 className={field + ' mt-1'}
-                name="departmentId"
-                value={values.departmentId}
-                onChange={event => {
-                  const dept = departments.find(item => String(item.id) === event.target.value)
-                  setValues(prev => ({
-                    ...prev,
-                    departmentId: event.target.value,
-                    departmentName: dept?.name ?? '',
-                  }))
-                  setValidationNotice('')
-                }}
-                onBlur={() => markTouched('departmentId')}
-                disabled={!canSubmit || busy}
-                aria-invalid={Boolean(visibleError('departmentId'))}
+                value={form.industryId}
+                onChange={e => setForm(prev => ({ ...prev, industryId: e.target.value }))}
               >
-                <option value="">Select active college department</option>
-                {departments.map(dept => (
-                  <option key={dept.id} value={dept.id}>{dept.name}</option>
+                <option value="">Select industry…</option>
+                {industries.map(ind => (
+                  <option key={ind.id} value={ind.id}>{ind.name}</option>
                 ))}
               </select>
-              {visibleError('departmentId') && (
-                <span role="alert" className="mt-1 block text-xs text-rose-800">{visibleError('departmentId')}</span>
-              )}
+              {formErrors.industryId && <span className="mt-1 block text-xs text-rose-700">{formErrors.industryId}</span>}
             </label>
-          ) : (
-            <label className="block text-sm font-medium sm:col-span-2">
-              Department or academic program
+
+            <label className="text-sm font-medium text-slate-700">
+              Request title *
               <input
                 className={field + ' mt-1'}
-                name="departmentName"
-                maxLength={120}
-                value={values.departmentName}
-                onChange={event => setField('departmentName', event.target.value)}
-                onBlur={() => markTouched('departmentName')}
-                disabled={!canSubmit || busy}
-                aria-invalid={Boolean(visibleError('departmentName'))}
-                placeholder="e.g. Mechanical Engineering"
+                value={form.title}
+                onChange={e => setForm(prev => ({ ...prev, title: e.target.value }))}
               />
-              {departmentsError && (
-                <span className="mt-1 block text-xs text-slate-600">
-                  Active college departments could not be loaded; enter the academic program name manually.
-                </span>
-              )}
-              {visibleError('departmentName') && (
-                <span role="alert" className="mt-1 block text-xs text-rose-800">{visibleError('departmentName')}</span>
-              )}
+              {formErrors.title && <span className="mt-1 block text-xs text-rose-700">{formErrors.title}</span>}
             </label>
-          )}
 
-          <label className="block text-sm font-medium">
-            Preferred start date
-            <input
-              type="date"
-              className={field + ' mt-1'}
-              name="preferredStartDate"
-              value={values.preferredStartDate}
-              onChange={event => setField('preferredStartDate', event.target.value)}
-              onBlur={() => markTouched('preferredStartDate')}
-              disabled={!canSubmit || busy}
-              aria-invalid={Boolean(visibleError('preferredStartDate'))}
-            />
-            {visibleError('preferredStartDate') && (
-              <span role="alert" className="mt-1 block text-xs text-rose-800">{visibleError('preferredStartDate')}</span>
+            <label className="text-sm font-medium text-slate-700">
+              Exposure type *
+              <select
+                className={field + ' mt-1'}
+                value={form.exposureType}
+                onChange={e => setForm(prev => ({ ...prev, exposureType: e.target.value as ExposureType }))}
+              >
+                {EXPOSURE_TYPES.map(t => (
+                  <option key={t.value} value={t.value}>{t.label}</option>
+                ))}
+              </select>
+            </label>
+
+            {departments.length > 0 ? (
+              <label className="text-sm font-medium text-slate-700">
+                Department *
+                <select
+                  className={field + ' mt-1'}
+                  value={form.departmentId}
+                  onChange={e => {
+                    const dept = departments.find(d => String(d.id) === e.target.value)
+                    setForm(prev => ({
+                      ...prev,
+                      departmentId: e.target.value,
+                      departmentName: dept?.name ?? prev.departmentName,
+                    }))
+                  }}
+                >
+                  <option value="">Select department…</option>
+                  {departments.map(d => (
+                    <option key={d.id} value={d.id}>{d.name}</option>
+                  ))}
+                </select>
+                {formErrors.departmentId && <span className="mt-1 block text-xs text-rose-700">{formErrors.departmentId}</span>}
+              </label>
+            ) : (
+              <label className="text-sm font-medium text-slate-700">
+                Department / Academic program *
+                <input
+                  className={field + ' mt-1'}
+                  value={form.departmentName}
+                  onChange={e => setForm(prev => ({ ...prev, departmentName: e.target.value }))}
+                />
+                {formErrors.departmentName && <span className="mt-1 block text-xs text-rose-700">{formErrors.departmentName}</span>}
+              </label>
             )}
-          </label>
 
-          <label className="block text-sm font-medium">
-            Preferred end date
-            <input
-              type="date"
-              className={field + ' mt-1'}
-              name="preferredEndDate"
-              value={values.preferredEndDate}
-              onChange={event => setField('preferredEndDate', event.target.value)}
-              onBlur={() => markTouched('preferredEndDate')}
-              disabled={!canSubmit || busy}
-              aria-invalid={Boolean(visibleError('preferredEndDate'))}
-            />
-            {visibleError('preferredEndDate') && (
-              <span role="alert" className="mt-1 block text-xs text-rose-800">{visibleError('preferredEndDate')}</span>
-            )}
-          </label>
+            <label className="text-sm font-medium text-slate-700">
+              Participant count (1–500) *
+              <input
+                type="number"
+                min={1}
+                max={500}
+                className={field + ' mt-1'}
+                value={form.participantCount}
+                onChange={e => setForm(prev => ({ ...prev, participantCount: e.target.value }))}
+              />
+              {formErrors.participantCount && <span className="mt-1 block text-xs text-rose-700">{formErrors.participantCount}</span>}
+            </label>
 
-          <label className="block text-sm font-medium sm:col-span-2">
-            Learning objectives
+            <div className="grid grid-cols-2 gap-3">
+              <label className="text-sm font-medium text-slate-700">
+                Preferred start *
+                <input
+                  type="date"
+                  className={field + ' mt-1'}
+                  value={form.preferredStartDate}
+                  onChange={e => setForm(prev => ({ ...prev, preferredStartDate: e.target.value }))}
+                />
+                {formErrors.preferredStartDate && <span className="mt-1 block text-xs text-rose-700">{formErrors.preferredStartDate}</span>}
+              </label>
+              <label className="text-sm font-medium text-slate-700">
+                Preferred end *
+                <input
+                  type="date"
+                  className={field + ' mt-1'}
+                  value={form.preferredEndDate}
+                  onChange={e => setForm(prev => ({ ...prev, preferredEndDate: e.target.value }))}
+                />
+                {formErrors.preferredEndDate && <span className="mt-1 block text-xs text-rose-700">{formErrors.preferredEndDate}</span>}
+              </label>
+            </div>
+          </div>
+
+          <label className="block text-sm font-medium text-slate-700">
+            Description (optional)
             <textarea
+              rows={2}
               className={field + ' mt-1'}
-              name="learningObjectives"
+              value={form.description}
+              onChange={e => setForm(prev => ({ ...prev, description: e.target.value }))}
+            />
+          </label>
+
+          <label className="block text-sm font-medium text-slate-700">
+            Learning objectives *
+            <textarea
               rows={3}
-              maxLength={1500}
-              value={values.learningObjectives}
-              onChange={event => setField('learningObjectives', event.target.value)}
-              onBlur={() => markTouched('learningObjectives')}
-              disabled={!canSubmit || busy}
-              aria-invalid={Boolean(visibleError('learningObjectives'))}
-              placeholder="Outline curriculum outcomes, equipment exposure or mentor supervision goals."
-            />
-            {visibleError('learningObjectives') && (
-              <span role="alert" className="mt-1 block text-xs text-rose-800">{visibleError('learningObjectives')}</span>
-            )}
-          </label>
-
-          <label className="block text-sm font-medium sm:col-span-2">
-            Special requirements (optional)
-            <textarea
               className={field + ' mt-1'}
-              name="specialRequirements"
-              rows={2}
-              maxLength={1000}
-              value={values.specialRequirements}
-              onChange={event => setField('specialRequirements', event.target.value)}
-              onBlur={() => markTouched('specialRequirements')}
-              disabled={!canSubmit || busy}
-              aria-invalid={Boolean(visibleError('specialRequirements'))}
-              placeholder="Accessibility accommodations, faculty escort notes, or lab safety clearances."
+              value={form.learningObjectives}
+              onChange={e => setForm(prev => ({ ...prev, learningObjectives: e.target.value }))}
             />
-            {visibleError('specialRequirements') && (
-              <span role="alert" className="mt-1 block text-xs text-rose-800">{visibleError('specialRequirements')}</span>
-            )}
+            {formErrors.learningObjectives && <span className="mt-1 block text-xs text-rose-700">{formErrors.learningObjectives}</span>}
           </label>
 
-          <label className="block text-sm font-medium sm:col-span-2">
-            Additional notes (optional)
-            <textarea
-              className={field + ' mt-1'}
-              name="additionalNotes"
-              rows={2}
-              maxLength={1000}
-              value={values.additionalNotes}
-              onChange={event => setField('additionalNotes', event.target.value)}
-              onBlur={() => markTouched('additionalNotes')}
-              disabled={!canSubmit || busy}
-              aria-invalid={Boolean(visibleError('additionalNotes'))}
-              placeholder="Flexible batch dates or academic calendar constraints."
-            />
-            {visibleError('additionalNotes') && (
-              <span role="alert" className="mt-1 block text-xs text-rose-800">{visibleError('additionalNotes')}</span>
+          <div className="grid gap-4 md:grid-cols-2">
+            <label className="text-sm font-medium text-slate-700">
+              Special requirements (optional)
+              <textarea
+                rows={2}
+                className={field + ' mt-1'}
+                value={form.specialRequirements}
+                onChange={e => setForm(prev => ({ ...prev, specialRequirements: e.target.value }))}
+              />
+            </label>
+            <label className="text-sm font-medium text-slate-700">
+              Additional notes (optional)
+              <textarea
+                rows={2}
+                className={field + ' mt-1'}
+                value={form.additionalNotes}
+                onChange={e => setForm(prev => ({ ...prev, additionalNotes: e.target.value }))}
+              />
+            </label>
+          </div>
+
+          <div className="flex flex-wrap gap-3">
+            {!isEdit && (
+              <button type="submit" className={button} disabled={saving}>
+                <Send size={15} /> {saving ? 'Submitting…' : 'Submit request'}
+              </button>
             )}
-          </label>
-        </div>
-
-        {validationNotice && (
-          <p role="status" className={`text-sm ${hasErrors ? 'text-rose-800' : 'text-teal-800'}`}>
-            {validationNotice}
-          </p>
-        )}
-        {submitError && <p role="alert" className="text-sm text-rose-800">{submitError}</p>}
-
-        <div className="flex flex-wrap items-center gap-3">
-          <button type="submit" className={button} disabled={writeDisabled}>
-            {busy ? 'Submitting…' : 'Submit custom request'}
-          </button>
-          {canSubmit && (
-            <button type="button" className={secondary} onClick={validateNow} disabled={busy}>
-              Validate request
+            <button
+              type="button"
+              className={isEdit ? button : secondary}
+              disabled={saving}
+              onClick={e => void handleSave(e, false)}
+            >
+              <Save size={15} /> {saving ? 'Saving…' : isEdit ? 'Save draft' : 'Save as draft'}
             </button>
-          )}
-          <button type="button" className={secondary} onClick={onCancel} disabled={busy}>
-            Back to history
+            <button type="button" className={secondary} onClick={() => setTab('history')}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      </div>
+    )
+  }
+
+  if (selected) {
+    const canModifyActive =
+      selected.status === 'DRAFT' ||
+      selected.status === 'SUBMITTED' ||
+      selected.status === 'UNDER_REVIEW' ||
+      selected.status === 'APPROVED'
+    const hasPendingProposal =
+      (selected.status === 'UNDER_REVIEW' || selected.status === 'APPROVED') &&
+      selected.collegeScheduleResponse === 'PENDING'
+
+    return (
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <button type="button" className={secondary} onClick={() => setSelected(null)}>
+            <ArrowLeft size={16} /> Back to custom requests
           </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Status value={selected.status} />
+            {canSubmit && selected.status === 'DRAFT' && (
+              <>
+                <button type="button" className={secondary} onClick={() => startEdit(selected)}>
+                  <Edit3 size={15} /> Edit draft
+                </button>
+                <button
+                  type="button"
+                  className={button}
+                  disabled={busyAction === 'submit-draft'}
+                  onClick={() => void handleSubmitDraft(selected.id)}
+                >
+                  <Send size={15} /> {busyAction === 'submit-draft' ? 'Submitting…' : 'Submit draft'}
+                </button>
+              </>
+            )}
+          </div>
         </div>
-      </form>
-    </div>
-  )
-}
 
-export default function CollegeCustomRequestsPanel({ canSubmit }: { canSubmit: boolean }) {
-  const [subView, setSubView] = useState<SubView>('list')
-  const [filters, setFilters] = useState<RequestFilterParams>(DEFAULT_FILTERS)
-  const [revision, setRevision] = useState(0)
-  const [selectedRequest, setSelectedRequest] = useState<CustomExposureRequest | null>(null)
+        {notice && (
+          <div
+            role={notice.tone === 'error' ? 'alert' : 'status'}
+            className={`rounded-xl border p-4 text-sm ${
+              notice.tone === 'error'
+                ? 'border-rose-200 bg-rose-50 text-rose-900'
+                : 'border-emerald-200 bg-emerald-50 text-emerald-900'
+            }`}
+          >
+            {notice.text}
+          </div>
+        )}
 
-  const resources = useCustomRequestResources(filters, revision)
-  const historyResponse = resources.data?.history
-  const industriesResponse = resources.data?.industries
-  const apiUnavailable = historyResponse?.status === 'unavailable'
-  const pageData = historyResponse?.status === 'available' ? historyResponse.data : null
-  const requests = pageData?.items ?? []
+        <section className={panel + ' p-6'}>
+          <p className="text-xs font-semibold tracking-wider text-teal-800 uppercase">
+            {exposureTypeLabel(selected.exposureType)} · {selected.departmentName}
+          </p>
+          <h2 className="mt-1 text-2xl font-bold text-slate-900">{selected.title}</h2>
+          <p className="mt-1 text-sm text-slate-600">
+            Target industry: <strong>{selected.industryName ?? `Industry #${selected.industryId}`}</strong>
+          </p>
+          {selected.description && <p className="mt-3 text-sm text-slate-700">{selected.description}</p>}
 
-  if (selectedRequest) {
-    return <CustomRequestDetailView request={selectedRequest} onBack={() => setSelectedRequest(null)} />
+          <dl className="mt-4 grid gap-4 border-t border-slate-100 pt-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <dt className="text-slate-500">Students</dt>
+              <dd className="mt-0.5 font-medium">{selected.participantCount}</dd>
+            </div>
+            <div>
+              <dt className="text-slate-500">Preferred Dates</dt>
+              <dd className="mt-0.5 font-medium">{selected.preferredStartDate} to {selected.preferredEndDate}</dd>
+            </div>
+            <div>
+              <dt className="text-slate-500">Requested By</dt>
+              <dd className="mt-0.5 font-medium">{selected.requestedByName ?? '—'}</dd>
+            </div>
+            <div>
+              <dt className="text-slate-500">Updated</dt>
+              <dd className="mt-0.5 font-medium">{dateTime(selected.updatedAt)}</dd>
+            </div>
+          </dl>
+
+          <div className="mt-4 space-y-2 border-t border-slate-100 pt-4 text-sm">
+            <p><strong>Learning objectives:</strong> {selected.learningObjectives}</p>
+            {selected.specialRequirements && (
+              <p><strong>Special requirements:</strong> {selected.specialRequirements}</p>
+            )}
+            {selected.reviewerRemarks && (
+              <p><strong>Industry remarks:</strong> {selected.reviewerRemarks}</p>
+            )}
+          </div>
+        </section>
+
+        {selected.proposedStartAt && (
+          <section className={panel + ' space-y-3 p-5'}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-lg font-semibold text-slate-900">Industry Schedule Proposal</h3>
+              {selected.collegeScheduleResponse && <Status value={selected.collegeScheduleResponse} />}
+            </div>
+            <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+              <div>
+                <dt className="text-slate-500">Proposed Window</dt>
+                <dd className="font-medium">{dateTime(selected.proposedStartAt)} – {dateTime(selected.proposedEndAt ?? '')}</dd>
+              </div>
+              <div>
+                <dt className="text-slate-500">Delivery & Location</dt>
+                <dd className="font-medium">
+                  {humanize(selected.proposedDeliveryMode ?? '')}
+                  {selected.proposedLocation ? ` · ${selected.proposedLocation}` : ''}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-slate-500">Capacity & Pricing</dt>
+                <dd className="font-medium">
+                  {selected.proposedCapacity} seats ·{' '}
+                  {selected.proposedPricingType === 'PAID'
+                    ? `${selected.proposedCurrency ?? 'INR'} ${selected.proposedPrice}`
+                    : 'FREE'}
+                </dd>
+              </div>
+              {selected.scheduleProposalNotes && (
+                <div>
+                  <dt className="text-slate-500">Notes</dt>
+                  <dd className="font-medium">{selected.scheduleProposalNotes}</dd>
+                </div>
+              )}
+            </dl>
+
+            {canSubmit && hasPendingProposal && (
+              <div className="space-y-3 border-t border-slate-100 pt-3">
+                <input
+                  className={field}
+                  placeholder="Schedule response remarks (required if declining)…"
+                  value={scheduleRemarks}
+                  onChange={e => setScheduleRemarks(e.target.value)}
+                />
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    className={button}
+                    disabled={busyAction !== null}
+                    onClick={() => void handleScheduleResponse(selected.id, 'ACCEPT')}
+                  >
+                    <CheckCircle2 size={15} /> Accept schedule
+                  </button>
+                  <button
+                    type="button"
+                    className="inline-flex items-center gap-2 rounded-lg border border-rose-200 px-3 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50"
+                    disabled={busyAction !== null}
+                    onClick={() => void handleScheduleResponse(selected.id, 'DECLINE')}
+                  >
+                    <XCircle size={15} /> Decline schedule
+                  </button>
+                </div>
+              </div>
+            )}
+          </section>
+        )}
+
+        {selected.status === 'SCHEDULED' && (
+          <section className="rounded-xl border border-emerald-200 bg-emerald-50 p-5 text-sm text-emerald-950">
+            <div className="flex items-center gap-2 font-semibold">
+              <CalendarCheck size={17} /> Exposure Scheduled
+            </div>
+            <p className="mt-1 font-medium">
+              {formatCustomScheduleSummary(selected)}
+              {selected.scheduledAt ? ` (${dateTime(selected.scheduledAt)})` : ''}
+            </p>
+            <p className="mt-1 text-xs text-emerald-900">
+              Scheduling creates or links an industry opportunity and session; create a college booking separately from Bookings or Opportunities when ready.
+            </p>
+          </section>
+        )}
+
+        {canSubmit && canModifyActive && (
+          <section className={panel + ' space-y-3 p-5'}>
+            <h3 className="text-sm font-semibold text-slate-900">Cancel or withdraw request</h3>
+            <input
+              className={field}
+              placeholder="Optional reason…"
+              value={actionReason}
+              onChange={e => setActionReason(e.target.value)}
+            />
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                className={secondary}
+                disabled={busyAction !== null}
+                onClick={() => void handleCancelOrWithdraw(selected.id, 'withdraw')}
+              >
+                Withdraw
+              </button>
+              <button
+                type="button"
+                className="rounded-lg border border-rose-200 px-3 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50"
+                disabled={busyAction !== null}
+                onClick={() => void handleCancelOrWithdraw(selected.id, 'cancel')}
+              >
+                Cancel request
+              </button>
+            </div>
+          </section>
+        )}
+
+        {selected.history.length > 0 && (
+          <section className={panel + ' p-5'}>
+            <h3 className="text-lg font-semibold text-slate-900">Status History</h3>
+            <ul className="mt-3 space-y-2 text-sm">
+              {selected.history.map(entry => (
+                <li key={entry.id} className="rounded-lg border border-slate-200 p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold">{humanize(entry.eventType)}</span>
+                    <span className="text-xs text-slate-500">{dateTime(entry.occurredAt)}</span>
+                  </div>
+                  <p className="mt-1 text-xs text-slate-600">
+                    {entry.actorName}
+                    {entry.fromStatus ? ` · ${humanize(entry.fromStatus)} -> ${humanize(entry.toStatus)}` : ` · ${humanize(entry.toStatus)}`}
+                  </p>
+                  {entry.remarks && <p className="mt-1 text-xs text-slate-700">{entry.remarks}</p>}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
+    )
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2" role="tablist" aria-label="College custom request views">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={subView === 'list'}
-            className={subView === 'list' ? button : secondary}
-            onClick={() => setSubView('list')}
-          >
-            Request History
-          </button>
-          {canSubmit && (
-            <button
-              type="button"
-              role="tab"
-              aria-selected={subView === 'create'}
-              className={subView === 'create' ? button : secondary}
-              onClick={() => setSubView('create')}
-            >
-              <Plus size={16} aria-hidden="true" />
-              New Custom Request
-            </button>
-          )}
+        <div>
+          <h2 className="text-xl font-bold text-slate-900">Custom exposure requests</h2>
+          <p className="text-sm text-slate-600">
+            Request tailored industrial visits, training cohorts, or equipment sessions from verified industries.
+          </p>
         </div>
+        {canSubmit && (
+          <button type="button" className={button} onClick={startCreate} disabled={apiUnavailable}>
+            <Plus size={16} /> New custom request
+          </button>
+        )}
       </div>
 
-      <Loading result={resources}>
-        {resources.data && (
-          subView === 'create' ? (
-            <CustomRequestForm
-              canSubmit={canSubmit}
-              industries={industriesResponse?.status === 'available' ? industriesResponse.data : []}
-              industriesUnavailableReason={
-                industriesResponse?.status === 'unavailable' ? industriesResponse.reason : null
-              }
-              departments={resources.data.departments}
-              departmentsError={resources.data.departmentsError}
-              apiUnavailable={apiUnavailable}
-              onSubmitted={() => {
-                setRevision(value => value + 1)
-                setSubView('list')
-              }}
-              onCancel={() => setSubView('list')}
+      {notice && (
+        <div
+          role={notice.tone === 'error' ? 'alert' : 'status'}
+          className={`rounded-xl border p-4 text-sm ${
+            notice.tone === 'error'
+              ? 'border-rose-200 bg-rose-50 text-rose-900'
+              : 'border-emerald-200 bg-emerald-50 text-emerald-900'
+          }`}
+        >
+          {notice.text}
+        </div>
+      )}
+
+      {requestsResult?.status === 'unavailable' && <UnavailableNotice message={requestsResult.reason} />}
+
+      <Filters onSearch={value => setFilters(prev => ({ ...prev, search: value, page: 0 }))}>
+        <SelectFilter
+          label="Exposure type"
+          value={filters.exposureType}
+          options={EXPOSURE_TYPES.map(t => t.value)}
+          onChange={value => setFilters(prev => ({ ...prev, exposureType: value, page: 0 }))}
+        />
+        <SelectFilter
+          label="Status"
+          value={filters.status}
+          options={CUSTOM_REQUEST_STATUSES}
+          onChange={value => setFilters(prev => ({ ...prev, status: value, page: 0 }))}
+        />
+      </Filters>
+
+      <Loading result={{ data: requestsResult?.status === 'available' ? requestsResult.data : undefined, failed, retry: () => setRevision(r => r + 1) }}>
+        {requestsResult?.status === 'available' && (
+          <>
+            <Table
+              headers={['Title', 'Industry', 'Department', 'Students', 'Preferred Dates', 'Status', 'Action']}
+              empty="No custom exposure requests found."
+            >
+              {requestsResult.data.items.map(req => (
+                <tr key={req.id}>
+                  <td>
+                    <p className="font-semibold text-slate-900">{req.title}</p>
+                    <p className="text-xs text-slate-500">{exposureTypeLabel(req.exposureType)}</p>
+                  </td>
+                  <td>{req.industryName ?? `Industry #${req.industryId}`}</td>
+                  <td>{req.departmentName}</td>
+                  <td>{req.participantCount}</td>
+                  <td className="whitespace-nowrap text-xs">{req.preferredStartDate} to {req.preferredEndDate}</td>
+                  <td><Status value={req.status} /></td>
+                  <td>
+                    <button type="button" className={secondary} onClick={() => void handleOpenDetail(req.id)}>
+                      View
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </Table>
+            <Pagination
+              data={requestsResult.data}
+              onPage={page => setFilters(prev => ({ ...prev, page }))}
             />
-          ) : (
-            <div className="space-y-5">
-              {historyResponse?.status === 'unavailable' && <PendingNotice message={historyResponse.reason} />}
-
-              <Filters onSearch={value => setFilters(prev => ({ ...prev, search: value, page: 0 }))}>
-                <SelectFilter
-                  label="Exposure type"
-                  value={filters.exposureType}
-                  options={EXPOSURE_TYPES.map(item => item.value)}
-                  onChange={value => setFilters(prev => ({ ...prev, exposureType: value, page: 0 }))}
-                />
-                <SelectFilter
-                  label="Status"
-                  value={filters.status}
-                  options={CUSTOM_REQUEST_STATUSES}
-                  onChange={value => setFilters(prev => ({ ...prev, status: value, page: 0 }))}
-                />
-                {(filters.search || filters.exposureType || filters.status) && (
-                  <button type="button" className={secondary} onClick={() => setFilters(DEFAULT_FILTERS)}>
-                    Reset filters
-                  </button>
-                )}
-              </Filters>
-
-              <Table
-                headers={['Request title', 'Target industry', 'Exposure type', 'Students', 'Preferred dates', 'Status', 'Actions']}
-                empty={
-                  apiUnavailable
-                    ? 'No custom exposure requests can be loaded yet. Submitted requests will appear here once Developer 1 completes the College Custom Request API.'
-                    : 'No custom exposure requests match these filters.'
-                }
-              >
-                {!!requests.length && requests.map(item => (
-                  <tr key={item.id} className="hover:bg-slate-50">
-                    <td className="min-w-48">
-                      <p className="font-semibold text-slate-900">{item.title}</p>
-                      <p className="text-xs text-slate-500">{item.departmentName}</p>
-                    </td>
-                    <td>{item.industryName ?? `Industry #${item.industryId}`}</td>
-                    <td>{exposureTypeLabel(item.exposureType)}</td>
-                    <td>{item.participantCount}</td>
-                    <td className="whitespace-nowrap">{item.preferredStartDate} – {item.preferredEndDate}</td>
-                    <td><Status value={item.status} /></td>
-                    <td>
-                      <button type="button" className={secondary} onClick={() => setSelectedRequest(item)}>
-                        View details
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </Table>
-              {pageData && (
-                <Pagination
-                  data={pageData}
-                  onPage={nextPage => setFilters(prev => ({ ...prev, page: nextPage }))}
-                />
-              )}
-            </div>
-          )
+          </>
         )}
       </Loading>
     </div>

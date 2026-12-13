@@ -47,7 +47,44 @@ const {
   validateCertificateVerificationInput,
   validateRevocationReason,
 } = await import('../src/types/certificate.ts')
-const { validatePassportDateRange } = await import('../src/types/passport.ts')
+const { validatePassportDateRange, validatePassportShareInput } = await import('../src/types/passport.ts')
+const {
+  CONVERSATION_CONTEXT_TYPES,
+  canAccessMessagingPortal,
+  canStudentMessageContext,
+  validateMessageBody,
+  validateNewConversationForm,
+} = await import('../src/types/message.ts')
+const {
+  NOTIFICATION_TYPES,
+  resolveSafeNotificationRoute,
+} = await import('../src/types/notification.ts')
+const {
+  REVIEW_MODERATION_STATUSES,
+  canIndustryRespondOrReport,
+  canModerateReviews,
+  isReviewEditableByStudent,
+  validateModerationReason,
+  validateReportReason,
+  validateReviewForm,
+  validateReviewResponse,
+} = await import('../src/types/review.ts')
+const {
+  ADMIN_SUBSCRIPTION_ACTIONS,
+  BILLING_INTERVALS,
+  DEFAULT_PLAN_FORM,
+  PLAN_AUDIENCES,
+  SUBSCRIPTION_CHANGE_ACTIONS,
+  SUBSCRIPTION_STATUSES,
+  canAccessOrganizationSubscription,
+  canInitiateSubscriptionPayment,
+  canManageOrganizationSubscription,
+  canManagePlatformSubscriptions,
+  canRetrySubscriptionPayment,
+  formatSubscriptionQuota,
+  toSubscriptionRazorpayRecord,
+  validatePlanForm,
+} = await import('../src/types/subscription.ts')
 const { buildApiQuery } = await import('../src/services/serviceHelpers.ts')
 const {
   ATTENDANCE_STATUSES,
@@ -692,6 +729,58 @@ test('confirmed backend paths exist in bookingService, requestService, paymentSe
   assert.match(passportSrc, /'\/student\/passport\/preferences'/)
   assert.match(passportSrc, /\/college\/credentials\/exposures\$\{query\}/)
   assert.match(passportSrc, /'\/college\/credentials\/summary'/)
+
+  const messageSrc = readFileSync(resolve(servicesDir, 'messageService.ts'), 'utf8')
+  const notificationSrc = readFileSync(resolve(servicesDir, 'notificationService.ts'), 'utf8')
+  const reviewSrc = readFileSync(resolve(servicesDir, 'reviewService.ts'), 'utf8')
+
+  // 16 V14 messaging endpoints (Student 4 + College 4 + Industry 4 + Shared 4)
+  assert.match(messageSrc, /\/\$\{portal\}\/messages\/conversations\$\{query\}/)
+  assert.match(messageSrc, /\/\$\{portal\}\/messages\/recipients`/)
+  assert.match(messageSrc, /\/\$\{portal\}\/messages\/unread-count`/)
+  assert.match(messageSrc, /\/\$\{portal\}\/messages\/conversations`/)
+  assert.match(messageSrc, /\/messages\/conversations\/\$\{conversationId\}`/)
+  assert.match(messageSrc, /\/messages\/conversations\/\$\{conversationId\}\/messages\$\{query\}/)
+  assert.match(messageSrc, /\/messages\/conversations\/\$\{conversationId\}\/messages`/)
+  assert.match(messageSrc, /\/messages\/conversations\/\$\{conversationId\}\/read`/)
+
+  // 4 V14 notification endpoints
+  assert.match(notificationSrc, /'\/notifications\/summary'/)
+  assert.match(notificationSrc, /\/notifications\$\{query\}/)
+  assert.match(notificationSrc, /\/notifications\/\$\{notificationId\}\/read`/)
+  assert.match(notificationSrc, /'\/notifications\/read-all'/)
+
+  const subscriptionSrc = readFileSync(resolve(servicesDir, 'subscriptionService.ts'), 'utf8')
+  // 28 V15 subscription endpoints (Admin 8 + College 10 + Industry 10)
+  assert.match(subscriptionSrc, /\/admin\/subscription-plans\$\{query\}/)
+  assert.match(subscriptionSrc, /'\/admin\/subscription-plans'/)
+  assert.match(subscriptionSrc, /\/admin\/subscription-plans\/\$\{planId\}`/)
+  assert.match(subscriptionSrc, /\/admin\/subscription-plans\/\$\{planId\}\/status`/)
+  assert.match(subscriptionSrc, /\/admin\/subscriptions\$\{query\}/)
+  assert.match(subscriptionSrc, /'\/admin\/subscriptions\/summary'/)
+  assert.match(subscriptionSrc, /\/admin\/subscriptions\/\$\{subscriptionId\}`/)
+  assert.match(subscriptionSrc, /\/admin\/subscriptions\/\$\{subscriptionId\}\/action`/)
+  assert.match(subscriptionSrc, /\/\$\{portal\}\/subscription\/plans`/)
+  assert.match(subscriptionSrc, /\/\$\{portal\}\/subscription`/)
+  assert.match(subscriptionSrc, /\/\$\{portal\}\/subscription\/entitlements`/)
+  assert.match(subscriptionSrc, /\/\$\{portal\}\/subscription\/change`/)
+  assert.match(subscriptionSrc, /\/\$\{portal\}\/subscription\/cancel`/)
+  assert.match(subscriptionSrc, /\/\$\{portal\}\/subscription\/payments\$\{query\}/)
+  assert.match(subscriptionSrc, /\/\$\{portal\}\/subscription\/\$\{subscriptionId\}\/payments\/initiate`/)
+  assert.match(subscriptionSrc, /\/\$\{portal\}\/subscription\/payments\/\$\{paymentId\}\/verify`/)
+  assert.match(subscriptionSrc, /\/\$\{portal\}\/subscription\/payments\/\$\{paymentId\}\/fail`/)
+  assert.match(subscriptionSrc, /\/\$\{portal\}\/subscription\/payments\/\$\{paymentId\}\/retry`/)
+
+  // 12 V14 review and discovery endpoints
+  assert.match(reviewSrc, /'\/student\/reviews\/eligible'/)
+  assert.match(reviewSrc, /\/\$\{roleMode\}\/reviews\$\{query\}/)
+  assert.match(reviewSrc, /'\/student\/reviews'/)
+  assert.match(reviewSrc, /\/student\/reviews\/\$\{reviewId\}`/)
+  assert.match(reviewSrc, /\/industry\/reviews\/\$\{reviewId\}\/response`/)
+  assert.match(reviewSrc, /\/industry\/reviews\/\$\{reviewId\}\/report`/)
+  assert.match(reviewSrc, /\/admin\/reviews\/\$\{reviewId\}\/moderate`/)
+  assert.match(reviewSrc, /\/opportunities\/\$\{opportunityId\}\/reviews\$\{query\}/)
+  assert.match(reviewSrc, /\/industries\/\$\{industryId\}\/rating-summary`/)
 })
 
 test('certificate eligibility, role permissions, verification validation, and passport date checks match V13', () => {
@@ -747,4 +836,518 @@ test('certificate eligibility, role permissions, verification validation, and pa
   assert.equal(validateCertificateVerificationInput('EXP-CERT-2026-1234ABCD'), null)
   assert.ok(validatePassportDateRange('2026-12-15', '2026-12-01'))
   assert.equal(validatePassportDateRange('2026-12-01', '2026-12-15'), null)
+})
+
+test('messaging, notification, and review contracts enforce role scoping, safe navigation, and validation per V14', () => {
+  assert.deepEqual([...CONVERSATION_CONTEXT_TYPES], ['BOOKING', 'PARTICIPATION_REQUEST', 'OPPORTUNITY'])
+  assert.equal(canAccessMessagingPortal(['STUDENT']), true)
+  assert.equal(canAccessMessagingPortal(['COLLEGE_ADMIN']), true)
+  assert.equal(canAccessMessagingPortal(['INDUSTRY_ADMIN']), true)
+  assert.equal(canAccessMessagingPortal(['PLATFORM_ADMIN']), false)
+
+  assert.equal(canStudentMessageContext('BOOKING'), true)
+  assert.equal(canStudentMessageContext('PARTICIPATION_REQUEST'), true)
+  assert.equal(canStudentMessageContext('OPPORTUNITY'), false)
+
+  assert.ok(validateMessageBody('   '))
+  assert.equal(validateMessageBody('Confirming arrival at 09:00 AM.'), null)
+  assert.ok(
+    validateNewConversationForm({
+      recipientUserId: '',
+      contextType: 'BOOKING',
+      contextId: '',
+      subject: 'Hi',
+      initialMessage: '',
+    }).recipientUserId,
+  )
+  assert.deepEqual(
+    validateNewConversationForm({
+      recipientUserId: '22',
+      contextType: 'BOOKING',
+      contextId: '12',
+      subject: 'Schedule query',
+      initialMessage: 'Confirming morning arrival roster.',
+    }),
+    {},
+  )
+
+  assert.ok(NOTIFICATION_TYPES.includes('REVIEW_MODERATION'))
+  assert.equal(resolveSafeNotificationRoute('/portals/student/bookings', 'student'), '/portals/student/bookings')
+  assert.equal(resolveSafeNotificationRoute('/portals/industry/bookings', 'student'), null)
+  assert.equal(resolveSafeNotificationRoute('https://evil.example/phish', 'student'), null)
+  assert.equal(resolveSafeNotificationRoute('//evil.example/phish', 'college'), null)
+
+  assert.deepEqual([...REVIEW_MODERATION_STATUSES], ['PUBLISHED', 'REPORTED', 'HIDDEN', 'REMOVED'])
+  assert.equal(isReviewEditableByStudent({ editableByStudent: true, moderationStatus: 'PUBLISHED' }), true)
+  assert.equal(isReviewEditableByStudent({ editableByStudent: true, moderationStatus: 'REPORTED' }), true)
+  assert.equal(isReviewEditableByStudent({ editableByStudent: true, moderationStatus: 'HIDDEN' }), false)
+  assert.equal(isReviewEditableByStudent({ editableByStudent: true, moderationStatus: 'REMOVED' }), false)
+
+  assert.equal(canIndustryRespondOrReport(['INDUSTRY_ADMIN']), true)
+  assert.equal(canIndustryRespondOrReport(['INDUSTRY_SUPERVISOR']), true)
+  assert.equal(canIndustryRespondOrReport(['INDUSTRY_MENTOR']), false)
+  assert.equal(canModerateReviews(['PLATFORM_ADMIN']), true)
+  assert.equal(canModerateReviews(['INDUSTRY_ADMIN']), false)
+
+  assert.ok(validateReviewForm({ bookingId: '', bookingParticipantId: '', rating: '6', comment: 'short' }).comment)
+  assert.deepEqual(
+    validateReviewForm({
+      bookingId: '14',
+      bookingParticipantId: '55',
+      rating: '5',
+      comment: 'Well-organized workshop with clear safety supervision.',
+    }),
+    {},
+  )
+  assert.ok(validateReviewResponse('ok'))
+  assert.equal(validateReviewResponse('Thank you for attending our workshop.'), null)
+  assert.ok(validateReportReason('bad'))
+  assert.equal(validateReportReason('Contains unrelated promotional links.'), null)
+  assert.ok(validateModerationReason('no'))
+  assert.equal(validateModerationReason('Verified violation of review guidelines.'), null)
+})
+
+test('subscription contracts enforce V15 roles, plan validation, quotas, and Razorpay checkout mapping', () => {
+  assert.deepEqual([...SUBSCRIPTION_STATUSES], ['ACTIVE', 'TRIAL', 'PENDING_PAYMENT', 'EXPIRED', 'CANCELLED'])
+  assert.deepEqual([...PLAN_AUDIENCES], ['COLLEGE', 'INDUSTRY', 'BOTH'])
+  assert.deepEqual([...BILLING_INTERVALS], ['FREE_TIER', 'MONTHLY', 'YEARLY', 'ONGOING'])
+  assert.deepEqual([...SUBSCRIPTION_CHANGE_ACTIONS], ['ACTIVATE', 'RENEW', 'UPGRADE'])
+  assert.deepEqual([...ADMIN_SUBSCRIPTION_ACTIONS], ['ACTIVATE', 'SUSPEND', 'EXPIRE'])
+
+  assert.equal(canAccessOrganizationSubscription(['STUDENT']), false)
+  assert.equal(canAccessOrganizationSubscription(['FACULTY_COORDINATOR']), true)
+  assert.equal(canAccessOrganizationSubscription(['INDUSTRY_SUPERVISOR']), true)
+  assert.equal(canAccessOrganizationSubscription(['INDUSTRY_MENTOR']), true)
+  assert.equal(canManageOrganizationSubscription(['FACULTY_COORDINATOR']), false)
+  assert.equal(canManageOrganizationSubscription(['INDUSTRY_SUPERVISOR']), false)
+  assert.equal(canManageOrganizationSubscription(['COLLEGE_ADMIN']), true)
+  assert.equal(canManageOrganizationSubscription(['INDUSTRY_ADMIN']), true)
+  assert.equal(canManagePlatformSubscriptions(['PLATFORM_ADMIN']), true)
+  assert.equal(canManagePlatformSubscriptions(['COLLEGE_ADMIN']), false)
+
+  assert.equal(formatSubscriptionQuota(2, null), '2 / Unlimited')
+  assert.equal(formatSubscriptionQuota(0, 0), '0 / 0')
+  assert.equal(formatSubscriptionQuota(null, null), '— / Unlimited')
+
+  assert.equal(canInitiateSubscriptionPayment({ status: 'PENDING_PAYMENT', freeTier: false }, true), true)
+  assert.equal(canInitiateSubscriptionPayment({ status: 'PENDING_PAYMENT', freeTier: false }, false), false)
+  assert.equal(canInitiateSubscriptionPayment({ status: 'ACTIVE', freeTier: false }, true), false)
+  assert.equal(canRetrySubscriptionPayment({ paymentStatus: 'FAILED' }, true), true)
+  assert.equal(canRetrySubscriptionPayment({ paymentStatus: 'SUCCEEDED' }, true), false)
+
+  assert.ok(validatePlanForm({ ...DEFAULT_PLAN_FORM, code: 'ab', name: 'X', priceAmount: '0' }, true).code)
+  assert.deepEqual(
+    validatePlanForm(
+      {
+        ...DEFAULT_PLAN_FORM,
+        code: 'COLLEGE_PRO_MONTHLY',
+        name: 'College Pro Monthly',
+        audience: 'COLLEGE',
+        priceAmount: '1499',
+        currency: 'INR',
+        billingInterval: 'MONTHLY',
+        durationMonths: '1',
+        freeTier: false,
+        maxBookingsPerMonth: '100',
+        maxStaffSeats: '25',
+      },
+      true,
+    ),
+    {},
+  )
+
+  const adapted = toSubscriptionRazorpayRecord({
+    id: 91,
+    paymentReference: 'SUBPAY-001',
+    subscriptionId: 14,
+    subscriptionReference: 'SUB-001',
+    organizationId: 1,
+    organizationName: 'VNR Engineering College',
+    organizationKind: 'COLLEGE',
+    planName: 'College Pro Monthly',
+    amount: 1499,
+    amountMinor: 149900,
+    currency: 'INR',
+    subscriptionStatus: 'PENDING_PAYMENT',
+    paymentStatus: 'PENDING',
+    provider: 'RAZORPAY',
+    providerKeyId: 'rzp_test_123',
+    providerOrderId: 'order_123',
+    providerPaymentId: null,
+    attemptNumber: 1,
+    failureReason: null,
+    reconciliationRequired: false,
+    reconciliationReason: null,
+    testMode: true,
+    initiatedByName: 'College Admin',
+    verifiedAt: null,
+    settledAt: null,
+    createdAt: '2026-12-12T10:00:00Z',
+    updatedAt: '2026-12-12T10:00:00Z',
+    attempts: [],
+  })
+  assert.equal(adapted.providerKeyId, 'rzp_test_123')
+  assert.equal(adapted.providerOrderId, 'order_123')
+  assert.equal(adapted.amountMinor, 149900)
+  assert.equal(adapted.totalAmount, 1499)
+  assert.equal(adapted.transactionReference, 'SUBPAY-001')
+})
+
+const {
+  DEFAULT_PROJECT_FORM,
+  DEFAULT_PROJECT_SUBMISSION_FORM,
+  PROJECT_STATUSES,
+  validateMilestoneRequest,
+  validateProjectApplyForm,
+  validateProjectForm,
+  validateProjectSubmissionForm,
+  validateSubmissionReviewForm,
+} = await import('../src/types/project.ts')
+
+const {
+  CUSTOM_REQUEST_STATUSES,
+  formatCustomScheduleSummary,
+  validateCustomRequestScheduleForm,
+} = await import('../src/types/request.ts')
+
+const {
+  DEFAULT_SAFETY_POLICY_VERSION,
+  validateEmergencyContactInput,
+  validateSafetyConsentInput,
+} = await import('../src/types/student.ts')
+
+test('V16 project contracts cover 31 endpoints, CANCELLED status, structured milestones, and JSON vs multipart payloads', () => {
+  assert.ok(PROJECT_STATUSES.includes('CANCELLED'))
+  assert.deepEqual(
+    validateProjectForm({
+      ...DEFAULT_PROJECT_FORM,
+      title: 'Vibration Fault Classifier',
+      description: 'Build and validate a bearing fault classifier using telemetry samples.',
+      mode: 'TEAM',
+      teamName: 'Reliability Squad',
+      objectives: 'Deliver documented model and evaluation report.',
+      capacity: '5',
+      startDate: '2027-02-01',
+      deadline: '2027-03-15',
+      milestones: [
+        { title: 'Baseline Report', description: 'Initial FFT plots', dueDate: '2027-02-15', sequenceNo: 1 },
+      ],
+    }),
+    {},
+  )
+  assert.ok(
+    validateMilestoneRequest(
+      { title: 'Late milestone', description: '', dueDate: '2027-04-01' },
+      '2027-02-01',
+      '2027-03-15',
+    ),
+  )
+  assert.deepEqual(
+    validateProjectApplyForm({
+      motivation: 'Completed vibration lab and ready for telemetry modeling.',
+      preferredTeamName: 'Reliability Squad',
+      bookingId: '12',
+    }),
+    {},
+  )
+  assert.equal(validateSubmissionReviewForm('REQUEST_REVISION', 'ok'), 'Enter revision feedback of at least 3 characters.')
+  assert.equal(validateSubmissionReviewForm('APPROVE', 'Clean feature methodology.'), null)
+  assert.ok(
+    validateProjectSubmissionForm(
+      {
+        ...DEFAULT_PROJECT_SUBMISSION_FORM,
+        milestoneId: '21',
+        textContent: 'Extracted RMS and spectral peaks across bearings.',
+      },
+      true,
+    ).milestoneId === undefined,
+  )
+
+  const projectServiceSrc = readFileSync(resolve(process.cwd(), 'src/services/projectService.ts'), 'utf8')
+  const expectedProjectSnippets = [
+    '/industry/projects',
+    '/industry/projects/${projectId}',
+    '/industry/projects/${projectId}/publish',
+    '/industry/projects/${projectId}/mentor',
+    '/industry/projects/${projectId}/milestones',
+    '/industry/projects/${projectId}/participants',
+    '/industry/projects/${projectId}/participants/${studentUserId}',
+    '/industry/projects/${projectId}/submissions/${submissionId}/review',
+    '/industry/projects/${projectId}/submissions/${submissionId}/attachment',
+    '/industry/projects/${projectId}/complete',
+    '/industry/projects/${projectId}/close',
+    '/industry/projects/${projectId}/cancel',
+    '/college/projects/available',
+    '/college/projects/requests',
+    '/college/projects/${projectId}',
+    '/college/projects/requests/${requestId}/decision',
+    '/college/projects/${projectId}/nominations',
+    '/college/projects/${projectId}/submissions/${submissionId}/attachment',
+    '/student/projects/discover',
+    '/student/projects',
+    '/student/projects/requests',
+    '/student/projects/${projectId}',
+    '/student/projects/${projectId}/requests',
+    '/student/projects/requests/${requestId}/withdraw',
+    '/student/projects/${projectId}/submissions',
+    '/student/projects/${projectId}/submissions/${submissionId}/attachment',
+    '/admin/projects',
+    '/admin/projects/${projectId}',
+    'new FormData()',
+    "form.set('attachment', values.attachment)",
+  ]
+  for (const snippet of expectedProjectSnippets) {
+    assert.ok(projectServiceSrc.includes(snippet), `Missing V16 snippet in projectService.ts: ${snippet}`)
+  }
+})
+
+test('V17 custom exposure request contracts cover 16 endpoints, DRAFT/CANCELLED, action field, and schedule validation', () => {
+  assert.ok(CUSTOM_REQUEST_STATUSES.includes('DRAFT'))
+  assert.ok(CUSTOM_REQUEST_STATUSES.includes('CANCELLED'))
+  assert.deepEqual(
+    validateCustomRequestScheduleForm(
+      {
+        startAt: '2027-02-11T09:30',
+        endAt: '2027-02-11T13:30',
+        deliveryMode: 'ON_SITE',
+        location: 'Plant 2 Metrology Wing',
+        capacity: '35',
+        pricingType: 'FREE',
+        price: '0',
+        currency: 'INR',
+        notes: 'Arrive 15 minutes early.',
+      },
+      30,
+    ),
+    {},
+  )
+  assert.ok(
+    validateCustomRequestScheduleForm(
+      {
+        startAt: '2027-02-11T09:30',
+        endAt: '2027-02-11T13:30',
+        deliveryMode: 'ON_SITE',
+        location: '',
+        capacity: '10',
+        pricingType: 'FREE',
+        price: '0',
+        currency: 'INR',
+        notes: '',
+      },
+      30,
+    ).location,
+  )
+
+  const requestServiceSrc = readFileSync(resolve(process.cwd(), 'src/services/requestService.ts'), 'utf8')
+  const expectedRequestSnippets = [
+    '/college/industries',
+    '/college/custom-requests',
+    '/college/custom-requests/${requestId}',
+    '/college/custom-requests/${requestId}/submit',
+    '/college/custom-requests/${requestId}/respond-schedule',
+    '/college/custom-requests/${requestId}/cancel',
+    '/college/custom-requests/${requestId}/withdraw',
+    '/industry/custom-requests',
+    '/industry/custom-requests/${requestId}',
+    '/industry/custom-requests/${requestId}/decision',
+    '{ action, remarks: remarks.trim() || null }',
+    '/industry/custom-requests/${requestId}/propose-schedule',
+    '/industry/custom-requests/${requestId}/schedule',
+    '/admin/custom-requests',
+    '/admin/custom-requests/${requestId}',
+  ]
+  for (const snippet of expectedRequestSnippets) {
+    assert.ok(requestServiceSrc.includes(snippet), `Missing V17 snippet in requestService.ts: ${snippet}`)
+  }
+})
+
+test('V18 emergency contact and safety consent contracts validate inputs and support PUT/POST without acceptedAt', () => {
+  assert.deepEqual(
+    validateEmergencyContactInput({
+      contactName: 'Kiran Rao',
+      relationship: 'Parent',
+      phone: '+91 98765 43210',
+    }),
+    {},
+  )
+  assert.ok(
+    validateEmergencyContactInput({
+      contactName: 'A',
+      relationship: 'Parent',
+      phone: '123',
+    }).contactName,
+  )
+  assert.equal(validateSafetyConsentInput(DEFAULT_SAFETY_POLICY_VERSION), null)
+  assert.ok(validateSafetyConsentInput('bad version!'))
+
+  const studentServiceSrc = readFileSync(resolve(process.cwd(), 'src/services/studentService.ts'), 'utf8')
+  assert.ok(studentServiceSrc.includes("authorized<EmergencyContact>('put', '/student/emergency-contact'"))
+  assert.ok(studentServiceSrc.includes("authorized<SafetyConsent>(method, '/student/safety-consent'"))
+  assert.ok(studentServiceSrc.includes("method: 'post' | 'put' = 'post'"))
+  assert.ok(!studentServiceSrc.includes('acceptedAt:'))
+})
+
+test('V19 passport PDF, revocable sharing, and public shared passport enforce token hygiene and MINIMAL_VERIFIED privacy', () => {
+  assert.equal(validatePassportShareInput('Campus Placement', '2099-01-31T23:59'), null)
+  assert.ok(validatePassportShareInput('Past expiry', '2020-01-01T00:00'))
+
+  const passportServiceSrc = readFileSync(resolve(process.cwd(), 'src/services/passportService.ts'), 'utf8')
+  const expectedPassportSnippets = [
+    '/student/passport/export/pdf',
+    '/student/passport/shares',
+    '/student/passport/shares/${shareId}/revoke',
+    '/public/passport',
+    '/public/passport/pdf',
+  ]
+  for (const snippet of expectedPassportSnippets) {
+    assert.ok(passportServiceSrc.includes(snippet), `Missing V19 snippet in passportService.ts: ${snippet}`)
+  }
+
+  const appSrc = readFileSync(resolve(process.cwd(), 'src/App.tsx'), 'utf8')
+  assert.ok(appSrc.includes('path="/shared-passport"'))
+
+  const sharedPageSrc = readFileSync(resolve(process.cwd(), 'src/pages/public/SharedPassportPage.tsx'), 'utf8')
+  assert.ok(sharedPageSrc.includes("meta.setAttribute('content', 'no-referrer')"))
+  assert.ok(sharedPageSrc.includes('skill.rating !== null'))
+  assert.ok(sharedPageSrc.includes('exp.grade !== null'))
+  assert.ok(sharedPageSrc.includes('exp.overallScore !== null'))
+  assert.ok(!sharedPageSrc.includes('localStorage'))
+})
+
+const {
+  findUnambiguousMatchingBooking,
+  isBookingConflictError,
+  isUncertainBookingOutcomeError,
+  recoverCollegeBookingAfterUncertainOutcome,
+} = await import('../src/types/booking.ts')
+
+test('Phase 14.5 Task 1: college booking timeout and HTTP 409 safe recovery', async () => {
+  const formValues = {
+    ...DEFAULT_COLLEGE_BOOKING_FORM,
+    opportunityId: '1',
+    sessionId: '1',
+    departmentId: '1',
+    participantCount: '1',
+    selectedStudentIds: [4],
+  }
+
+  const sampleBooking = {
+    id: 1,
+    bookingReference: 'EXP-1E754D7C53',
+    opportunityId: 1,
+    opportunityTitle: 'FINAL DEMO',
+    exposureType: 'INDUSTRIAL_VISIT' as const,
+    industryId: 2,
+    industryName: 'ExpoSync Demo Manufacturing',
+    collegeId: 1,
+    collegeName: 'ExpoSync Demo Institute',
+    sessionId: 1,
+    sessionTitle: 'Batch 1',
+    sessionStartAt: '2026-12-13T08:43:00Z',
+    sessionEndAt: '2026-12-13T08:53:00Z',
+    sessionCapacity: 10,
+    sessionBookedCount: 1,
+    location: 'Bengaluru',
+    departmentId: 1,
+    departmentName: 'CSE',
+    participantCount: 1,
+    participants: [{ userId: 4, name: 'Student', email: 's@e.com', rollNumber: '1', departmentName: 'CSE', nominationId: 1 }],
+    pricingType: 'FREE' as const,
+    perParticipantFee: 0,
+    totalAmount: 0,
+    currency: 'INR',
+    bookingStatus: 'REQUESTED' as const,
+    paymentStatus: 'NOT_REQUIRED' as const,
+    additionalRequirements: null,
+    reviewerRemarks: null,
+    submittedAt: null,
+    confirmedAt: null,
+    cancelledAt: null,
+    createdAt: '2026-12-13T08:40:00Z',
+    updatedAt: '2026-12-13T08:40:00Z',
+    history: [],
+  }
+
+  assert.equal(isUncertainBookingOutcomeError({ isAxiosError: true, code: 'ECONNABORTED', response: undefined }), true)
+  assert.equal(isUncertainBookingOutcomeError({ isAxiosError: true, response: { status: 400 } }), false)
+  assert.equal(isBookingConflictError({ isAxiosError: true, response: { status: 409 } }), true)
+  assert.equal(isBookingConflictError({ isAxiosError: true, response: { status: 400 } }), false)
+
+  assert.equal(findUnambiguousMatchingBooking([sampleBooking], formValues).kind, 'matched')
+  assert.equal(
+    findUnambiguousMatchingBooking([sampleBooking, { ...sampleBooking, id: 2, bookingReference: 'EXP-2' }], formValues).kind,
+    'ambiguous',
+  )
+  assert.equal(findUnambiguousMatchingBooking([], formValues).kind, 'none')
+
+  const recovered = await recoverCollegeBookingAfterUncertainOutcome(formValues, async () => ({
+    status: 'available',
+    data: { items: [sampleBooking], total: 1, page: 0, size: 20 },
+  }))
+  assert.equal(recovered.status, 'recovered')
+
+  const ambiguous = await recoverCollegeBookingAfterUncertainOutcome(formValues, async () => ({
+    status: 'available',
+    data: { items: [sampleBooking, { ...sampleBooking, id: 2 }], total: 2, page: 0, size: 20 },
+  }))
+  assert.equal(ambiguous.status, 'ambiguous')
+
+  const notFound = await recoverCollegeBookingAfterUncertainOutcome(formValues, async () => ({
+    status: 'available',
+    data: { items: [], total: 0, page: 0, size: 20 },
+  }))
+  assert.equal(notFound.status, 'not_found')
+
+  const paginated = await recoverCollegeBookingAfterUncertainOutcome(formValues, async filters => ({
+    status: 'available',
+    data: {
+      items:
+        filters.page === 0
+          ? Array.from({ length: 20 }, (_, i) => ({
+              ...sampleBooking,
+              id: 100 + i,
+              bookingReference: `EXP-OTHER-${i}`,
+              sessionId: 999,
+            }))
+          : [sampleBooking],
+      total: 21,
+      page: filters.page,
+      size: 20,
+    },
+  }))
+  assert.equal(paginated.status, 'recovered')
+  if (paginated.status === 'recovered') {
+    assert.equal(paginated.booking.bookingReference, 'EXP-1E754D7C53')
+  }
+
+  const panelSrc = readFileSync(resolve(process.cwd(), 'src/components/bookings/CollegeBookingPanel.tsx'), 'utf8')
+  assert.ok(panelSrc.includes('submittingRef.current'))
+})
+
+test('Phase 14.5 Task 2: emergency contact feedback survives refresh and cleans up 5s timer', () => {
+  const studentDashSrc = readFileSync(resolve(process.cwd(), 'src/pages/student/StudentDashboard.tsx'), 'utf8')
+  assert.ok(studentDashSrc.includes('persistedContactNotice'))
+  assert.ok(studentDashSrc.includes('window.setTimeout(() => setPersistedContactNotice(null), 5000)'))
+  assert.ok(studentDashSrc.includes('window.clearTimeout(timer)'))
+  assert.ok(studentDashSrc.includes("setContactErrorNotice({ tone: 'error'"))
+})
+
+test('Phase 14.5 Task 3: custom request schedule identifiers handle both, one, or neither without null/undefined', () => {
+  assert.equal(
+    formatCustomScheduleSummary({ resultingOpportunityId: 24, resultingSessionId: 31 }),
+    'Opportunity #24 · Session #31',
+  )
+  assert.equal(
+    formatCustomScheduleSummary({ resultingOpportunityId: 24, resultingSessionId: null }),
+    'Opportunity #24',
+  )
+  assert.equal(
+    formatCustomScheduleSummary({ resultingOpportunityId: null, resultingSessionId: 31 }),
+    'Session #31',
+  )
+  const neither = formatCustomScheduleSummary({ resultingOpportunityId: null, resultingSessionId: null })
+  assert.ok(!neither.includes('null') && !neither.includes('undefined') && !neither.includes('#'))
+
+  const requestServiceSrc = readFileSync(resolve(process.cwd(), 'src/services/requestService.ts'), 'utf8')
+  assert.ok(requestServiceSrc.includes('getIncomingCustomRequest(requestId)'))
 })

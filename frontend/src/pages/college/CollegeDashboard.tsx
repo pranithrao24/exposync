@@ -99,7 +99,7 @@ const allSections = [
   { key: 'reviews', title: 'Reviews & Feedback', icon: Star },
   { key: 'messages', title: 'Messages', icon: MessageSquare },
   { key: 'notifications', title: 'Notifications', icon: Bell },
-  { key: 'subscription', title: 'Subscription', icon: CreditCard, adminOnly: true },
+  { key: 'subscription', title: 'Subscription', icon: CreditCard },
   { key: 'settings', title: 'Account Settings', icon: Settings },
 ]
 
@@ -783,7 +783,7 @@ function CollegeDashboardContent({ account }: { account: NonNullable<ReturnType<
     case 'certificates':
       content = <CollegeCertificatePanel collegeAdmin={collegeAdmin} />
       break
-    case 'custom-requests': content = <CollegeCustomRequestsPanel canSubmit={collegeAdmin} />; break
+    case 'custom-requests': content = <CollegeCustomRequestsPanel canSubmit />; break
     case 'participation-requests': content = <RequestReviewPanel portal="college" canApprove />; break
     case 'reviews': content = <ReviewPanel roleMode="college" collegeAdmin={collegeAdmin} />; break
     case 'messages':
@@ -791,9 +791,8 @@ function CollegeDashboardContent({ account }: { account: NonNullable<ReturnType<
         <MessagingPanel
           portal="college"
           onOpenContext={contextType => {
-            if (contextType === 'CUSTOM_REQUEST') navigate(`${root}/custom-requests`)
+            if (contextType === 'PARTICIPATION_REQUEST') navigate(`${root}/requests`)
             else if (contextType === 'OPPORTUNITY') navigate(`${root}/opportunities`)
-            else if (contextType === 'PROJECT') navigate(`${root}/projects`)
             else navigate(`${root}/bookings`)
           }}
         />
