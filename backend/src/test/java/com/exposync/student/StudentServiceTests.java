@@ -340,6 +340,58 @@ class StudentServiceTests {
 
     @Test
     @SuppressWarnings("unchecked")
+    void auditsRepeatedConsentSubmissionsAndMultiplePolicyVersions() throws Exception {
+        JdbcClient jdbc = mock(JdbcClient.class);
+        JdbcClient.StatementSpec studentSpec = mockApprovedStudentLookup(jdbc, 10L, 4L);
+        JdbcClient.StatementSpec upsertSpec = mock(JdbcClient.StatementSpec.class);
+        JdbcClient.StatementSpec selectSpec = mock(JdbcClient.StatementSpec.class);
+        JdbcClient.StatementSpec eventSpec = mock(JdbcClient.StatementSpec.class);
+        JdbcClient.StatementSpec auditSpec = mock(JdbcClient.StatementSpec.class);
+        JdbcClient.MappedQuerySpec<Object> consentQuery = mock(JdbcClient.MappedQuerySpec.class);
+
+        when(jdbc.sql(anyString())).thenAnswer(invocation -> {
+            String sql = invocation.getArgument(0);
+            if (sql.contains("FROM users u")) return studentSpec;
+            if (sql.contains("INSERT INTO student_safety_consents")) return upsertSpec;
+            if (sql.contains("FROM student_safety_consents")) return selectSpec;
+            if (sql.contains("INSERT INTO student_safety_consent_events")) return eventSpec;
+            if (sql.contains("INSERT INTO college_audit_events")) return auditSpec;
+            throw new AssertionError("Unexpected SQL: " + sql);
+        });
+
+        when(upsertSpec.params(any(Object[].class))).thenReturn(upsertSpec);
+        when(upsertSpec.update()).thenReturn(1);
+        when(selectSpec.params(any(Object[].class))).thenReturn(selectSpec);
+        when(selectSpec.query(any(Class.class))).thenReturn((JdbcClient.MappedQuerySpec) consentQuery);
+        when(eventSpec.params(any(Object[].class))).thenReturn(eventSpec);
+        when(eventSpec.update()).thenReturn(1);
+        when(auditSpec.params(any(Object[].class))).thenReturn(auditSpec);
+        when(auditSpec.update()).thenReturn(1);
+
+        var ctor = java.util.Arrays.stream(StudentService.class.getDeclaredClasses())
+                .filter(c -> c.getSimpleName().equals("ConsentRow"))
+                .findFirst()
+                .orElseThrow()
+                .getDeclaredConstructors()[0];
+        ctor.setAccessible(true);
+        Object v1First = ctor.newInstance(3L, "2026-v1", true, "2026-12-13 09:00:00.000000");
+        Object v1Repeat = ctor.newInstance(3L, "2026-v1", true, "2026-12-13 09:05:00.000000");
+        Object v2First = ctor.newInstance(4L, "2026-v2", true, "2026-12-13 09:10:00.000000");
+        when(consentQuery.optional()).thenReturn(Optional.of(v1First), Optional.of(v1Repeat), Optional.of(v2First));
+
+        var service = new StudentService(jdbc);
+        service.submitSafetyConsent(10L, new SubmitSafetyConsentRequest("2026-v1", true));
+        service.submitSafetyConsent(10L, new SubmitSafetyConsentRequest("2026-v1", true));
+        SafetyConsent v2 = service.submitSafetyConsent(10L, new SubmitSafetyConsentRequest("2026-v2", true));
+
+        assertThat(v2.policyVersion()).isEqualTo("2026-v2");
+        verify(eventSpec, times(2)).params(3L, 10L, 4L, "2026-v1", true);
+        verify(eventSpec, times(1)).params(4L, 10L, 4L, "2026-v2", true);
+        verify(auditSpec, times(3)).update();
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
     void rejectsInvalidSafetyConsentInputs() throws Exception {
         JdbcClient jdbc = mock(JdbcClient.class);
         JdbcClient.StatementSpec studentSpec = mockApprovedStudentLookup(jdbc, 10L, 4L);

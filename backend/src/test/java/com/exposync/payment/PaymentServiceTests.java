@@ -337,6 +337,55 @@ class PaymentServiceTests {
         verifyNoInteractions(subRouter);
     }
 
+    @Test
+    @SuppressWarnings("unchecked")
+    void marksWebhookEventProcessedOnPaymentFailedWebhook() throws Exception {
+        JdbcClient jdbc = mock(JdbcClient.class);
+        JdbcClient.StatementSpec spec = mock(JdbcClient.StatementSpec.class);
+        when(jdbc.sql(anyString())).thenReturn(spec);
+        when(spec.param(any())).thenReturn(spec);
+        when(spec.params(any(Object[].class))).thenReturn(spec);
+        when(spec.update()).thenReturn(1);
+
+        JdbcClient.MappedQuerySpec<Long> longQuery = mock(JdbcClient.MappedQuerySpec.class);
+        when(longQuery.single()).thenReturn(99L);
+        when(spec.query(Long.class)).thenReturn(longQuery);
+
+        ResultSet rs = fullMockResultSet();
+        when(rs.getString("status")).thenReturn("INITIATED");
+        when(rs.getString("payment_status")).thenReturn("INITIATED");
+        when(rs.getString("booking_status")).thenReturn("APPROVED");
+        when(rs.getLong("college_id")).thenReturn(3L);
+        when(rs.getLong("booking_id")).thenReturn(41L);
+
+        when(spec.query(any(RowMapper.class))).thenAnswer(inv -> {
+            RowMapper<Object> mapper = inv.getArgument(0);
+            Object mapped = mapper.mapRow(rs, 0);
+            JdbcClient.MappedQuerySpec<Object> q = mock(JdbcClient.MappedQuerySpec.class);
+            when(q.optional()).thenReturn(Optional.ofNullable(mapped));
+            return q;
+        });
+
+        PaymentProvider provider = mock(PaymentProvider.class);
+        when(provider.providerCode()).thenReturn("RAZORPAY_TEST");
+        when(provider.verifyWebhookSignature(any(byte[].class), eq("valid"))).thenReturn(true);
+
+        var service = new PaymentService(
+                jdbc,
+                provider,
+                mock(org.springframework.transaction.PlatformTransactionManager.class),
+                com.exposync.notification.NotificationEventSink.NOOP,
+                SubscriptionWebhookRouter.NOOP);
+        String failedPayload = """
+                {"event":"payment.failed","payload":{"payment":{"entity":{
+                "id":"pay_fail_1","order_id":"order_test_101","amount":100000,"currency":"INR",
+                "status":"failed","error_description":"Bank declined"}}}}
+                """;
+        WebhookProcessResult result = service.processRazorpayWebhook("evt_fail_1", "valid", failedPayload);
+        assertThat(result.processingStatus()).isEqualTo("PROCESSED");
+        verify(spec).params("PROCESSED", 99L);
+    }
+
     private static ResultSet fullMockResultSet() throws Exception {
         ResultSet rs = mock(ResultSet.class);
         when(rs.getLong("college_id")).thenReturn(3L);

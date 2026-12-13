@@ -578,6 +578,7 @@ public class PaymentService implements PaymentOperations {
                         ? entity.errorDescription() : "Payment failed as reported by webhook.";
                 applyPaymentFailure(tx, entity.paymentId(), failure, null, "WEBHOOK_FAILED");
             }
+            markWebhookStatus(webhookRowId, "PROCESSED");
             PaymentRow updated = loadPaymentRowById(tx.id());
             return new WebhookProcessResult(eventId, eventType, "PROCESSED",
                     updated.id(), updated.bookingId(), updated.paymentStatus(),

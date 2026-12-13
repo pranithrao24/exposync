@@ -425,6 +425,97 @@ class ProjectServiceTests {
                 .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
     }
 
+    @Test
+    @SuppressWarnings("unchecked")
+    void enforcesStudentAndTeamOwnershipWhenDownloadingProjectAttachments() throws Exception {
+        JdbcClient jdbc = mock(JdbcClient.class);
+        JdbcClient.StatementSpec scopeSpec = mock(JdbcClient.StatementSpec.class);
+        JdbcClient.StatementSpec projSpec = mock(JdbcClient.StatementSpec.class);
+        JdbcClient.StatementSpec teamSpec = mock(JdbcClient.StatementSpec.class);
+        JdbcClient.StatementSpec existsSpec = mock(JdbcClient.StatementSpec.class);
+
+        when(jdbc.sql(anyString())).thenAnswer(inv -> {
+            String sql = inv.getArgument(0);
+            if (sql.contains("FROM users u") && sql.contains("r.code = 'STUDENT'")) return scopeSpec;
+            if (sql.contains("FROM industry_projects p")) return projSpec;
+            if (sql.contains("SELECT COALESCE(team_name, '')")) return teamSpec;
+            if (sql.contains("SELECT EXISTS(")) return existsSpec;
+            throw new AssertionError("Unexpected SQL: " + sql);
+        });
+
+        ResultSet scopeRs = mock(ResultSet.class);
+        when(scopeRs.getLong("student_user_id")).thenReturn(10L);
+        when(scopeRs.getLong("college_id")).thenReturn(1L);
+        when(scopeRs.getObject("department_id", Long.class)).thenReturn(1L);
+        when(scopeRs.getString("full_name")).thenReturn("Student Ten");
+        when(scopeRs.getString("email")).thenReturn("student10@exposync.example");
+        when(scopeRs.getString("roll_number")).thenReturn("23CS010");
+        when(scopeSpec.param(10L)).thenReturn(scopeSpec);
+        when(scopeSpec.query(any(RowMapper.class))).thenAnswer(inv -> {
+            RowMapper<?> mapper = inv.getArgument(0);
+            Object mapped = mapper.mapRow(scopeRs, 0);
+            JdbcClient.MappedQuerySpec<Object> q = mock(JdbcClient.MappedQuerySpec.class);
+            when(q.optional()).thenReturn(Optional.ofNullable(mapped));
+            return q;
+        });
+
+        ResultSet projRs = mock(ResultSet.class);
+        when(projRs.getLong("id")).thenReturn(5L);
+        when(projRs.getLong("industry_id")).thenReturn(2L);
+        when(projRs.getString("industry_name")).thenReturn("Edunet");
+        when(projRs.getObject("opportunity_id", Long.class)).thenReturn(null);
+        when(projRs.getString("opportunity_title")).thenReturn(null);
+        when(projRs.getString("exposure_type")).thenReturn("LIVE_INDUSTRY_PROJECT");
+        when(projRs.getString("title")).thenReturn("Team Project");
+        when(projRs.getString("description")).thenReturn("Desc");
+        when(projRs.getObject("mentor_user_id", Long.class)).thenReturn(null);
+        when(projRs.getString("mentor_name")).thenReturn(null);
+        when(projRs.getString("mentor_email")).thenReturn(null);
+        when(projRs.getString("mode")).thenReturn("INDIVIDUAL", "TEAM");
+        when(projRs.getString("team_name")).thenReturn(null);
+        when(projRs.getString("objectives")).thenReturn("Obj");
+        when(projRs.getString("requirements")).thenReturn(null);
+        when(projRs.getString("submission_instructions")).thenReturn(null);
+        when(projRs.getInt("capacity")).thenReturn(4);
+        when(projRs.getInt("enrolled_count")).thenReturn(2);
+        when(projRs.getString("start_date")).thenReturn("2026-12-20");
+        when(projRs.getString("deadline")).thenReturn("2027-01-20");
+        when(projRs.getInt("progress_percent")).thenReturn(0);
+        when(projRs.getString("status")).thenReturn("ACTIVE");
+        when(projRs.getString("updated_at")).thenReturn("2026-12-12T10:00:00Z");
+
+        when(projSpec.param(5L)).thenReturn(projSpec);
+        when(projSpec.query(any(RowMapper.class))).thenAnswer(inv -> {
+            RowMapper<?> mapper = inv.getArgument(0);
+            Object mapped = mapper.mapRow(projRs, 0);
+            JdbcClient.MappedQuerySpec<Object> q = mock(JdbcClient.MappedQuerySpec.class);
+            when(q.optional()).thenReturn(Optional.ofNullable(mapped));
+            return q;
+        });
+
+        JdbcClient.MappedQuerySpec<String> teamQuery = mock(JdbcClient.MappedQuerySpec.class);
+        when(teamSpec.params(5L, 10L)).thenReturn(teamSpec);
+        when(teamSpec.query(String.class)).thenReturn(teamQuery);
+        when(teamQuery.optional()).thenReturn(Optional.of("Team Alpha"), Optional.of("Team Alpha"));
+
+        JdbcClient.MappedQuerySpec<Boolean> existsQuery = mock(JdbcClient.MappedQuerySpec.class);
+        when(existsSpec.params(any(Object[].class))).thenReturn(existsSpec);
+        when(existsSpec.query(Boolean.class)).thenReturn(existsQuery);
+        when(existsQuery.single()).thenReturn(false, false);
+
+        var service = new ProjectService(jdbc, NotificationEventSink.NOOP);
+
+        // Individual mode blocks downloading another student's submission attachment
+        assertThatThrownBy(() -> service.downloadStudentAttachment(10L, 5L, 88L))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
+
+        // Team mode blocks downloading another team's submission attachment
+        assertThatThrownBy(() -> service.downloadStudentAttachment(10L, 5L, 89L))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
+    }
+
     @SuppressWarnings("unchecked")
     private static void mockIndustryManagerScope(JdbcClient jdbc, long industryId, long actorId) {
         JdbcClient.StatementSpec spec = mock(JdbcClient.StatementSpec.class);

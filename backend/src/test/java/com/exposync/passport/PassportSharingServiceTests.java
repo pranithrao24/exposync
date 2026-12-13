@@ -209,6 +209,22 @@ class PassportSharingServiceTests {
                 .isInstanceOf(ResponseStatusException.class)
                 .extracting(e -> ((ResponseStatusException) e).getStatusCode())
                 .isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+
+        // Distinct IP flood cannot exceed MAX_PUBLIC_RATE_BUCKETS in memory
+        PassportService boundedFlood = newService(jdbc);
+        for (int i = 0; i < PassportService.MAX_PUBLIC_RATE_BUCKETS; i++) {
+            final int ipIdx = i;
+            assertThatThrownBy(() -> boundedFlood.viewPublicPassport("exp_ps_invalid_token_probe", "198.18.0." + ipIdx))
+                    .isInstanceOf(ResponseStatusException.class)
+                    .extracting(e -> ((ResponseStatusException) e).getStatusCode())
+                    .isEqualTo(HttpStatus.NOT_FOUND);
+        }
+        assertThat(boundedFlood.publicRateBucketCount()).isEqualTo(PassportService.MAX_PUBLIC_RATE_BUCKETS);
+        assertThatThrownBy(() -> boundedFlood.viewPublicPassport("exp_ps_invalid_token_probe", "203.0.113.250"))
+                .isInstanceOf(ResponseStatusException.class)
+                .extracting(e -> ((ResponseStatusException) e).getStatusCode())
+                .isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+        assertThat(boundedFlood.publicRateBucketCount()).isEqualTo(PassportService.MAX_PUBLIC_RATE_BUCKETS);
     }
 
     @SuppressWarnings("unchecked")

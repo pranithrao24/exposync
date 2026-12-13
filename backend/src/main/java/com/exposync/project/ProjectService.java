@@ -1173,13 +1173,13 @@ public class ProjectService implements ProjectOperations {
     public AttachmentDownload downloadStudentAttachment(long actorId, long projectId, long submissionId) {
         requireStudentScope(actorId);
         ProjectRow row = findProjectRow(projectId);
-        boolean activeParticipant = jdbc.sql("""
-                SELECT EXISTS(
-                    SELECT 1 FROM project_participants
-                    WHERE project_id = ? AND student_user_id = ? AND assignment_status IN ('ACTIVE', 'COMPLETED')
-                )
-                """).params(projectId, actorId).query(Boolean.class).single();
-        if (!activeParticipant) {
+        Optional<String> callerTeam = jdbc.sql("""
+                SELECT COALESCE(team_name, '')
+                FROM project_participants
+                WHERE project_id = ? AND student_user_id = ? AND assignment_status IN ('ACTIVE', 'COMPLETED')
+                LIMIT 1
+                """).params(projectId, actorId).query(String.class).optional();
+        if (callerTeam.isEmpty()) {
             throw new ResponseStatusException(FORBIDDEN, "You are not assigned to this project.");
         }
         if (row.mode() == ProjectMode.INDIVIDUAL) {
@@ -1191,6 +1191,22 @@ public class ProjectService implements ProjectOperations {
                     """).params(submissionId, projectId, actorId).query(Boolean.class).single();
             if (!ownsSubmission) {
                 throw new ResponseStatusException(FORBIDDEN, "Attachment belongs to another student.");
+            }
+        } else {
+            String normalizedTeam = callerTeam.get().strip().toLowerCase(Locale.ROOT);
+            if (!normalizedTeam.isEmpty()) {
+                boolean sameTeamOrOwn = jdbc.sql("""
+                        SELECT EXISTS(
+                            SELECT 1 FROM project_submissions ps
+                            JOIN project_participants pp ON pp.id = ps.participant_id
+                            WHERE ps.id = ? AND ps.project_id = ?
+                              AND (ps.submitted_by_user_id = ?
+                                   OR (pp.team_name IS NOT NULL AND LOWER(TRIM(pp.team_name)) = ?))
+                        )
+                        """).params(submissionId, projectId, actorId, normalizedTeam).query(Boolean.class).single();
+                if (!sameTeamOrOwn) {
+                    throw new ResponseStatusException(FORBIDDEN, "Attachment belongs to another team.");
+                }
             }
         }
         return loadSubmissionAttachment(projectId, submissionId);

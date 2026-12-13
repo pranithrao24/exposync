@@ -1,6 +1,6 @@
 # ExpoSync — Railway Backend Deployment Guide
 
-This guide covers preparing and operating the ExpoSync Spring Boot backend (`exposync-0.1.0.jar`, Flyway migrations `V1`–`V15`) on Railway without deploying `origin/main` prematurely or storing credentials in Git.
+This guide covers preparing and operating the ExpoSync Spring Boot backend (`exposync-0.1.0.jar`, Flyway migrations `V1`–`V15` live; `V16`–`V19` ready on local `feature/backend` awaiting coordinated deploy) on Railway without deploying `origin/main` prematurely or storing credentials in Git.
 
 ---
 
@@ -80,29 +80,41 @@ EXPOSYNC_FLYWAY_PASSWORD=<EXPOSYNC_MIGRATOR_OR_MYSQL_PASSWORD>
 EXPOSYNC_JWT_SECRET=<BASE64_ENCODED_32_PLUS_RANDOM_BYTES>
 EXPOSYNC_EMAIL_MODE=disabled
 EXPOSYNC_PUBLIC_VERIFY_BASE_URL=https://<FINAL_OR_LOCAL_FRONTEND_HOST>/verify-certificate
+EXPOSYNC_PUBLIC_PASSPORT_SHARE_BASE_URL=https://<FINAL_OR_LOCAL_FRONTEND_HOST>/shared-passport
 ```
 
 Notes:
 - `PORT` is injected automatically by Railway at runtime and read by `server.port: ${PORT:8080}`. Do **not** hardcode `PORT` unless overriding for testing.
-- During Developer 2's initial local Vite testing (`http://localhost:5173`), `EXPOSYNC_PUBLIC_VERIFY_BASE_URL` may temporarily remain `http://localhost:5173/verify-certificate` so QR verification links inside generated demo PDFs open locally. Switch to `https://<deployed-frontend-domain>/verify-certificate` before final deployment.
+- During Developer 2's initial local Vite testing (`http://localhost:5173`), `EXPOSYNC_PUBLIC_VERIFY_BASE_URL` and `EXPOSYNC_PUBLIC_PASSPORT_SHARE_BASE_URL` may temporarily remain on `http://localhost:5173/...` so QR/share links open locally. Switch to the actual deployed HTTPS frontend origin once provisioned; do not assume an unverified production frontend URL.
 
-### Optional Integration Variables (Add Only When Ready)
+### Optional Integration Variables & External Setup Steps (Add Only When Ready)
 
-**Google OAuth** *(keep unset until a same-origin HTTPS frontend domain is live)*:
+#### A. Google OAuth 2.0 (OpenID Connect)
+
+*Keep `EXPOSYNC_GOOGLE_CLIENT_ID` and `EXPOSYNC_GOOGLE_CLIENT_SECRET` unset until a same-origin HTTPS frontend domain is live (or local Vite `dev` proxy is used).* Partial configuration fails startup cleanly; leaving both unset starts safely with `GET /api/v1/auth/google/status` returning `{"enabled":false}`.
+
 ```env
 EXPOSYNC_GOOGLE_CLIENT_ID=<GOOGLE_CLIENT_ID>
 EXPOSYNC_GOOGLE_CLIENT_SECRET=<GOOGLE_CLIENT_SECRET>
-EXPOSYNC_GOOGLE_REDIRECT_URI=https://<PUBLIC_FRONTEND_OR_BACKEND_HTTPS_DOMAIN>/api/v1/login/oauth2/code/google
+EXPOSYNC_GOOGLE_REDIRECT_URI=https://<PUBLIC_FRONTEND_ORIGIN>/api/v1/login/oauth2/code/google
 ```
 
-**Razorpay Test Mode** *(strictly `rzp_test_*`; unconfigured returns HTTP `503`)*:
-```env
-EXPOSYNC_RAZORPAY_KEY_ID=rzp_test_<KEY_ID>
-EXPOSYNC_RAZORPAY_KEY_SECRET=<KEY_SECRET>
-EXPOSYNC_RAZORPAY_WEBHOOK_SECRET=<WEBHOOK_SECRET>
-```
+Beginner Google Cloud Console setup steps (create manually under your organization/project — never commit secrets):
+1. Open Google Cloud Console → **APIs & Services → Google Auth platform → Audience / Branding** and configure the consent screen (scopes requested by ExpoSync: `openid`, `email`, `profile`).
+2. Under **Clients → Create Client**, choose **Web application**.
+3. Under **Authorized JavaScript origins**, add your exact origin:
+   - Production (once deployed): `https://<PUBLIC_FRONTEND_ORIGIN>`
+   - Local development: `http://localhost:5173`
+4. Under **Authorized redirect URIs**, add the exact callback path `/api/v1/login/oauth2/code/google`:
+   - Production (once deployed): `https://<PUBLIC_FRONTEND_ORIGIN>/api/v1/login/oauth2/code/google`
+   - Local development: `http://localhost:5173/api/v1/login/oauth2/code/google`
+5. Ensure your reverse proxy or frontend origin forwards `/api/v1/*` and `/api/v1/oauth2/authorization/google` + `/api/v1/login/oauth2/code/google` same-origin with cookies intact.
+6. Set `EXPOSYNC_GOOGLE_CLIENT_ID`, `EXPOSYNC_GOOGLE_CLIENT_SECRET`, and `EXPOSYNC_GOOGLE_REDIRECT_URI` in Railway service variables. Note that Google OAuth requires college approval for new students and Platform Admin approval for new organizations; password accounts must re-enter their password to link Google.
 
-**SMTP Email Delivery** *(only if outbound SMTP works on your hosting tier; otherwise keep `EXPOSYNC_EMAIL_MODE=disabled`)*:
+#### B. SMTP Email Delivery (Verification & Staff Invitations)
+
+*Uses Spring Mail (`JavaMailSenderImpl`) over authenticated `STARTTLS` (`587`). Keep `EXPOSYNC_EMAIL_MODE=disabled` until SMTP credentials and a verified sender domain are ready.* In `disabled` mode, self-registration remains `PENDING_VERIFICATION` and staff invitation endpoints return `503 SERVICE_UNAVAILABLE` safely without failing startup or logging tokens.
+
 ```env
 EXPOSYNC_EMAIL_MODE=smtp
 EXPOSYNC_SMTP_HOST=<SMTP_HOST>
@@ -110,11 +122,26 @@ EXPOSYNC_SMTP_PORT=587
 EXPOSYNC_SMTP_USERNAME=<SMTP_USERNAME>
 EXPOSYNC_SMTP_PASSWORD=<SMTP_PASSWORD>
 EXPOSYNC_SMTP_FROM=no-reply@<VERIFIED_SENDER_DOMAIN>
-EXPOSYNC_EMAIL_VERIFY_URL=https://<PUBLIC_FRONTEND_DOMAIN>/verify-email
+EXPOSYNC_EMAIL_VERIFY_URL=https://<PUBLIC_FRONTEND_ORIGIN>/verify-email
 EXPOSYNC_EMAIL_TOKEN_MINUTES=30
 ```
 
-**Attendance QR Tuning** *(optional overrides)*:
+Beginner SMTP setup prerequisites:
+1. Choose an authenticated SMTP relay provider (e.g., Gmail App Password on `smtp.gmail.com:587` for small tests, or Brevo / Resend SMTP / Postmark / Amazon SES on port `587` with `STARTTLS` and TLS certificate hostname match).
+2. Verify your sender identity/domain in the SMTP provider dashboard (for custom domains, configure DNS SPF and DKIM records so `EXPOSYNC_SMTP_FROM` is authorized; `EXPOSYNC_SMTP_FROM` must be a single mailbox address without display-name wrapping).
+3. Ensure your Railway tier permits outbound TCP egress on port `587` (some trial environments restrict SMTP ports; verify with an authorized recipient email test before declaring external delivery operational).
+4. Set `EXPOSYNC_EMAIL_VERIFY_URL` to the exact `/verify-email` route on your frontend (`https://<PUBLIC_FRONTEND_ORIGIN>/verify-email`). Staff invitation links automatically derive `/faculty-invite#token=...` and `/industry-invite#token=...` on that same origin.
+
+#### C. Razorpay Test Mode
+
+*(Strictly `rzp_test_*`; live keys are rejected and unconfigured returns HTTP `503`)*:
+```env
+EXPOSYNC_RAZORPAY_KEY_ID=rzp_test_<KEY_ID>
+EXPOSYNC_RAZORPAY_KEY_SECRET=<KEY_SECRET>
+EXPOSYNC_RAZORPAY_WEBHOOK_SECRET=<WEBHOOK_SECRET>
+```
+
+#### D. Attendance QR Tuning *(optional overrides)*:
 ```env
 EXPOSYNC_ATTENDANCE_QR_TTL_SECONDS=300
 EXPOSYNC_ATTENDANCE_EARLY_OPEN_MINUTES=30
