@@ -26,7 +26,7 @@ public final class RazorpayProperties {
         if (keyId.isEmpty() != keySecret.isEmpty()) {
             throw new IllegalStateException("Razorpay Test Mode requires both key ID and key secret.");
         }
-        if (!keyId.isEmpty() && !keyId.startsWith("rzp_test_")) {
+        if (!keyId.isEmpty() && (!keyId.startsWith("rzp_test_") || keyId.length() <= "rzp_test_".length())) {
             throw new IllegalStateException("Only Razorpay Test Mode keys (rzp_test_*) are permitted.");
         }
         this.enabled = !keyId.isEmpty();

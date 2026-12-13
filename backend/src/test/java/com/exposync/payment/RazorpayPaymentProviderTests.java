@@ -34,6 +34,13 @@ class RazorpayPaymentProviderTests {
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("Test Mode");
 
+        var bareTestPrefix = new MockEnvironment()
+                .withProperty("EXPOSYNC_RAZORPAY_KEY_ID", "rzp_test_")
+                .withProperty("EXPOSYNC_RAZORPAY_KEY_SECRET", "secret123");
+        assertThatThrownBy(() -> new RazorpayProperties(bareTestPrefix))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Test Mode");
+
         var nonHttpsOutsideDev = new MockEnvironment()
                 .withProperty("EXPOSYNC_RAZORPAY_API_BASE_URL", "http://127.0.0.1:9000/v1");
         assertThatThrownBy(() -> new RazorpayProperties(nonHttpsOutsideDev))
