@@ -43,6 +43,7 @@ import type { ExposureType } from '../../types/opportunity'
 import {
   CUSTOM_REQUEST_STATUSES,
   DEFAULT_CUSTOM_REQUEST_FORM,
+  formatCustomScheduleSummary,
   validateCustomRequestForm,
 } from '../../types/request'
 import type {
@@ -650,9 +651,8 @@ export default function CollegeCustomRequestsPanel({ canSubmit = true }: { canSu
             <div className="flex items-center gap-2 font-semibold">
               <CalendarCheck size={17} /> Exposure Scheduled
             </div>
-            <p className="mt-1">
-              Resulting Opportunity ID: <strong>#{selected.resultingOpportunityId ?? '—'}</strong> ·
-              Resulting Session ID: <strong>#{selected.resultingSessionId ?? '—'}</strong>
+            <p className="mt-1 font-medium">
+              {formatCustomScheduleSummary(selected)}
               {selected.scheduledAt ? ` (${dateTime(selected.scheduledAt)})` : ''}
             </p>
             <p className="mt-1 text-xs text-emerald-900">

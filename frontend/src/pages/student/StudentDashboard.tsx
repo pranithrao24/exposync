@@ -293,24 +293,32 @@ function OverviewPanel({
 function ProfileInteractiveForms({
   profile,
   profileUnavailable,
-  onSaved,
+  persistedContactNotice,
+  persistedConsentNotice,
+  onContactSaved,
+  onConsentSaved,
 }: {
   profile: StudentProfile | null
   profileUnavailable: boolean
-  onSaved: () => void
+  persistedContactNotice: { tone: 'ok' | 'error'; text: string } | null
+  persistedConsentNotice: { tone: 'ok' | 'error'; text: string } | null
+  onContactSaved: (message: string) => void
+  onConsentSaved: (message: string) => void
 }) {
   const [contactName, setContactName] = useState(profile?.emergencyContact?.contactName ?? '')
   const [relationship, setRelationship] = useState(profile?.emergencyContact?.relationship ?? '')
   const [phone, setPhone] = useState(profile?.emergencyContact?.phone ?? '')
   const [contactErrors, setContactErrors] = useState<{ contactName?: string; relationship?: string; phone?: string }>({})
-  const [contactNotice, setContactNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
+  const [contactErrorNotice, setContactErrorNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
   const [savingContact, setSavingContact] = useState(false)
 
   const [consentAccepted, setConsentAccepted] = useState(profile?.safetyConsent?.accepted ?? false)
-  const [consentNotice, setConsentNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
+  const [consentErrorNotice, setConsentErrorNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
   const [savingConsent, setSavingConsent] = useState(false)
 
   const policyVersion = profile?.safetyConsent?.policyVersion || DEFAULT_SAFETY_POLICY_VERSION
+  const contactNotice = contactErrorNotice ?? persistedContactNotice
+  const consentNotice = consentErrorNotice ?? persistedConsentNotice
 
   async function handleEmergencyContactSubmit(event: FormEvent) {
     event.preventDefault()
@@ -319,17 +327,16 @@ function ProfileInteractiveForms({
     if (Object.keys(errs).length > 0) return
 
     setSavingContact(true)
-    setContactNotice(null)
+    setContactErrorNotice(null)
     try {
       const res = await updateEmergencyContact({ contactName, relationship, phone })
       if (res.status === 'unavailable') {
-        setContactNotice({ tone: 'error', text: res.reason })
+        setContactErrorNotice({ tone: 'error', text: res.reason })
         return
       }
-      setContactNotice({ tone: 'ok', text: 'Emergency contact details saved.' })
-      onSaved()
+      onContactSaved('Emergency contact details saved.')
     } catch (failure) {
-      setContactNotice({ tone: 'error', text: formatApiError(failure, 'Unable to save emergency contact.') })
+      setContactErrorNotice({ tone: 'error', text: formatApiError(failure, 'Unable to save emergency contact.') })
     } finally {
       setSavingContact(false)
     }
@@ -339,26 +346,24 @@ function ProfileInteractiveForms({
     event.preventDefault()
     const policyErr = validateSafetyConsentInput(policyVersion)
     if (policyErr) {
-      setConsentNotice({ tone: 'error', text: policyErr })
+      setConsentErrorNotice({ tone: 'error', text: policyErr })
       return
     }
     setSavingConsent(true)
-    setConsentNotice(null)
+    setConsentErrorNotice(null)
     try {
       const res = await submitSafetyConsent({ policyVersion, accepted: consentAccepted })
       if (res.status === 'unavailable') {
-        setConsentNotice({ tone: 'error', text: res.reason })
+        setConsentErrorNotice({ tone: 'error', text: res.reason })
         return
       }
-      setConsentNotice({
-        tone: 'ok',
-        text: res.data.accepted
+      onConsentSaved(
+        res.data.accepted
           ? `Safety consent accepted (${res.data.policyVersion}).`
           : `Safety consent withdrawn (${res.data.policyVersion}).`,
-      })
-      onSaved()
+      )
     } catch (failure) {
-      setConsentNotice({ tone: 'error', text: formatApiError(failure, 'Unable to update safety consent.') })
+      setConsentErrorNotice({ tone: 'error', text: formatApiError(failure, 'Unable to update safety consent.') })
     } finally {
       setSavingConsent(false)
     }
@@ -521,6 +526,21 @@ function ProfilePanel({
   const profileUnavailable = result.data?.profile.status === 'unavailable'
   const profileFormKey = `${profile?.studentId ?? 'none'}-${profile?.emergencyContact?.contactName ?? ''}-${profile?.emergencyContact?.phone ?? ''}-${profile?.safetyConsent?.accepted ?? ''}-${profile?.safetyConsent?.acceptedAt ?? ''}`
 
+  const [persistedContactNotice, setPersistedContactNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
+  const [persistedConsentNotice, setPersistedConsentNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
+
+  useEffect(() => {
+    if (!persistedContactNotice) return
+    const timer = window.setTimeout(() => setPersistedContactNotice(null), 5000)
+    return () => window.clearTimeout(timer)
+  }, [persistedContactNotice])
+
+  useEffect(() => {
+    if (!persistedConsentNotice) return
+    const timer = window.setTimeout(() => setPersistedConsentNotice(null), 5000)
+    return () => window.clearTimeout(timer)
+  }, [persistedConsentNotice])
+
   return (
     <Loading result={result}>
       {result.data && (
@@ -602,7 +622,16 @@ function ProfilePanel({
             key={profileFormKey}
             profile={profile}
             profileUnavailable={profileUnavailable}
-            onSaved={result.retry}
+            persistedContactNotice={persistedContactNotice}
+            persistedConsentNotice={persistedConsentNotice}
+            onContactSaved={message => {
+              setPersistedContactNotice({ tone: 'ok', text: message })
+              result.retry()
+            }}
+            onConsentSaved={message => {
+              setPersistedConsentNotice({ tone: 'ok', text: message })
+              result.retry()
+            }}
           />
         </div>
       )}

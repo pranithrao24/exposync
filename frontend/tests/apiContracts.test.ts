@@ -1006,6 +1006,7 @@ const {
 
 const {
   CUSTOM_REQUEST_STATUSES,
+  formatCustomScheduleSummary,
   validateCustomRequestScheduleForm,
 } = await import('../src/types/request.ts')
 
@@ -1211,4 +1212,142 @@ test('V19 passport PDF, revocable sharing, and public shared passport enforce to
   assert.ok(sharedPageSrc.includes('exp.grade !== null'))
   assert.ok(sharedPageSrc.includes('exp.overallScore !== null'))
   assert.ok(!sharedPageSrc.includes('localStorage'))
+})
+
+const {
+  findUnambiguousMatchingBooking,
+  isBookingConflictError,
+  isUncertainBookingOutcomeError,
+  recoverCollegeBookingAfterUncertainOutcome,
+} = await import('../src/types/booking.ts')
+
+test('Phase 14.5 Task 1: college booking timeout and HTTP 409 safe recovery', async () => {
+  const formValues = {
+    ...DEFAULT_COLLEGE_BOOKING_FORM,
+    opportunityId: '1',
+    sessionId: '1',
+    departmentId: '1',
+    participantCount: '1',
+    selectedStudentIds: [4],
+  }
+
+  const sampleBooking = {
+    id: 1,
+    bookingReference: 'EXP-1E754D7C53',
+    opportunityId: 1,
+    opportunityTitle: 'FINAL DEMO',
+    exposureType: 'INDUSTRIAL_VISIT' as const,
+    industryId: 2,
+    industryName: 'ExpoSync Demo Manufacturing',
+    collegeId: 1,
+    collegeName: 'ExpoSync Demo Institute',
+    sessionId: 1,
+    sessionTitle: 'Batch 1',
+    sessionStartAt: '2026-12-13T08:43:00Z',
+    sessionEndAt: '2026-12-13T08:53:00Z',
+    sessionCapacity: 10,
+    sessionBookedCount: 1,
+    location: 'Bengaluru',
+    departmentId: 1,
+    departmentName: 'CSE',
+    participantCount: 1,
+    participants: [{ userId: 4, name: 'Student', email: 's@e.com', rollNumber: '1', departmentName: 'CSE', nominationId: 1 }],
+    pricingType: 'FREE' as const,
+    perParticipantFee: 0,
+    totalAmount: 0,
+    currency: 'INR',
+    bookingStatus: 'REQUESTED' as const,
+    paymentStatus: 'NOT_REQUIRED' as const,
+    additionalRequirements: null,
+    reviewerRemarks: null,
+    submittedAt: null,
+    confirmedAt: null,
+    cancelledAt: null,
+    createdAt: '2026-12-13T08:40:00Z',
+    updatedAt: '2026-12-13T08:40:00Z',
+    history: [],
+  }
+
+  assert.equal(isUncertainBookingOutcomeError({ isAxiosError: true, code: 'ECONNABORTED', response: undefined }), true)
+  assert.equal(isUncertainBookingOutcomeError({ isAxiosError: true, response: { status: 400 } }), false)
+  assert.equal(isBookingConflictError({ isAxiosError: true, response: { status: 409 } }), true)
+  assert.equal(isBookingConflictError({ isAxiosError: true, response: { status: 400 } }), false)
+
+  assert.equal(findUnambiguousMatchingBooking([sampleBooking], formValues).kind, 'matched')
+  assert.equal(
+    findUnambiguousMatchingBooking([sampleBooking, { ...sampleBooking, id: 2, bookingReference: 'EXP-2' }], formValues).kind,
+    'ambiguous',
+  )
+  assert.equal(findUnambiguousMatchingBooking([], formValues).kind, 'none')
+
+  const recovered = await recoverCollegeBookingAfterUncertainOutcome(formValues, async () => ({
+    status: 'available',
+    data: { items: [sampleBooking], total: 1, page: 0, size: 20 },
+  }))
+  assert.equal(recovered.status, 'recovered')
+
+  const ambiguous = await recoverCollegeBookingAfterUncertainOutcome(formValues, async () => ({
+    status: 'available',
+    data: { items: [sampleBooking, { ...sampleBooking, id: 2 }], total: 2, page: 0, size: 20 },
+  }))
+  assert.equal(ambiguous.status, 'ambiguous')
+
+  const notFound = await recoverCollegeBookingAfterUncertainOutcome(formValues, async () => ({
+    status: 'available',
+    data: { items: [], total: 0, page: 0, size: 20 },
+  }))
+  assert.equal(notFound.status, 'not_found')
+
+  const paginated = await recoverCollegeBookingAfterUncertainOutcome(formValues, async filters => ({
+    status: 'available',
+    data: {
+      items:
+        filters.page === 0
+          ? Array.from({ length: 20 }, (_, i) => ({
+              ...sampleBooking,
+              id: 100 + i,
+              bookingReference: `EXP-OTHER-${i}`,
+              sessionId: 999,
+            }))
+          : [sampleBooking],
+      total: 21,
+      page: filters.page,
+      size: 20,
+    },
+  }))
+  assert.equal(paginated.status, 'recovered')
+  if (paginated.status === 'recovered') {
+    assert.equal(paginated.booking.bookingReference, 'EXP-1E754D7C53')
+  }
+
+  const panelSrc = readFileSync(resolve(process.cwd(), 'src/components/bookings/CollegeBookingPanel.tsx'), 'utf8')
+  assert.ok(panelSrc.includes('submittingRef.current'))
+})
+
+test('Phase 14.5 Task 2: emergency contact feedback survives refresh and cleans up 5s timer', () => {
+  const studentDashSrc = readFileSync(resolve(process.cwd(), 'src/pages/student/StudentDashboard.tsx'), 'utf8')
+  assert.ok(studentDashSrc.includes('persistedContactNotice'))
+  assert.ok(studentDashSrc.includes('window.setTimeout(() => setPersistedContactNotice(null), 5000)'))
+  assert.ok(studentDashSrc.includes('window.clearTimeout(timer)'))
+  assert.ok(studentDashSrc.includes("setContactErrorNotice({ tone: 'error'"))
+})
+
+test('Phase 14.5 Task 3: custom request schedule identifiers handle both, one, or neither without null/undefined', () => {
+  assert.equal(
+    formatCustomScheduleSummary({ resultingOpportunityId: 24, resultingSessionId: 31 }),
+    'Opportunity #24 · Session #31',
+  )
+  assert.equal(
+    formatCustomScheduleSummary({ resultingOpportunityId: 24, resultingSessionId: null }),
+    'Opportunity #24',
+  )
+  assert.equal(
+    formatCustomScheduleSummary({ resultingOpportunityId: null, resultingSessionId: 31 }),
+    'Session #31',
+  )
+  const neither = formatCustomScheduleSummary({ resultingOpportunityId: null, resultingSessionId: null })
+  assert.ok(!neither.includes('null') && !neither.includes('undefined') && !neither.includes('#'))
+
+  const requestServiceSrc = readFileSync(resolve(process.cwd(), 'src/services/requestService.ts'), 'utf8')
+  assert.ok(requestServiceSrc.includes('getIncomingCustomRequest(requestId)'))
 })

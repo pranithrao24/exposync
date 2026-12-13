@@ -1,4 +1,4 @@
-import { lazy, useEffect, useState } from 'react'
+import { lazy, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ArrowLeft, CalendarCheck, CreditCard, Plus, ShieldAlert } from 'lucide-react'
 import { RouteLoadGuard } from '../RouteLoadGuard'
@@ -22,7 +22,10 @@ import {
   fetchApprovedCollegeStudents,
   fetchCollegeDepartmentsForBooking,
   getCollegeBooking,
+  isBookingConflictError,
+  isUncertainBookingOutcomeError,
   listCollegeBookings,
+  recoverCollegeBookingAfterUncertainOutcome,
   submitCollegeBooking,
   submitCollegeDraftBooking,
   updateCollegeBookingParticipants,
@@ -152,7 +155,7 @@ function CreateCollegeBookingForm({
   apiUnavailable: boolean
   onClearSelection: () => void
   onBrowseOpportunities: () => void
-  onSubmitted: () => void
+  onSubmitted: (message?: string) => void
   onCancel: () => void
 }) {
   const [values, setValues] = useState<CollegeBookingFormValues>(() => ({
@@ -165,6 +168,7 @@ function CreateCollegeBookingForm({
   const [validationNotice, setValidationNotice] = useState('')
   const [submitError, setSubmitError] = useState('')
   const [busy, setBusy] = useState(false)
+  const submittingRef = useRef(false)
 
   const sessionOptions = availableSessions.length > 0
     ? availableSessions
@@ -249,8 +253,9 @@ function CreateCollegeBookingForm({
     setShowAllErrors(true)
     setValidationNotice('')
     setSubmitError('')
-    if (hasErrors || writeDisabled) return
+    if (hasErrors || writeDisabled || submittingRef.current) return
 
+    submittingRef.current = true
     setBusy(true)
     try {
       const response = await submitCollegeBooking(values)
@@ -258,10 +263,43 @@ function CreateCollegeBookingForm({
         setSubmitError(response.reason)
         return
       }
-      onSubmitted()
+      onSubmitted('College booking submitted.')
     } catch (failure) {
+      if (isUncertainBookingOutcomeError(failure)) {
+        const recovery = await recoverCollegeBookingAfterUncertainOutcome(values)
+        if (recovery.status === 'recovered') {
+          onSubmitted(
+            `Request timed out on the client, but booking ${recovery.booking.bookingReference} was created and confirmed in Booking History.`,
+          )
+          return
+        }
+        setSubmitError(
+          recovery.status === 'ambiguous'
+            ? 'The booking request timed out and multiple matching bookings exist. Refresh Booking History before retrying.'
+            : 'The booking request timed out and its outcome is uncertain — it may have succeeded on the server. Refresh Booking History before retrying.',
+        )
+        return
+      }
+
+      if (isBookingConflictError(failure)) {
+        const baseMessage = formatApiError(
+          failure,
+          'This request conflicts with current capacity or an existing booking.',
+        )
+        const recovery = await recoverCollegeBookingAfterUncertainOutcome(values)
+        if (recovery.status === 'recovered') {
+          setSubmitError(
+            `${baseMessage} A matching booking (${recovery.booking.bookingReference}, status: ${recovery.booking.bookingStatus}) already exists in Booking History.`,
+          )
+          return
+        }
+        setSubmitError(`${baseMessage} Refresh Booking History to verify existing bookings.`)
+        return
+      }
+
       setSubmitError(formatApiError(failure, 'The booking could not be created. Review session capacity and try again.'))
     } finally {
+      submittingRef.current = false
       setBusy(false)
     }
   }
@@ -881,9 +919,9 @@ export default function CollegeBookingPanel({
                 apiUnavailable={apiUnavailable}
                 onClearSelection={onClearSelection}
                 onBrowseOpportunities={onBrowseOpportunities}
-                onSubmitted={() => {
+                onSubmitted={message => {
                   onClearSelection()
-                  setNotice('College booking submitted.')
+                  setNotice(message ?? 'College booking submitted.')
                   setRevision(value => value + 1)
                   setTab('history')
                 }}

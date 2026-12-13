@@ -477,6 +477,19 @@ export async function confirmCustomRequestSchedule(
       `/industry/custom-requests/${requestId}/schedule`,
       payload,
     )
+    if (
+      data.status === 'SCHEDULED' &&
+      (data.resultingOpportunityId == null || data.resultingSessionId == null)
+    ) {
+      try {
+        const refreshed = await getIncomingCustomRequest(requestId)
+        if (refreshed.status === 'available') {
+          return { status: 'available', data: refreshed.data }
+        }
+      } catch {
+        // Return the original confirmed response if detail refresh fails.
+      }
+    }
     return { status: 'available', data }
   } catch (failure) {
     if (isResourceEndpointUnavailable(failure)) {

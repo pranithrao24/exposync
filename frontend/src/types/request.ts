@@ -396,3 +396,19 @@ export function validateCustomRequestScheduleForm(
   }
   return errors
 }
+
+export function formatCustomScheduleSummary(request: {
+  resultingOpportunityId: number | null | undefined
+  resultingSessionId: number | null | undefined
+}): string {
+  const parts: string[] = []
+  if (typeof request.resultingOpportunityId === 'number' && request.resultingOpportunityId > 0) {
+    parts.push(`Opportunity #${request.resultingOpportunityId}`)
+  }
+  if (typeof request.resultingSessionId === 'number' && request.resultingSessionId > 0) {
+    parts.push(`Session #${request.resultingSessionId}`)
+  }
+  return parts.length > 0
+    ? parts.join(' · ')
+    : 'Scheduled (identifiers unavailable in this response; check Opportunities).'
+}

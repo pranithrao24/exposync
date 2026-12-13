@@ -30,6 +30,7 @@ import { EXPOSURE_TYPES, exposureTypeLabel } from '../../types/opportunity'
 import {
   CUSTOM_REQUEST_STATUSES,
   PARTICIPATION_STATUSES,
+  formatCustomScheduleSummary,
   validateCustomRequestScheduleForm,
 } from '../../types/request'
 import type {
@@ -329,9 +330,8 @@ export default function RequestReviewPanel({
               <div className="flex items-center gap-2 font-semibold">
                 <CalendarCheck size={16} /> Exposure Scheduled
               </div>
-              <p className="mt-1">
-                Resulting Opportunity ID: <strong>#{selectedCustom.resultingOpportunityId ?? '—'}</strong> ·
-                Resulting Session ID: <strong>#{selectedCustom.resultingSessionId ?? '—'}</strong>
+              <p className="mt-1 font-medium">
+                {formatCustomScheduleSummary(selectedCustom)}
               </p>
               <p className="mt-1 text-xs text-emerald-900">
                 Scheduling creates or links an industry opportunity and session; college booking is a separate workflow.
