@@ -11,7 +11,7 @@ import type {
 } from '../types/student'
 
 const PENDING_STUDENT_API =
-  'Student backend APIs are not available yet. Live data will appear automatically once Developer 1 completes the student endpoints.'
+  'Student profile data is currently unavailable. Please try again later.'
 
 export function verifyStudentPortalAccess() {
   return authorized<{ status: string }>('get', '/portals/student')

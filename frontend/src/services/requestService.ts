@@ -16,7 +16,7 @@ import type {
 import { buildApiQuery, isServiceUnavailableError } from './serviceHelpers'
 
 const PENDING_CUSTOM_REQUEST_API =
-  'College Custom Exposure Request backend endpoints are not available yet on origin/feature/backend. Submission and live status tracking remain disabled until Developer 1 implements them.'
+  'Custom exposure requests are not enabled in this release.'
 
 /**
  * Confirmed backend API: GET /api/v1/college/departments (CollegeController.java).
@@ -29,7 +29,7 @@ export async function listVerifiedIndustriesForCustomRequest(): Promise<RequestS
   return {
     status: 'unavailable',
     reason:
-      'A college-accessible Verified Industries lookup endpoint is not available yet. Target industry selection is disabled until Developer 1 exposes it.',
+      'Target industry selection for custom requests is not enabled in this release.',
   }
 }
 
@@ -215,6 +215,6 @@ export async function decideCustomRequest(
   void remarks
   return {
     status: 'unavailable',
-    reason: 'Custom request approval actions remain disabled until Developer 1 implements the Industry Custom Request APIs.',
+    reason: 'Custom request approval actions are not enabled in this release.',
   }
 }

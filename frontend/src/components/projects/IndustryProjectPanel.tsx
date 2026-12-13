@@ -189,7 +189,7 @@ function CreateProjectForm({
   return (
     <div className="max-w-4xl space-y-5">
       {apiUnavailable && (
-        <PendingNotice message="Project creation is disabled until Developer 1 implements the Industry Project APIs. Mentor selection uses confirmed active Industry staff when available." />
+        <PendingNotice message="Project creation is not enabled in this release. Mentor selection uses active industry staff when available." />
       )}
 
       <form className={panel + ' space-y-5 p-6'} onSubmit={event => void handleSubmit(event)} noValidate>
@@ -646,7 +646,7 @@ export default function IndustryProjectPanel({
                 headers={['Project', 'Exposure type', 'Mode', 'Mentor', 'Deadline', 'Progress', 'Status', 'Actions']}
                 empty={
                   apiUnavailable
-                    ? 'No industry projects can be loaded yet. Projects and mentor assignments will appear here once Developer 1 completes the Project APIs.'
+                    ? 'Live industry project tracking is not enabled in this release.'
                     : 'No industry projects match these filters.'
                 }
               >

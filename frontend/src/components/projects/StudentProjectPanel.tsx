@@ -158,7 +158,7 @@ function ProjectDetailView({
       </button>
 
       {apiUnavailable && (
-        <PendingNotice message="Project deliverable submission and file uploads are disabled until Developer 1 implements the Project Submission APIs." />
+        <PendingNotice message="Project deliverable submission and file uploads are not enabled in this release." />
       )}
 
       <section className={panel + ' p-6'}>
@@ -467,7 +467,7 @@ export default function StudentProjectPanel() {
           headers={['Project', 'Exposure type', 'Mentor', 'Mode', 'Deadline', 'Progress', 'Status', 'Actions']}
           empty={
             apiUnavailable
-              ? 'No assigned projects can be loaded yet. Live industry projects, milestones and submission history will appear here once Developer 1 completes the Project APIs.'
+              ? 'Live industry project tracking is not enabled in this release.'
               : 'No projects match these filters.'
           }
         >

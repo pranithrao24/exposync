@@ -122,7 +122,7 @@ export default function PassportSummary({
           <div className="mt-4 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
             <ShieldAlert size={15} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
             <p>
-              Verified exposure hours, engaged industries, project completions and skills cannot be computed from scheduled session durations alone and remain shown as <span className="font-mono font-semibold">—</span> until Developer 1 connects the passport ledger API.
+              Verified exposure hours, engaged industries, project completions and skills cannot be computed from scheduled session durations alone and remain shown as <span className="font-mono font-semibold">—</span> until verified passport records are available.
             </p>
           </div>
         )}

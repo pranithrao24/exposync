@@ -14,7 +14,7 @@ import type { CollegeDepartmentOption } from '../types/request'
 import { fetchCollegeDepartmentsForRequests } from './requestService'
 
 const PENDING_PROJECT_API =
-  'Project management, milestone submission and mentor review backend endpoints are not available yet on origin/feature/backend. Live project records and mutations remain disabled until Developer 1 implements them.'
+  'Live industry project tracking and submissions are not enabled in this release.'
 
 type IndustryStaffApiItem = {
   userId: number | null
@@ -71,7 +71,7 @@ export async function submitProjectDeliverable(
   return {
     status: 'unavailable',
     reason:
-      'Project deliverable and file upload submissions are disabled until Developer 1 implements the Project Submission APIs.',
+      'Project deliverable and file upload submissions are not enabled in this release.',
   }
 }
 
@@ -91,7 +91,7 @@ export async function createIndustryProject(
   void values
   return {
     status: 'unavailable',
-    reason: 'Creating industry projects is disabled until Developer 1 implements the Industry Project APIs.',
+    reason: 'Creating industry projects is not enabled in this release.',
   }
 }
 
@@ -119,7 +119,7 @@ export async function completeIndustryProject(
   void reason
   return {
     status: 'unavailable',
-    reason: 'Completing projects is disabled until Developer 1 implements the Project Completion API.',
+    reason: 'Completing projects is not enabled in this release.',
   }
 }
 

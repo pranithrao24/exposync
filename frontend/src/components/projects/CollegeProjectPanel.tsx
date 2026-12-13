@@ -212,7 +212,7 @@ export default function CollegeProjectPanel({ collegeAdmin }: { collegeAdmin: bo
           ]}
           empty={
             apiUnavailable
-              ? 'No college project records can be loaded yet. Participating students, mentors and submission progress will appear here once Developer 1 completes the Project APIs.'
+              ? 'Live industry project monitoring is not enabled in this release.'
               : 'No student project records match these filters.'
           }
         >

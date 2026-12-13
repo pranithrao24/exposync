@@ -291,7 +291,7 @@ function CustomRequestForm({
         <PendingNotice
           message={
             industriesUnavailableReason
-              ?? 'Custom exposure request submission is disabled until Developer 1 implements the backend Custom Request endpoints.'
+              ?? 'Custom exposure request submission is not enabled in this release.'
           }
         />
       )}
@@ -648,7 +648,7 @@ export default function CollegeCustomRequestsPanel({ canSubmit }: { canSubmit: b
                 headers={['Request title', 'Target industry', 'Exposure type', 'Students', 'Preferred dates', 'Status', 'Actions']}
                 empty={
                   apiUnavailable
-                    ? 'No custom exposure requests can be loaded yet. Submitted requests will appear here once Developer 1 completes the College Custom Request API.'
+                    ? 'Custom exposure requests are not enabled in this release.'
                     : 'No custom exposure requests match these filters.'
                 }
               >
