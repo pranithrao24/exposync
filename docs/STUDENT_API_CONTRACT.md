@@ -19,8 +19,8 @@ This document defines the Student Dashboard backend APIs on `feature/backend` fo
 Returns student identity, college/department summary, verification and account status, and an exposure summary derived strictly from real database records.
 
 ### Implementation Status Notes for Frontend Integration
-- `totalBookings`, `completedExposures`, `certificatesEarned`, and `activeProjects` are returned as `null` until the Booking, Attendance, Certificate, and Project backend stages are implemented (matching `StudentOverview` in `frontend/src/types/student.ts`, where `null` displays `—` instead of simulated zeros).
-- `upcomingSessions` is currently `[]`.
+- `activeProjects` counts active assigned project participations (`project_participants`) from real records.
+- `totalBookings`, `completedExposures`, and `certificatesEarned` on `/student/overview` remain `null` here (domain metrics live under `/api/v1/student/bookings`, `/api/v1/student/attendance`, and `/api/v1/student/certificates`), while `upcomingSessions` remains `[]`.
 - `recentActivity` returns real stored review events from `college_student_verification_reviews` for the authenticated student (`STUDENT_VERIFICATION_APPROVED`, `STUDENT_VERIFICATION_REJECTED`, etc.), ordered newest-first (up to 8 entries), or `[]` if none exist.
 
 ### Response `200 OK`
@@ -71,7 +71,7 @@ Returns student identity, college/department summary, verification and account s
 | `totalBookings` | `number` | Yes | Currently `null` (pending Booking stage) |
 | `completedExposures` | `number` | Yes | Currently `null` (pending Attendance/Exposure stage) |
 | `certificatesEarned` | `number` | Yes | Currently `null` (pending Certificates stage) |
-| `activeProjects` | `number` | Yes | Currently `null` (pending Projects stage) |
+| `activeProjects` | `number` | No | Count of active assigned live industry projects |
 | `upcomingSessions` | `UpcomingSession[]` | No | Currently `[]` (pending Booking/Opportunity stage) |
 | `recentActivity` | `StudentActivity[]` | No | Real stored student verification review activity |
 
@@ -84,7 +84,9 @@ Returns student identity, college/department summary, verification and account s
 Returns the authenticated student's personal, academic, college, department, roll number, verification status, and account status information.
 
 ### Implementation Status Notes for Frontend Integration
-- `emergencyContact` and `safetyConsent` are returned as `null` until dedicated persistence tables and `PUT`/`POST` endpoints are added in a subsequent stage (matching `StudentProfile` in `frontend/src/types/student.ts`).
+- `emergencyContact` and `safetyConsent` return persisted values from `student_emergency_contacts` and `student_safety_consents` (most recently updated version), or `null` when not yet recorded (`V18__student_emergency_contact_and_safety_consent.sql`).
+- Neither field is synthesized when absent, and emergency contact details are never exposed to public certificate verification, exposure passports, or unrelated organization endpoints.
+- Updating emergency contact details or safety consent does not break or retroactively block existing bookings or attendance endpoints.
 
 ### Response `200 OK`
 
@@ -102,8 +104,17 @@ Returns the authenticated student's personal, academic, college, department, rol
   "verificationStatus": "APPROVED",
   "emailVerified": true,
   "registeredAt": "2026-12-09 08:30:00",
-  "emergencyContact": null,
-  "safetyConsent": null
+  "emergencyContact": {
+    "id": 1,
+    "contactName": "Kiran Rao",
+    "relationship": "Parent",
+    "phone": "+91 98765 43210"
+  },
+  "safetyConsent": {
+    "policyVersion": "2026-v1",
+    "accepted": true,
+    "acceptedAt": "2026-12-13 09:00:00.000000"
+  }
 }
 ```
 
@@ -123,21 +134,89 @@ Returns the authenticated student's personal, academic, college, department, rol
 | `verificationStatus` | `string` | No | College verification status (`APPROVED`, `PENDING`, `REJECTED`, `EMAIL_UNVERIFIED`) |
 | `emailVerified` | `boolean` | No | Whether email verification is completed |
 | `registeredAt` | `string` | No | Account creation timestamp (UTC string) |
-| `emergencyContact` | `EmergencyContact` | Yes | Currently `null` (pending Emergency Contact stage) |
-| `safetyConsent` | `SafetyConsent` | Yes | Currently `null` (pending Safety Consent stage) |
+| `emergencyContact` | `EmergencyContact` | Yes | Persisted student emergency contact, or `null` if unrecorded |
+| `safetyConsent` | `SafetyConsent` | Yes | Most recently updated consent state (`acceptedAt` is `null` if withdrawn), or `null` if unrecorded |
 
 ---
 
-## 3. Error Responses
+## 3. Emergency Contact Management
+
+`PUT /api/v1/student/emergency-contact`
+
+Creates or updates the authenticated student's emergency contact record (`student_emergency_contacts`). Returns `Cache-Control: no-store`.
+
+### Request Body (`application/json`)
+
+```json
+{
+  "contactName": "Kiran Rao",
+  "relationship": "Parent",
+  "phone": "+91 98765 43210"
+}
+```
+
+### Validation Rules
+- `contactName`: required non-blank, `2..120` chars after whitespace normalization, no control characters.
+- `relationship`: required non-blank, `2..80` chars after whitespace normalization, no control characters.
+- `phone`: required non-blank, `7..40` chars after whitespace normalization, matches `^[+]?[0-9(][0-9\\s().-]*[0-9)]$` with `7..15` digits.
+- Any personal contact fields are excluded from `college_audit_events.details` and server logs.
+
+### Response `200 OK`
+
+```json
+{
+  "id": 1,
+  "contactName": "Kiran Rao",
+  "relationship": "Parent",
+  "phone": "+91 98765 43210"
+}
+```
+
+---
+
+## 4. Safety Consent Submission
+
+`POST /api/v1/student/safety-consent` or `PUT /api/v1/student/safety-consent`
+
+Records explicit student acceptance (`accepted: true`) or withdrawal (`accepted: false`) for a safety policy version (`student_safety_consents` + append-only `student_safety_consent_events` audit trail). Returns `Cache-Control: no-store`.
+
+### Request Body (`application/json`)
+
+```json
+{
+  "policyVersion": "2026-v1",
+  "accepted": true
+}
+```
+
+### Validation & Timestamp Rules
+- `policyVersion`: required non-blank, `1..32` chars, matches `^[A-Za-z0-9._-]+$`.
+- `accepted`: required boolean (`true` to accept, `false` to withdraw/decline). Never auto-granted or fabricated.
+- `acceptedAt`: **always server-generated in UTC** (`UTC_TIMESTAMP(6)`). Client-supplied `acceptedAt` fields are ignored. When `accepted` is `false`, `acceptedAt` is `null`.
+
+### Response `200 OK`
+
+```json
+{
+  "policyVersion": "2026-v1",
+  "accepted": true,
+  "acceptedAt": "2026-12-13 09:00:00.000000"
+}
+```
+
+---
+
+## 5. Error Responses
 
 | HTTP Status | Condition |
 | --- | --- |
+| `400 Bad Request` | Malformed request body or validation failure (invalid name/relationship/phone/policyVersion or missing decision) |
 | `401 Unauthorized` | Missing, expired, invalid, or revoked Bearer JWT / inactive `auth_sessions` row |
 | `403 Forbidden` | Authenticated user does not hold an active `STUDENT` role or verified college membership |
 
 ---
 
-## 4. Suggested `studentService.ts` Wiring (Frontend Reference)
+## 6. Suggested `studentService.ts` Wiring (Frontend Reference)
 
 ```ts
 export async function getStudentOverview(): Promise<ServiceResult<StudentOverview>> {
@@ -149,6 +228,22 @@ export async function getStudentProfile(): Promise<ServiceResult<StudentProfile>
   const data = await authorized<StudentProfile>('get', '/student/profile')
   return { status: 'available', data }
 }
-```
 
-Emergency contact saving (`updateEmergencyContact`) and safety consent submission (`submitSafetyConsent`) remain deferred until their persistence tables and write endpoints are added.
+export async function updateEmergencyContact(
+  contact: EmergencyContact,
+): Promise<ServiceResult<EmergencyContact>> {
+  const data = await authorized<EmergencyContact>('put', '/student/emergency-contact', {
+    contactName: contact.contactName,
+    relationship: contact.relationship,
+    phone: contact.phone,
+  })
+  return { status: 'available', data }
+}
+
+export async function submitSafetyConsent(
+  consent: Pick<SafetyConsent, 'policyVersion' | 'accepted'>,
+): Promise<ServiceResult<SafetyConsent>> {
+  const data = await authorized<SafetyConsent>('post', '/student/safety-consent', consent)
+  return { status: 'available', data }
+}
+```

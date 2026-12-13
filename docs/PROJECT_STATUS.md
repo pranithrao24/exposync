@@ -674,5 +674,21 @@ Official verified project completion remains **36%**.
   - Clean disposable scratch JAR build (`146` main Java files, `51` test classes compiled cleanly): **339 passed** (`0` failures, `0` errors, `0` skipped), `BUILD SUCCESS`.
   - Isolated **MySQL `9.7.4`** restoration (`exposync-railway-20261212-164902Z.sql`) via [verify_v17_custom_requests.py](file:///c:/Users/sajeed/OneDrive/Documents/expo/scripts/verify_v17_custom_requests.py) and [verify_v16_projects.py](file:///c:/Users/sajeed/OneDrive/Documents/expo/scripts/verify_v16_projects.py): verified `V16` & `V17` applied cleanly (`67` tables, `17/17` migrations, `0` failures), all `7` users, `2` organizations, CSE department/student, `4` plans, `5` documents, and prior audits preserved; verified 4-thread concurrent scheduling race `[200, 409, 409, 409]`, end-to-end custom request -> opportunity/session -> FREE college booking (`CONFIRMED`, `NOT_REQUIRED`), V16 project/milestone/submission/completion lifecycle, and clean temporary process/directory cleanup (exit `0`).
 
+---
+
+## Phase 13.4 — Student Emergency Contact and Safety Consent (`V18`) (Local Verified; Production Untouched)
+
+- **Branch & checkpoint**: Implemented locally on `feature/backend` after local Razorpay Test Mode readiness (`acd7fd2`); **not pushed** to `origin/feature/backend` and production Railway remains untouched on `16060e7` (`V15`).
+- **Migration (`V18__student_emergency_contact_and_safety_consent.sql`)**:
+  - Added `student_emergency_contacts` (unique per student, foreign-key bound to `account_registrations(organization_id, user_id)` and `users(id)`), `student_safety_consents` (unique per `(student_user_id, policy_version)` with database timestamp integrity constraint), and append-only `student_safety_consent_events` history table.
+- **Endpoints (`com.exposync.student`)**:
+  - `PUT /api/v1/student/emergency-contact`: creates/updates emergency contact (`contactName`, `relationship`, `phone`), normalizing whitespace and validating character bounds and `7..15` digit phone numbers (`400 Bad Request` on invalid input), returning `Cache-Control: no-store`.
+  - `POST` and `PUT /api/v1/student/safety-consent`: records explicit acceptance or withdrawal (`accepted`, `policyVersion`) using server-generated `UTC_TIMESTAMP(6)` (`acceptedAt` cleared on withdrawal, client timestamps ignored), writing immutable `student_safety_consent_events` rows, returning `Cache-Control: no-store`.
+  - `GET /api/v1/student/profile`: now returns persisted `emergencyContact` and most recently updated `safetyConsent`, or `null` when unrecorded without synthesizing placeholders ([STUDENT_API_CONTRACT.md](STUDENT_API_CONTRACT.md)).
+  - Security & privacy: strict self-only JWT `sub` scope and active verified `STUDENT` + active verified `COLLEGE` gate; non-PII `college_audit_events` logging only; zero leakage to public certificates, exposure passports, or college/industry endpoints; existing bookings and attendance remain unaffected.
+- **Verification evidence**:
+  - Offline workspace and clean disposable scratch JAR builds (`146` main Java files, `51` test classes): **348 passed** (`0` failures, `0` errors, `0` skipped), `BUILD SUCCESS`.
+  - Isolated **MySQL `9.7.4`** restoration (`exposync-railway-20261212-164902Z.sql`) via [verify_v18_student_profile.py](file:///c:/Users/sajeed/OneDrive/Documents/expo/scripts/verify_v18_student_profile.py): verified `V16`–`V18` applied cleanly (`70` tables, `18/18` migrations, `0` failures), all `7` users, `2` organizations, `4` subscription plans, and `5` verification docs preserved; verified `null` initial state, `401`/`403`/`400` negative gates, emergency contact create/update persistence, explicit consent accept -> withdraw -> re-accept with `3` consent history events, zero PII leakage in logs/audits/unrelated endpoints, and clean teardown (exit `0`).
+
 Official verified project completion remains **36%** pending live deployment and authenticated end-to-end acceptance.
 
