@@ -247,3 +247,9 @@ export async function submitSafetyConsent(
   return { status: 'available', data }
 }
 ```
+
+---
+
+## 7. Related Exposure Passport & Sharing Endpoints
+
+Student verified Exposure Passport retrieval, paginated PDF export (`/api/v1/student/passport/export/pdf`), and revocable public sharing links (`/api/v1/student/passport/shares`, `/api/v1/public/passport`) are specified in [PASSPORT_API_CONTRACT.md](PASSPORT_API_CONTRACT.md). Emergency contacts and safety consent records from this contract are strictly excluded from passport exports and public shared passport views.

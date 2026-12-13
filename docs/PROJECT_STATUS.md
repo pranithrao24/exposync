@@ -690,5 +690,19 @@ Official verified project completion remains **36%**.
   - Offline workspace and clean disposable scratch JAR builds (`146` main Java files, `51` test classes): **348 passed** (`0` failures, `0` errors, `0` skipped), `BUILD SUCCESS`.
   - Isolated **MySQL `9.7.4`** restoration (`exposync-railway-20261212-164902Z.sql`) via [verify_v18_student_profile.py](file:///c:/Users/sajeed/OneDrive/Documents/expo/scripts/verify_v18_student_profile.py): verified `V16`–`V18` applied cleanly (`70` tables, `18/18` migrations, `0` failures), all `7` users, `2` organizations, `4` subscription plans, and `5` verification docs preserved; verified `null` initial state, `401`/`403`/`400` negative gates, emergency contact create/update persistence, explicit consent accept -> withdraw -> re-accept with `3` consent history events, zero PII leakage in logs/audits/unrelated endpoints, and clean teardown (exit `0`).
 
+---
+
+## Phase 13.5 — Exposure Passport PDF Export and Revocable Sharing (`V19`) (Local Verified; Production Untouched)
+
+- **Branch & checkpoint**: Implemented locally on `feature/backend` after Phase 13.4 (`4f021b4`); **not pushed** to `origin/feature/backend` and production Railway remains untouched on `16060e7` (`V15`).
+- **Migration (`V19__passport_sharing.sql`)**:
+  - Added `passport_share_links` storing hash-only `token_digest` (`CHAR(64)` SHA-256), non-secret `token_prefix`, `visibility_scope` (`MINIMAL_VERIFIED`/`FULL_PORTFOLIO`), optional `label`, optional `expires_at`, `revoked_at`/`revocation_reason`, and access metrics, foreign-key bound to `account_registrations(organization_id, user_id)` and `users(id)`.
+- **PDF Export & Sharing (`com.exposync.passport`)**:
+  - Added `GET /api/v1/student/passport/export/pdf` generating paginated PDFBox dossiers (reusing `CertificatePdfService` font detection/wrapping), handling empty passports gracefully, including only verified exposures/skills, published assessments, and non-revoked/non-expired certificate links while omitting emails, roll numbers, emergency contacts, consent records, internal mentor remarks, payments, and DB IDs.
+  - Added `POST /api/v1/student/passport/shares`, `GET /api/v1/student/passport/shares`, and `POST /api/v1/student/passport/shares/{shareId}/revoke` using high-entropy tokens returned once at creation, plus public endpoints `GET /api/v1/public/passport` and `GET /api/v1/public/passport/pdf` with `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, sliding-window rate limiting, default masked student identity (`CredentialEligibilityService.maskRecipientName`), and uniform `404` anti-enumeration for invalid/revoked/expired/suspended tokens ([PASSPORT_API_CONTRACT.md](PASSPORT_API_CONTRACT.md)).
+- **Verification evidence**:
+  - Clean disposable scratch JAR build (`148` main Java files, `54` test classes): **363 passed** (`0` failures, `0` errors, `0` skipped), `BUILD SUCCESS`.
+  - Isolated **MySQL `9.7.4`** restoration (`exposync-railway-20261212-164902Z.sql`) via [verify_v19_passport_export_and_sharing.py](file:///c:/Users/sajeed/OneDrive/Documents/expo/scripts/verify_v19_passport_export_and_sharing.py): verified `V16`–`V19` applied cleanly (`71` tables, `19/19` migrations, `0` failures), baseline rows preserved; executed a full FREE exposure workflow waiting past real `session.endAt()` before attendance finalization -> assessment approval/publication -> certificate issuance -> PDFBox parsing of owner/public/empty PDFs -> share link creation -> masked public retrieval -> immediate revocation (`404`) -> natural expiration (`EXPIRED`/`404`) -> revoked certificate exclusion + public certificate verification regression, zero PII/token leakage in logs/audits, and clean teardown (exit `0`).
+
 Official verified project completion remains **36%** pending live deployment and authenticated end-to-end acceptance.
 

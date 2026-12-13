@@ -244,7 +244,7 @@ public class CertificatePdfService {
         }
     }
 
-    private FontBundle loadFonts(PDDocument doc) {
+    public FontBundle loadFonts(PDDocument doc) {
         if (regularTtf != null && boldTtf != null) {
             try {
                 PDFont reg = PDType0Font.load(doc, regularTtf.toFile());
@@ -293,7 +293,7 @@ public class CertificatePdfService {
         return out;
     }
 
-    private static void writeText(
+    public static void writeText(
             PDPageContentStream cs, PDFont font, float fontSize, Color color,
             float x, float y, String text, boolean unicodeSupported) throws IOException {
         String safe = sanitizeForFont(text, unicodeSupported);
@@ -305,12 +305,12 @@ public class CertificatePdfService {
         cs.endText();
     }
 
-    private static float safeTextWidth(PDFont font, String text, float fontSize, boolean unicodeSupported)
+    public static float safeTextWidth(PDFont font, String text, float fontSize, boolean unicodeSupported)
             throws IOException {
         return font.getStringWidth(sanitizeForFont(text, unicodeSupported)) / 1000f * fontSize;
     }
 
-    private static List<String> wrapText(
+    public static List<String> wrapText(
             PDFont font, String raw, float fontSize, float maxWidth, boolean unicodeSupported) throws IOException {
         String cleaned = sanitizeForFont(raw, unicodeSupported);
         List<String> lines = new ArrayList<>();
@@ -336,7 +336,7 @@ public class CertificatePdfService {
         return lines.isEmpty() ? List.of("") : lines;
     }
 
-    private static String sanitizeForFont(String text, boolean unicodeSupported) {
+    public static String sanitizeForFont(String text, boolean unicodeSupported) {
         if (text == null) return "";
         String cleaned = text.replace('\r', ' ').replace('\n', ' ').strip();
         if (unicodeSupported) {
@@ -351,7 +351,7 @@ public class CertificatePdfService {
         return sb.toString();
     }
 
-    private static String exposureLabel(ExposureType type) {
+    public static String exposureLabel(ExposureType type) {
         return switch (type) {
             case INDUSTRIAL_VISIT -> "an Industrial Visit";
             case PRACTICAL_TRAINING -> "Practical Training";
@@ -361,7 +361,7 @@ public class CertificatePdfService {
         };
     }
 
-    private static String safeDateOnly(String iso) {
+    public static String safeDateOnly(String iso) {
         if (iso == null || iso.isBlank()) return "-";
         return iso.length() >= 10 ? iso.substring(0, 10) : iso;
     }
@@ -370,21 +370,25 @@ public class CertificatePdfService {
         return s == null ? "" : s;
     }
 
-    private static String validateBaseUrl(String raw) {
+    public static String validateCleanHttpUrl(String raw, String propertyName) {
         URI uri;
         try {
             uri = URI.create(raw);
         } catch (IllegalArgumentException invalid) {
-            throw new IllegalStateException("Invalid EXPOSYNC_PUBLIC_VERIFY_BASE_URL configuration.");
+            throw new IllegalStateException("Invalid " + propertyName + " configuration.");
         }
         String scheme = uri.getScheme();
         if (scheme == null || (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme))
                 || uri.getHost() == null || uri.getRawUserInfo() != null || uri.getRawFragment() != null
                 || uri.getRawQuery() != null) {
             throw new IllegalStateException(
-                    "EXPOSYNC_PUBLIC_VERIFY_BASE_URL must be a clean http(s) URL without query or fragment.");
+                    propertyName + " must be a clean http(s) URL without query or fragment.");
         }
         return raw.endsWith("/") ? raw.substring(0, raw.length() - 1) : raw;
+    }
+
+    private static String validateBaseUrl(String raw) {
+        return validateCleanHttpUrl(raw, "EXPOSYNC_PUBLIC_VERIFY_BASE_URL");
     }
 
     private static Path firstReadable(List<Path> paths) {
@@ -396,5 +400,5 @@ public class CertificatePdfService {
         return null;
     }
 
-    private record FontBundle(PDFont regular, PDFont bold, boolean supportsUnicode) {}
+    public record FontBundle(PDFont regular, PDFont bold, boolean supportsUnicode) {}
 }

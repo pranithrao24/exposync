@@ -5,12 +5,15 @@ import com.exposync.attendance.AttendanceModels.AttendanceWindowStatus;
 import com.exposync.booking.BookingModels.BookingStatus;
 import com.exposync.booking.BookingModels.PaymentStatus;
 import com.exposync.certificate.CertificateModels.CertificateStatus;
+import com.exposync.certificate.CertificateService;
 import com.exposync.certificate.CredentialEligibilityService;
 import com.exposync.certificate.CredentialEligibilityService.CollegeScope;
 import com.exposync.opportunity.OpportunityModels.ExposureType;
 import com.exposync.passport.PassportModels.*;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,14 +21,24 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.security.SecureRandom;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 
 import static com.exposync.certificate.CredentialEligibilityService.*;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
+import static org.springframework.http.HttpStatus.CONFLICT;
+import static org.springframework.http.HttpStatus.NOT_FOUND;
+import static org.springframework.http.HttpStatus.TOO_MANY_REQUESTS;
 
 @Service
 @Profile("mysql & !provision-admin")
@@ -45,7 +58,9 @@ public class PassportService implements PassportOperations {
             JOIN assessments a ON a.booking_participant_id = bp.id
                 AND a.is_current_version = TRUE AND a.status = 'PUBLISHED' AND a.results_published = TRUE
             JOIN assessment_reviews rv ON rv.assessment_id = a.id AND rv.decision = 'APPROVED'
-            LEFT JOIN certificates cert ON cert.booking_participant_id = bp.id AND cert.status IN ('ISSUED', 'REISSUED')
+            LEFT JOIN certificates cert ON cert.booking_participant_id = bp.id
+                AND cert.status IN ('ISSUED', 'REISSUED')
+                AND (cert.expires_at IS NULL OR cert.expires_at > UTC_TIMESTAMP(6))
             """;
 
     private static final String QUALIFYING_PREDICATES = """
@@ -56,11 +71,24 @@ public class PassportService implements PassportOperations {
               AND es.state <> 'CANCELLED'
             """;
 
-    private final CredentialEligibilityService eligibility;
-    private final JdbcClient jdbc;
+    public static final int MAX_PUBLIC_RATE_BUCKETS = 10_000;
+    private static final int PUBLIC_SHARE_RATE_LIMIT = 60;
+    private static final long RATE_WINDOW_SECONDS = 60;
+    private static final String SHARE_TOKEN_PREFIX = "exp_ps_";
+    private static final Pattern CONTROL_CHARS = Pattern.compile("\\p{Cntrl}");
+    private static final DateTimeFormatter ISO_UTC =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss'Z'").withZone(ZoneOffset.UTC);
 
-    public PassportService(CredentialEligibilityService eligibility) {
+    private final CredentialEligibilityService eligibility;
+    private final PassportPdfService passportPdf;
+    private final JdbcClient jdbc;
+    private final SecureRandom random = new SecureRandom();
+    private final ConcurrentHashMap<String, Deque<Instant>> publicRateWindows = new ConcurrentHashMap<>();
+
+    @Autowired
+    public PassportService(CredentialEligibilityService eligibility, PassportPdfService passportPdf) {
         this.eligibility = eligibility;
+        this.passportPdf = passportPdf;
         this.jdbc = eligibility.jdbc();
     }
 
@@ -72,16 +100,7 @@ public class PassportService implements PassportOperations {
         PassportPage<PassportExposureEntry> exposures = queryExposures(
                 actorId, null, null, filters, true);
         List<PassportSkillItem> skills = loadStudentVerifiedSkills(actorId);
-        String lastUpdatedAt = jdbc.sql("""
-                SELECT DATE_FORMAT(MAX(ts), '%Y-%m-%dT%H:%i:%sZ') FROM (
-                    SELECT MAX(updated_at) AS ts FROM exposure_passports WHERE student_user_id = ?
-                    UNION ALL
-                    SELECT MAX(finalized_at) AS ts FROM assessments WHERE student_user_id = ? AND status = 'PUBLISHED'
-                    UNION ALL
-                    SELECT MAX(issued_at) AS ts FROM certificates WHERE student_user_id = ?
-                ) timeline
-                """).params(actorId, actorId, actorId).query(String.class).optional().orElse(null);
-
+        String lastUpdatedAt = loadLastUpdatedAt(actorId);
         return new StudentPassportResponse(identity, summary, exposures, skills, lastUpdatedAt);
     }
 
@@ -109,6 +128,158 @@ public class PassportService implements PassportOperations {
                 """).params(actorId, actorId, "publicRecipientNameConsent=" + publicRecipientNameConsent).update();
 
         return loadStudentIdentity(actorId, collegeId);
+    }
+
+    @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public PassportPdfPayload downloadStudentPassportPdf(long actorId) {
+        long collegeId = eligibility.requireStudentScope(actorId);
+        PassportStudentIdentity identity = loadStudentIdentity(actorId, collegeId);
+        PassportSummaryMetrics summary = computeStudentSummary(actorId);
+        List<PassportExposureEntry> allExposures = queryAllStudentExposures(actorId);
+        List<PassportSkillItem> skills = loadStudentVerifiedSkills(actorId);
+        String lastUpdatedAt = loadLastUpdatedAt(actorId);
+        String generatedAt = ISO_UTC.format(Instant.now());
+
+        Map<Long, String> validCertUrls = loadValidCertificateUrlsForStudent(actorId);
+        StudentPassportResponse fullPassport = new StudentPassportResponse(
+                identity,
+                summary,
+                new PassportPage<>(allExposures, allExposures.size(), 0, Math.max(1, allExposures.size()),
+                        allExposures.isEmpty() ? 0 : 1),
+                skills,
+                lastUpdatedAt);
+        byte[] pdfBytes = passportPdf.renderStudentPassportPdf(fullPassport, allExposures, validCertUrls, generatedAt);
+
+        jdbc.sql("""
+                INSERT INTO credential_audit_events
+                    (certificate_id, student_user_id, actor_id, event_type, previous_status, new_status, details)
+                VALUES (NULL, ?, ?, 'PASSPORT_PDF_EXPORTED', NULL, NULL, ?)
+                """).params(actorId, actorId, "exposures=" + allExposures.size()).update();
+
+        return new PassportPdfPayload("exposync-exposure-passport.pdf", pdfBytes);
+    }
+
+    @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public PassportShareCreatedResponse createShareLink(long actorId, CreatePassportShareRequest request) {
+        long collegeId = eligibility.requireStudentScope(actorId);
+        PassportShareScope scope = (request != null && request.visibilityScope() != null)
+                ? request.visibilityScope() : PassportShareScope.MINIMAL_VERIFIED;
+        String label = normalizeOptionalText(request == null ? null : request.label(), "label", 120);
+        Timestamp expiresAt = parseOptionalFutureTimestamp(request == null ? null : request.expiresAt());
+
+        String rawToken = generateShareToken();
+        String tokenDigest = CertificateService.sha256Hex(rawToken);
+        String tokenPrefix = rawToken.substring(0, 14) + "...";
+
+        GeneratedKeyHolder keyHolder = new GeneratedKeyHolder();
+        jdbc.sql("""
+                INSERT INTO passport_share_links
+                    (student_user_id, college_id, token_digest, token_prefix, visibility_scope, label, expires_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """)
+                .params(actorId, collegeId, tokenDigest, tokenPrefix, scope.name(), label, expiresAt)
+                .update(keyHolder);
+        long shareId = Objects.requireNonNull(keyHolder.getKey()).longValue();
+
+        ShareRow saved = loadShareRowForStudent(actorId, shareId)
+                .orElseThrow(() -> new IllegalStateException("Created passport share link could not be loaded."));
+
+        jdbc.sql("""
+                INSERT INTO credential_audit_events
+                    (certificate_id, student_user_id, actor_id, event_type, previous_status, new_status, details)
+                VALUES (NULL, ?, ?, 'PASSPORT_SHARE_CREATED', NULL, 'ACTIVE', ?)
+                """).params(actorId, actorId, "shareId=" + shareId + ",scope=" + scope.name()).update();
+
+        return new PassportShareCreatedResponse(
+                saved.id(),
+                rawToken,
+                passportPdf.buildShareUrl(rawToken),
+                saved.maskedToken(),
+                saved.scope(),
+                saved.label(),
+                saved.status(),
+                saved.status() == PassportShareStatus.ACTIVE,
+                saved.expiresAt(),
+                saved.createdAt(),
+                saved.revokedAt());
+    }
+
+    @Override
+    public List<PassportShareSummary> listShareLinks(long actorId) {
+        eligibility.requireStudentScope(actorId);
+        return jdbc.sql("""
+                SELECT id,
+                       token_prefix,
+                       visibility_scope,
+                       label,
+                       DATE_FORMAT(expires_at, '%Y-%m-%dT%H:%i:%sZ') AS expires_at,
+                       (expires_at IS NOT NULL AND expires_at <= UTC_TIMESTAMP(6)) AS is_expired,
+                       DATE_FORMAT(revoked_at, '%Y-%m-%dT%H:%i:%sZ') AS revoked_at,
+                       revocation_reason,
+                       DATE_FORMAT(last_accessed_at, '%Y-%m-%dT%H:%i:%sZ') AS last_accessed_at,
+                       access_count,
+                       DATE_FORMAT(created_at, '%Y-%m-%dT%H:%i:%sZ') AS created_at
+                FROM passport_share_links
+                WHERE student_user_id = ?
+                ORDER BY created_at DESC, id DESC
+                """)
+                .param(actorId)
+                .query(PassportService::mapShareRow)
+                .list()
+                .stream()
+                .map(PassportService::toShareSummary)
+                .toList();
+    }
+
+    @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public PassportShareSummary revokeShareLink(long actorId, long shareId, String reason) {
+        eligibility.requireStudentScope(actorId);
+        if (shareId <= 0) {
+            throw new ResponseStatusException(NOT_FOUND, "Passport share link not found.");
+        }
+        String cleanedReason = normalizeOptionalText(reason, "reason", 255);
+        ShareRow existing = loadShareRowForStudent(actorId, shareId)
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Passport share link not found."));
+        if (existing.status() == PassportShareStatus.REVOKED) {
+            throw new ResponseStatusException(CONFLICT, "Passport share link is already revoked.");
+        }
+
+        String previousStatus = existing.status().name();
+        jdbc.sql("""
+                UPDATE passport_share_links
+                SET revoked_at = UTC_TIMESTAMP(6),
+                    revocation_reason = ?,
+                    updated_at = UTC_TIMESTAMP(6)
+                WHERE id = ? AND student_user_id = ? AND revoked_at IS NULL
+                """).params(cleanedReason, shareId, actorId).update();
+
+        ShareRow updated = loadShareRowForStudent(actorId, shareId)
+                .orElseThrow(() -> new IllegalStateException("Revoked passport share link could not be loaded."));
+
+        jdbc.sql("""
+                INSERT INTO credential_audit_events
+                    (certificate_id, student_user_id, actor_id, event_type, previous_status, new_status, details)
+                VALUES (NULL, ?, ?, 'PASSPORT_SHARE_REVOKED', ?, 'REVOKED', ?)
+                """).params(actorId, actorId, previousStatus, "shareId=" + shareId).update();
+
+        return toShareSummary(updated);
+    }
+
+    @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public PublicPassportResponse viewPublicPassport(String shareToken, String clientKey) {
+        return resolveAndBuildPublicPassport(shareToken, clientKey);
+    }
+
+    @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public PassportPdfPayload downloadPublicPassportPdf(String shareToken, String clientKey) {
+        PublicPassportResponse resolved = resolveAndBuildPublicPassport(shareToken, clientKey);
+        byte[] pdfBytes = passportPdf.renderPublicPassportPdf(resolved, resolved.generatedAt());
+        return new PassportPdfPayload("exposync-shared-exposure-passport.pdf", pdfBytes);
     }
 
     @Override
@@ -156,7 +327,9 @@ public class PassportService implements PassportOperations {
                                       GREATEST(1, TIMESTAMPDIFF(MINUTE, es.start_at, es.end_at)))
                            ELSE 0 END), 0) AS verified_minutes,
                        COALESCE(SUM(GREATEST(1, TIMESTAMPDIFF(MINUTE, es.start_at, es.end_at))), 0) AS scheduled_minutes,
-                       COUNT(DISTINCT CASE WHEN cert.status IN ('ISSUED', 'REISSUED') THEN cert.id ELSE NULL END) AS valid_certs
+                       COUNT(DISTINCT CASE WHEN cert.status IN ('ISSUED', 'REISSUED')
+                               AND (cert.expires_at IS NULL OR cert.expires_at > UTC_TIMESTAMP(6))
+                               THEN cert.id ELSE NULL END) AS valid_certs
                 """ + QUALIFYING_EXP_FROM + QUALIFYING_PREDICATES + " AND bp.student_user_id = ?")
                 .param(studentId)
                 .query((r, n) -> new SummaryAggregateRow(
@@ -447,8 +620,340 @@ public class PassportService implements PassportOperations {
         }
     }
 
+    private PublicPassportResponse resolveAndBuildPublicPassport(String shareToken, String clientKey) {
+        enforcePublicRateLimit(clientKey);
+        String cleaned = clean(shareToken);
+        if (cleaned == null) {
+            throw new ResponseStatusException(BAD_REQUEST, "A share token is required.");
+        }
+        if (cleaned.length() > 256) {
+            throw new ResponseStatusException(NOT_FOUND, "This shared exposure passport link is invalid or no longer available.");
+        }
+
+        String digest = CertificateService.sha256Hex(cleaned);
+        PublicShareLookupRow share = jdbc.sql("""
+                SELECT ps.id AS share_id,
+                       ps.student_user_id,
+                       ps.college_id,
+                       ps.visibility_scope,
+                       DATE_FORMAT(ps.expires_at, '%Y-%m-%dT%H:%i:%sZ') AS expires_at,
+                       reg.display_name AS student_name,
+                       col.name AS college_name,
+                       d.name AS department_name,
+                       COALESCE(ep.public_recipient_name_consent, FALSE) AS public_consent
+                FROM passport_share_links ps
+                JOIN users u ON u.id = ps.student_user_id
+                JOIN user_roles ur ON ur.user_id = u.id
+                JOIN roles r ON r.id = ur.role_id AND r.code = 'STUDENT'
+                JOIN account_registrations reg ON reg.organization_id = ps.college_id AND reg.user_id = ps.student_user_id
+                JOIN organizations col ON col.id = ps.college_id
+                LEFT JOIN college_student_profiles sp ON sp.student_user_id = ps.student_user_id AND sp.college_id = ps.college_id
+                LEFT JOIN college_departments d ON d.id = sp.department_id AND d.college_id = ps.college_id
+                LEFT JOIN exposure_passports ep ON ep.student_user_id = ps.student_user_id
+                WHERE ps.token_digest = ?
+                  AND ps.revoked_at IS NULL
+                  AND (ps.expires_at IS NULL OR ps.expires_at > UTC_TIMESTAMP(6))
+                  AND u.status = 'ACTIVE'
+                  AND u.email_verified_at IS NOT NULL
+                  AND reg.verified_at IS NOT NULL
+                  AND col.kind = 'COLLEGE'
+                  AND col.verified_at IS NOT NULL
+                  AND col.suspended_at IS NULL
+                """)
+                .param(digest)
+                .query((r, n) -> new PublicShareLookupRow(
+                        r.getLong("share_id"),
+                        r.getLong("student_user_id"),
+                        r.getLong("college_id"),
+                        PassportShareScope.valueOf(r.getString("visibility_scope")),
+                        r.getString("expires_at"),
+                        r.getString("student_name"),
+                        r.getString("college_name"),
+                        r.getString("department_name"),
+                        r.getBoolean("public_consent")))
+                .optional()
+                .orElseThrow(() -> new ResponseStatusException(
+                        NOT_FOUND, "This shared exposure passport link is invalid or no longer available."));
+
+        jdbc.sql("""
+                UPDATE passport_share_links
+                SET access_count = access_count + 1,
+                    last_accessed_at = UTC_TIMESTAMP(6),
+                    updated_at = updated_at
+                WHERE id = ?
+                """).param(share.shareId()).update();
+
+        boolean fullPortfolio = share.scope() == PassportShareScope.FULL_PORTFOLIO;
+        String displayName = share.publicConsent()
+                ? share.studentName()
+                : CredentialEligibilityService.maskRecipientName(share.studentName());
+        PassportSummaryMetrics summary = computeStudentSummary(share.studentUserId());
+        List<PassportExposureEntry> exposures = queryAllStudentExposures(share.studentUserId());
+        List<PassportSkillItem> skills = loadStudentVerifiedSkills(share.studentUserId());
+        String lastUpdatedAt = loadLastUpdatedAt(share.studentUserId());
+        String generatedAt = ISO_UTC.format(Instant.now());
+
+        List<PublicPassportExposureItem> publicExposures = exposures.stream()
+                .map(entry -> toPublicExposure(entry, fullPortfolio))
+                .toList();
+        List<PublicPassportSkillItem> publicSkills = skills.stream()
+                .map(skill -> toPublicSkill(skill, fullPortfolio))
+                .toList();
+
+        return new PublicPassportResponse(
+                share.scope(),
+                share.expiresAt(),
+                generatedAt,
+                new PublicPassportIdentity(
+                        displayName,
+                        share.publicConsent(),
+                        share.collegeName(),
+                        share.departmentName()),
+                summary,
+                publicExposures,
+                publicSkills,
+                lastUpdatedAt);
+    }
+
+    private PublicPassportExposureItem toPublicExposure(PassportExposureEntry e, boolean fullPortfolio) {
+        boolean activeCert = e.certificateId() != null
+                && e.certificateSerialNumber() != null
+                && (e.certificateStatus() == CertificateStatus.ISSUED
+                    || e.certificateStatus() == CertificateStatus.REISSUED);
+        String certSerial = activeCert ? e.certificateSerialNumber() : null;
+        CertificateStatus certStatus = activeCert ? e.certificateStatus() : null;
+        String certUrl = activeCert ? passportPdf.buildPublicCertificateReferenceUrl(certSerial) : null;
+        List<PublicPassportSkillItem> publicSkills = e.skills().stream()
+                .map(s -> toPublicSkill(s, fullPortfolio))
+                .toList();
+
+        return new PublicPassportExposureItem(
+                e.opportunityTitle(),
+                e.exposureType(),
+                e.industryName(),
+                e.sessionTitle(),
+                e.sessionStartAt(),
+                e.sessionEndAt(),
+                e.scheduledDurationMinutes(),
+                e.verifiedDurationMinutes(),
+                fullPortfolio ? e.grade() : null,
+                fullPortfolio ? e.overallScore() : null,
+                fullPortfolio ? e.overallPercentage() : null,
+                certSerial,
+                certStatus,
+                certUrl,
+                e.verifiedAt(),
+                publicSkills);
+    }
+
+    private static PublicPassportSkillItem toPublicSkill(PassportSkillItem s, boolean fullPortfolio) {
+        return new PublicPassportSkillItem(
+                s.skillName(),
+                s.category(),
+                s.exposureType(),
+                s.industryName(),
+                fullPortfolio ? s.rating() : null,
+                s.verifiedAt());
+    }
+
+    private String loadLastUpdatedAt(long studentId) {
+        return jdbc.sql("""
+                SELECT DATE_FORMAT(MAX(ts), '%Y-%m-%dT%H:%i:%sZ') FROM (
+                    SELECT MAX(updated_at) AS ts FROM exposure_passports WHERE student_user_id = ?
+                    UNION ALL
+                    SELECT MAX(finalized_at) AS ts FROM assessments WHERE student_user_id = ? AND status = 'PUBLISHED'
+                    UNION ALL
+                    SELECT MAX(issued_at) AS ts FROM certificates WHERE student_user_id = ?
+                ) timeline
+                """).params(studentId, studentId, studentId).query(String.class).optional().orElse(null);
+    }
+
+    private List<PassportExposureEntry> queryAllStudentExposures(long studentId) {
+        List<PassportExposureEntry> all = new ArrayList<>();
+        int page = 0;
+        PassportFilters base = new PassportFilters("", "", "", null, null, null, "", "", 0, 50);
+        while (true) {
+            PassportPage<PassportExposureEntry> batch = queryExposures(
+                    studentId, null, null,
+                    new PassportFilters("", "", "", null, null, null, "", "", page, base.size()),
+                    false);
+            all.addAll(batch.items());
+            if (batch.items().isEmpty() || page + 1 >= batch.totalPages()) {
+                break;
+            }
+            page++;
+        }
+        return all;
+    }
+
+    private Map<Long, String> loadValidCertificateUrlsForStudent(long studentId) {
+        Map<Long, String> urls = new HashMap<>();
+        jdbc.sql("""
+                SELECT id, verification_token
+                FROM certificates
+                WHERE student_user_id = ?
+                  AND status IN ('ISSUED', 'REISSUED')
+                  AND (expires_at IS NULL OR expires_at > UTC_TIMESTAMP(6))
+                """)
+                .param(studentId)
+                .query((r, n) -> {
+                    urls.put(r.getLong("id"), passportPdf.buildAuthenticatedCertificateUrl(r.getString("verification_token")));
+                    return null;
+                }).list();
+        return urls;
+    }
+
+    private Optional<ShareRow> loadShareRowForStudent(long studentId, long shareId) {
+        return jdbc.sql("""
+                SELECT id,
+                       token_prefix,
+                       visibility_scope,
+                       label,
+                       DATE_FORMAT(expires_at, '%Y-%m-%dT%H:%i:%sZ') AS expires_at,
+                       (expires_at IS NOT NULL AND expires_at <= UTC_TIMESTAMP(6)) AS is_expired,
+                       DATE_FORMAT(revoked_at, '%Y-%m-%dT%H:%i:%sZ') AS revoked_at,
+                       revocation_reason,
+                       DATE_FORMAT(last_accessed_at, '%Y-%m-%dT%H:%i:%sZ') AS last_accessed_at,
+                       access_count,
+                       DATE_FORMAT(created_at, '%Y-%m-%dT%H:%i:%sZ') AS created_at
+                FROM passport_share_links
+                WHERE id = ? AND student_user_id = ?
+                """)
+                .params(shareId, studentId)
+                .query(PassportService::mapShareRow)
+                .optional();
+    }
+
+    private static ShareRow mapShareRow(ResultSet r, int ignored) throws SQLException {
+        String revokedAt = r.getString("revoked_at");
+        boolean isExpired = r.getBoolean("is_expired");
+        PassportShareStatus status;
+        if (revokedAt != null) {
+            status = PassportShareStatus.REVOKED;
+        } else if (isExpired) {
+            status = PassportShareStatus.EXPIRED;
+        } else {
+            status = PassportShareStatus.ACTIVE;
+        }
+        return new ShareRow(
+                r.getLong("id"),
+                r.getString("token_prefix"),
+                PassportShareScope.valueOf(r.getString("visibility_scope")),
+                r.getString("label"),
+                status,
+                r.getString("expires_at"),
+                revokedAt,
+                r.getString("revocation_reason"),
+                r.getString("last_accessed_at"),
+                r.getLong("access_count"),
+                r.getString("created_at"));
+    }
+
+    private static PassportShareSummary toShareSummary(ShareRow row) {
+        return new PassportShareSummary(
+                row.id(),
+                row.maskedToken(),
+                row.scope(),
+                row.label(),
+                row.status(),
+                row.status() == PassportShareStatus.ACTIVE,
+                row.expiresAt(),
+                row.createdAt(),
+                row.revokedAt(),
+                row.revocationReason(),
+                row.lastAccessedAt(),
+                row.accessCount());
+    }
+
+    private String generateShareToken() {
+        byte[] bytes = new byte[32];
+        random.nextBytes(bytes);
+        return SHARE_TOKEN_PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    private Timestamp parseOptionalFutureTimestamp(String raw) {
+        String cleaned = clean(raw);
+        if (cleaned == null) return null;
+        try {
+            Instant instant = Instant.parse(cleaned);
+            if (!instant.isAfter(Instant.now())) {
+                throw new ResponseStatusException(BAD_REQUEST, "Share link expiration timestamp must be in the future.");
+            }
+            return Timestamp.from(instant);
+        } catch (DateTimeParseException invalid) {
+            throw new ResponseStatusException(BAD_REQUEST, "expiresAt must be a valid UTC ISO-8601 timestamp.");
+        }
+    }
+
+    private static String normalizeOptionalText(String raw, String field, int maxLength) {
+        if (raw == null) return null;
+        if (CONTROL_CHARS.matcher(raw).find()) {
+            throw new ResponseStatusException(BAD_REQUEST, field + " must not contain control characters.");
+        }
+        String trimmed = raw.trim().replaceAll("\\s+", " ");
+        if (trimmed.isEmpty()) return null;
+        if (trimmed.length() > maxLength) {
+            throw new ResponseStatusException(BAD_REQUEST, field + " must be at most " + maxLength + " characters.");
+        }
+        return trimmed;
+    }
+
+    private void enforcePublicRateLimit(String clientKey) {
+        String key = (clientKey == null || clientKey.isBlank()) ? "unknown" : clientKey.strip();
+        Instant now = Instant.now();
+        Instant cutoff = now.minusSeconds(RATE_WINDOW_SECONDS);
+        if (publicRateWindows.size() >= MAX_PUBLIC_RATE_BUCKETS && !publicRateWindows.containsKey(key)) {
+            publicRateWindows.entrySet().removeIf(entry -> {
+                synchronized (entry.getValue()) {
+                    return entry.getValue().isEmpty() || entry.getValue().peekLast().isBefore(cutoff);
+                }
+            });
+            if (publicRateWindows.size() >= MAX_PUBLIC_RATE_BUCKETS && !publicRateWindows.containsKey(key)) {
+                throw new ResponseStatusException(TOO_MANY_REQUESTS,
+                        "Public passport sharing service is temporarily busy. Please retry shortly.");
+            }
+        }
+        Deque<Instant> bucket = publicRateWindows.computeIfAbsent(key, ignored -> new ArrayDeque<>());
+        synchronized (bucket) {
+            while (!bucket.isEmpty() && bucket.peekFirst().isBefore(cutoff)) {
+                bucket.pollFirst();
+            }
+            if (bucket.size() >= PUBLIC_SHARE_RATE_LIMIT) {
+                throw new ResponseStatusException(TOO_MANY_REQUESTS,
+                        "Too many passport verification requests. Please wait a minute before retrying.");
+            }
+            bucket.addLast(now);
+        }
+    }
+
+    int publicRateBucketCount() {
+        return publicRateWindows.size();
+    }
+
     private record SummaryAggregateRow(
             long exposures, long industries, long verifiedMinutes, long scheduledMinutes, long validCerts) {}
     private record ExposureStats(long exposures, long students) {}
     private record CertCounts(long validCount, long revokedCount) {}
+    private record ShareRow(
+            long id,
+            String maskedToken,
+            PassportShareScope scope,
+            String label,
+            PassportShareStatus status,
+            String expiresAt,
+            String revokedAt,
+            String revocationReason,
+            String lastAccessedAt,
+            long accessCount,
+            String createdAt) {}
+    private record PublicShareLookupRow(
+            long shareId,
+            long studentUserId,
+            long collegeId,
+            PassportShareScope scope,
+            String expiresAt,
+            String studentName,
+            String collegeName,
+            String departmentName,
+            boolean publicConsent) {}
 }

@@ -6,6 +6,7 @@ import com.exposync.booking.BookingModels.BookingStatus;
 import com.exposync.booking.BookingModels.PaymentStatus;
 import com.exposync.certificate.CertificateModels.CertificateStatus;
 import com.exposync.opportunity.OpportunityModels.ExposureType;
+import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -122,4 +123,93 @@ public final class PassportModels {
             int page,
             int size,
             int totalPages) {}
+
+    public enum PassportShareScope {
+        MINIMAL_VERIFIED,
+        FULL_PORTFOLIO
+    }
+
+    public enum PassportShareStatus {
+        ACTIVE,
+        EXPIRED,
+        REVOKED
+    }
+
+    public record PassportPdfPayload(String fileName, byte[] pdfBytes) {}
+
+    public record CreatePassportShareRequest(
+            PassportShareScope visibilityScope,
+            @Size(max = 120) String label,
+            @Size(max = 40) String expiresAt) {}
+
+    public record RevokePassportShareRequest(@Size(max = 255) String reason) {}
+
+    public record PassportShareSummary(
+            long id,
+            String maskedToken,
+            PassportShareScope visibilityScope,
+            String label,
+            PassportShareStatus status,
+            boolean active,
+            String expiresAt,
+            String createdAt,
+            String revokedAt,
+            String revocationReason,
+            String lastAccessedAt,
+            long accessCount) {}
+
+    public record PassportShareCreatedResponse(
+            long id,
+            String shareToken,
+            String verificationUrl,
+            String maskedToken,
+            PassportShareScope visibilityScope,
+            String label,
+            PassportShareStatus status,
+            boolean active,
+            String expiresAt,
+            String createdAt,
+            String revokedAt) {}
+
+    public record PublicPassportIdentity(
+            String studentDisplayName,
+            boolean publicNameDisclosed,
+            String collegeName,
+            String departmentName) {}
+
+    public record PublicPassportSkillItem(
+            String skillName,
+            String category,
+            ExposureType exposureType,
+            String industryName,
+            Integer rating,
+            String verifiedAt) {}
+
+    public record PublicPassportExposureItem(
+            String opportunityTitle,
+            ExposureType exposureType,
+            String industryName,
+            String sessionTitle,
+            String sessionStartAt,
+            String sessionEndAt,
+            int scheduledDurationMinutes,
+            Integer verifiedDurationMinutes,
+            String grade,
+            BigDecimal overallScore,
+            BigDecimal overallPercentage,
+            String certificateSerialNumber,
+            CertificateStatus certificateStatus,
+            String certificateVerificationUrl,
+            String verifiedAt,
+            List<PublicPassportSkillItem> skills) {}
+
+    public record PublicPassportResponse(
+            PassportShareScope visibilityScope,
+            String expiresAt,
+            String generatedAt,
+            PublicPassportIdentity student,
+            PassportSummaryMetrics summary,
+            List<PublicPassportExposureItem> exposures,
+            List<PublicPassportSkillItem> skills,
+            String lastUpdatedAt) {}
 }
