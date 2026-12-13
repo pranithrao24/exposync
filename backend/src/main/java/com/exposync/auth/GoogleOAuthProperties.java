@@ -27,14 +27,19 @@ public final class GoogleOAuthProperties {
         }
         this.enabled = !clientId.isEmpty();
 
+        boolean development = environment.acceptsProfiles(Profiles.of("dev"));
         String configuredRedirect = environment.getProperty("EXPOSYNC_GOOGLE_REDIRECT_URI", "").strip();
         if (configuredRedirect.isEmpty()) {
-            if (enabled && !environment.acceptsProfiles(Profiles.of("dev"))) {
+            if (!enabled) {
+                this.redirectUri = development ? validateRedirect(LOCAL_REDIRECT, true) : null;
+                return;
+            }
+            if (!development) {
                 throw new IllegalStateException("Google OAuth requires an explicit HTTPS redirect URI outside development.");
             }
             configuredRedirect = LOCAL_REDIRECT;
         }
-        this.redirectUri = validateRedirect(configuredRedirect, environment.acceptsProfiles(Profiles.of("dev")));
+        this.redirectUri = validateRedirect(configuredRedirect, development);
     }
 
     public String clientId() {
@@ -54,11 +59,18 @@ public final class GoogleOAuthProperties {
     }
 
     public String callbackPage(String result, String reason) {
+        String origin = browserOrigin();
+        if (origin.isEmpty()) {
+            throw new IllegalStateException("Google OAuth redirect URI is not configured.");
+        }
         String query = "result=" + result + (reason == null ? "" : "&reason=" + reason);
-        return browserOrigin() + "/auth/google/callback?" + query;
+        return origin + "/auth/google/callback?" + query;
     }
 
     public String browserOrigin() {
+        if (redirectUri == null) {
+            return "";
+        }
         URI uri = URI.create(redirectUri);
         return uri.getScheme() + "://" + uri.getRawAuthority();
     }

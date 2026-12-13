@@ -81,7 +81,8 @@ public class SecurityConfiguration {
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/health", "/api/v1/health/db",
                                 "/api/v1/auth/colleges", "/api/v1/auth/google/status", "/api/v1/auth/application",
-                                "/api/v1/public/certificates/verify").permitAll()
+                                "/api/v1/public/certificates/verify",
+                                "/api/v1/public/passport", "/api/v1/public/passport/pdf").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register/*", "/api/v1/auth/login",
                                 "/api/v1/auth/refresh", "/api/v1/auth/logout",
                                 "/api/v1/auth/email/verify", "/api/v1/auth/email/resend",

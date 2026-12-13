@@ -541,3 +541,183 @@ The existing overall project completion percentage is unchanged.
 
 Official verified project completion remains **36%** until live migrations and integrated browser acceptance pass.
 
+---
+
+## Phase 9 — Subscription Management and Final Integration Preparation (Isolated Backend Verification)
+
+- **Operator-approved exception**: Limited exception to `AGENTS.md` Rule 19 and `PROTOTYPE_SCOPE.md` release discipline applies exclusively to Phase 9 isolated backend development and integration preparation while Stage 2.4 and Phase 2–8 live acceptance remain pending.
+- Live backend restart, live `V8`–`V15` database migrations, branch merging, and frontend edits were strictly withheld.
+
+### Backend implementation status
+
+- **Subscription Plans & Lifecycle (`com.exposync.subscription`)**: Implemented `subscription_plans` (4 demonstration-only catalog tiers matching `AGENTS.md` Rule 15 free initial access without fabricating org rows), `subscription_plan_features`, `organization_subscriptions` (`uq_org_sub_active`, `uq_org_sub_pending` generated-column uniqueness locks, immutable pricing/quota snapshots), `subscription_transactions`, `subscription_payment_attempts`, and `subscription_status_history`.
+- **Validity, Entitlements & Notifications**: Implemented UTC `Clock`-based calendar validity (`ZonedDateTime.plusMonths`), idempotent boundary `EXPIRED` sync, pre/post-expiration renewal, `FREE_INITIAL_POLICY` entitlement & usage readouts without hard blockers, and deduplicated `NotificationType.SUBSCRIPTION_UPDATE` alerts restricted to active verified org admins (`COLLEGE_ADMIN`/`INDUSTRY_ADMIN`).
+- **Razorpay Test Mode Separation & Webhook Routing**: Added `SubscriptionWebhookRouter` dispatching `POST /api/v1/payments/webhooks/razorpay` cleanly between `BOOKING` (`payment_transactions`) and `SUBSCRIPTION` (`subscription_transactions`) with shared `payment_webhook_events` replay protection and zero new unauthenticated endpoints. Fixed a latent column defect in `AssessmentService.java` (`a.created_by` -> `a.evaluator_user_id` on College review notification lookup).
+- **28 new Phase 9 API endpoints** implemented (`8` Platform Admin, `10` College, `10` Industry; 233 total controller handlers / 235 distinct HTTP method+path mappings backend-wide across 47 controllers).
+
+### Verification evidence
+
+- Clean Maven build (`backend/target` cleared; `130` main Java files, `44` test classes): **296 passed** (`0` failures, `0` errors, `0` skipped — including `SubscriptionControllerTests` (19), `SubscriptionServiceTests` (6), `PaymentServiceTests` (6), `AssessmentServiceTests` (6), and `AuthSecurityTests` (17)).
+- Backend JAR packaging (`backend/target/exposync-0.1.0.jar`): `BUILD SUCCESS`.
+- Disposable MySQL V14 backup, restoration, and record-content comparison: passed.
+- Isolated Flyway V15 migration, V14 preservation, zero fabricated subscriptions, plan/role/concurrency checks, loopback Razorpay checkout & webhook dedupe, booking payment regression, expiration boundary sync, post-expiration credential access, and admin notifications: passed ([verify_v15_subscriptions.py](file:///c:/Users/sajeed/OneDrive/Documents/expo/scripts/verify_v15_subscriptions.py), exit code `0`).
+- **Pending limitations**: Real-money billing, recurring mandates, tax invoices, external Razorpay sandbox checkout (credentials unset), `feature/frontend` stub wiring (`passportService.ts`, `certificateService.ts`, `messageService.ts`, `notificationService.ts`, `reviewService.ts`, `subscriptionService.ts`), deferred modules (`studentService` emergency/safety writes, custom exposure requests, projects, passport share links/PDF), live `V8`–`V15` migrations, live backend restart, and live browser acceptance remain pending.
+
+### Documentation and integration readiness
+
+- Subscription contract & inventory: [SUBSCRIPTION_API_CONTRACT.md](SUBSCRIPTION_API_CONTRACT.md), [BACKEND_API_INVENTORY.md](BACKEND_API_INVENTORY.md)
+- Frontend readiness & runbooks: [FRONTEND_BACKEND_INTEGRATION_CHECKLIST.md](FRONTEND_BACKEND_INTEGRATION_CHECKLIST.md), [FINAL_INTEGRATION_RUNBOOK.md](FINAL_INTEGRATION_RUNBOOK.md), [EXPO_DEMO_CHECKLIST.md](EXPO_DEMO_CHECKLIST.md)
+- Isolated verification: [verify_v15_subscriptions.py](file:///c:/Users/sajeed/OneDrive/Documents/expo/scripts/verify_v15_subscriptions.py)
+- Development branch: `feature/backend` (Phase 9 Git checkpoint)
+
+Official verified project completion remains **36%** until live migrations and integrated browser acceptance pass.
+
+---
+
+## Phase D1 & Phase D3 — Railway Cloud Deployment Preparation (Isolated Verification)
+
+- **Scope**: Prepared production deployment assets and verified production-profile behavior without modifying frontend files, merging branches, touching the live local database/backend, or deploying to Railway yet.
+- **Files prepared**:
+  - `backend/Dockerfile`: Multi-stage `eclipse-temurin:21-jdk-jammy` -> `eclipse-temurin:21-jre-jammy` build running `./mvnw -B package` (with Windows CRLF cleanup and tests enabled), `fonts-dejavu-core` for Unicode certificate PDFs, non-root user `exposync`, container-aware JVM memory caps (`-XX:InitialRAMPercentage=25.0 -XX:MaxRAMPercentage=60.0 -XX:+ExitOnOutOfMemoryError`), and default `SPRING_PROFILES_ACTIVE=mysql`.
+  - `backend/pom.xml`: Configured `maven-dependency-plugin` (`properties`) and `maven-surefire-plugin` (`-javaagent:${net.bytebuddy:byte-buddy-agent:jar}`) so Linux/Docker Maven builds run all Mockito/ByteBuddy tests cleanly without manual `-DargLine` overrides.
+  - `backend/.dockerignore`: Excludes `target/`, `.git/`, `.cache/`, `.env*`, key/certificate/credential files, local DB dumps/files (`*.sql` except `src/main/resources/db/migration/*.sql`), logs, backups, temporary files, generated PDFs, and IDE metadata while preserving Maven wrapper (`mvnw`, `.mvn/`) and sources/migrations.
+  - `backend/src/main/resources/application.yml`: Added `server.port: ${PORT:8080}` and explicit `server.error` non-disclosure defaults (`include-message: never`, `include-binding-errors: never`, `include-stacktrace: never`, `include-exception: false`); retained conservative forwarded-header behavior (`request.getRemoteAddr()`) to prevent client `X-Forwarded-For` spoofing from bypassing auth or certificate rate limits.
+  - `backend/src/main/java/com/exposync/auth/AdministratorProvisioning.java` & `AdministratorProvisioningTests.java`: Added explicit one-time headless `mysql & provision-admin` provisioning via `EXPOSYNC_ADMIN_EMAIL` / `EXPOSYNC_ADMIN_PASSWORD` (no default password, no log leakage, duplicate prevention without password reset, clean JVM exit, strictly inactive during normal `mysql` startup).
+  - `backend/src/main/java/com/exposync/auth/GoogleOAuthProperties.java` & `GoogleOAuthPropertiesTests.java`: Fixed a latent production-startup bug caught by isolated `mysql`-only testing where disabled Google OAuth (`EXPOSYNC_GOOGLE_CLIENT_ID` unset) outside `dev` still validated the localhost dev fallback redirect URI and blocked startup; HTTPS validation when enabled or configured remains strictly enforced.
+  - `docs/RAILWAY_DEPLOYMENT_GUIDE.md`: Documented Railway service architecture, `feature/backend` + `/backend` settings, private MySQL networking (`useSSL=false` strictly limited to internal network assumptions; Railway `${{MySQL.*}}` references noted for dashboard confirmation), least-privilege DB accounts, exact env var template, local JWT secret generation, headless admin bootstrap, disabled-SMTP limitation, Developer 2 Vite proxy acceptance checklist, trial credit monitoring, and rollback steps.
+- **Verification evidence**:
+  - Clean disposable Maven package build (`130` main Java files, `45` test classes, no CLI `-DargLine` override): **302 passed** (`0` failures, `0` errors, `0` skipped), `BUILD SUCCESS`.
+  - Temporary isolated MySQL 8.0 verification script (executed against a disposable MySQL 8.0 instance and deleted cleanly afterward): verified fresh `V1`–`V15` migration via separate `exposync_migrator` vs DML-only `exposync_app`, headless admin provisioning + clean exit + duplicate non-reset guard, sole `mysql` profile startup on dynamic `PORT`, `/api/v1/health` & `/api/v1/health/db`, `EXPOSYNC_ADMIN_*` ignored on normal startup, `HttpOnly; Secure; SameSite=Strict` refresh cookie + rotation + replay rejection, `X-ExpoSync-Auth: 1` CSRF guard, `/api/v1/auth/google/status` (`enabled=false`), public verify (`outcome=NOT_FOUND`), safe error responses, and local Windows JVM process memory under `-Xmx358m` (**273.5 MB** Working Set / **314.2 MB** Private Bytes); exited `0`.
+  - **Pending / unverified**: Actual Linux Docker container build/execution and actual Linux container cgroup memory usage remain unverified (`docker` CLI absent on workstation) until live Railway deployment; remote MySQL `V1`–`V15` provisioning and Developer 2 HTTPS-proxied browser acceptance await Phase D4/integration.
+
+Official verified project completion remains **36%** until live/cloud deployment and end-to-end browser acceptance pass.
+
+---
+
+## Phase 12.2C — Logical Cloud Backup Procedure & Controlled Demo Provisioning (Isolated Verification)
+
+- **Live Railway baseline verified read-only (`https://exposync-production.up.railway.app`)**:
+  - `GET /api/v1/health` -> `200 UP`, `GET /api/v1/health/db` -> `200 UP`, `GET /api/v1/auth/colleges` -> `200 []`, `GET /api/v1/auth/google/status` -> `200 {"enabled":false,"browserOrigin":""}`.
+  - Operator-reported live Railway runtime: Java `21.0.13.1`, Spring Boot `4.2.0`, active profile `mysql`, MySQL **`9.7.4`**, `15/15` Flyway migrations validated, managed backups gated behind Pro ($4.81 trial credits remaining).
+- **Controlled Demo Provisioning Implementation**:
+  - Added [DemoAccountProvisioning.java](file:///c:/Users/sajeed/OneDrive/Documents/expo/backend/src/main/java/com/exposync/auth/DemoAccountProvisioning.java) and [DemoAccountProvisioningTests.java](file:///c:/Users/sajeed/OneDrive/Documents/expo/backend/src/test/java/com/exposync/auth/DemoAccountProvisioningTests.java), plus mutual-exclusion `@ConditionalOnProperty` gating on [AdministratorProvisioning.java](file:///c:/Users/sajeed/OneDrive/Documents/expo/backend/src/main/java/com/exposync/auth/AdministratorProvisioning.java) / [AdministratorProvisioningTests.java](file:///c:/Users/sajeed/OneDrive/Documents/expo/backend/src/test/java/com/exposync/auth/AdministratorProvisioningTests.java).
+  - Supports strictly CLI-only `--spring.profiles.active=mysql,provision-admin --spring.main.web-application-type=none` modes `verify-registered-emails` (allowlisted solely to `college.admin@exposync.example`, `industry.admin@exposync.example`, `student@exposync.example` with role/org/evidence binding checks, `PENDING_VERIFICATION` preserved, explicit `DEMO_EMAIL_VERIFIED` / `DEMO_STUDENT_EMAIL_VERIFIED` audit records) and `provision-staff` (`faculty@exposync.example`, `supervisor@exposync.example`, `mentor@exposync.example` with `BCrypt(12)`, distinct strong passwords, idempotent duplicate non-reset checks, atomic rollback, and org audit records).
+  - Updated [RAILWAY_DEPLOYMENT_GUIDE.md](file:///c:/Users/sajeed/OneDrive/Documents/expo/docs/RAILWAY_DEPLOYMENT_GUIDE.md) with Railway MySQL `9.7.4` logical `mysqldump` export/restore verification steps and one-time CLI demo execution sequence.
+- **Verification evidence**:
+  - Clean disposable Maven package build (`131` main Java files, `46` test classes): **307 passed** (`0` failures, `0` errors, `0` skipped), `BUILD SUCCESS`.
+  - Temporary isolated **MySQL `8.0.46`** (distinct from Railway MySQL **`9.7.4`**) verification script (cleanly deleted afterward): passed `AdministratorProvisioning`, normal `mysql` startup without demo auto-run, negative allowlist/external-email rejection, real College & Industry multipart registration + `verify-registered-emails` + real Platform Admin document/org approvals + CSE department creation + Student registration/verification/college approval + `provision-staff` rollback on conflict + idempotent non-reset re-run + all 7 role logins (`200`), portal checks (`200`), cross-role denials (`403`), zero secret output, and local `mysqldump` (`132,571` bytes, `sha256:7b14c3712e7c...`) -> restore (`58` tables, `7` users, `V15`) + restored server health/login verification (exit `0`).
+  - **Pending**: Direct cloud `mysqldump` export, MySQL `9.7.4` matching restore verification, and authorized cloud seven-role provisioning await Railway SSH / operator backup execution (`0` cloud DB records modified).
+
+Official verified project completion remains **36%**.
+
+---
+
+## Phase 12.2D & 12.2E — Live Cloud Logical Backup & Isolated MySQL `9.7.4` Restoration Verification
+
+- **Live Railway backup exported & verified locally outside Git**:
+  - Export timestamp UTC: `20261212-133456Z` (`C:\Users\sajeed\exposync-backups\exposync-railway-20261212-133456Z.sql`, `120,733` bytes, SHA-256 `a5a30b2cfc411fde6865fb95aef8be568ccc1d642a910b60a1d1c1ab9cd10a55`; `.sql.gz`, `14,386` bytes, SHA-256 `d5f5e8428d5b5931b5f435134b0e1e1c4acc7773850fc87b3a4431d8b743c185`).
+  - Backup directory ACLs hardened exclusively to the current Windows user; zero SSH private/public keys (`railway ssh --service MySQL`, `railway ssh --service MySQL.pub`, or `.pem`/`.key`) present in Git working tree or history.
+- **Official MySQL `9.7.4` Windows ZIP verified & isolated restoration passed**:
+  - Downloaded `mysql-9.7.4-winx64.zip` (`344,052,123` bytes, official Oracle MD5 `e05aaa40639d8548e0f68b7a70685a3b` matched; locally computed ZIP SHA-256 `641bdaf01004927194c561b956f14f915a3166c9b0f9b1b5464ae63152bf4b96`; PGP `.asc` verification skipped because `gpg` is absent locally) into `C:\Users\sajeed\mysql-9.7.4-isolated` without altering existing local MySQL `8.0.46` (`port 3306`) or Windows services.
+  - Restored full production dump into a disposable isolated `9.7.4` instance (`127.0.0.1`, ephemeral port, `--mysqlx=0`): verified **`58` tables**, **`15/15` successful Flyway migrations (`V1`–`V15`)**, **`166` foreign keys**, **`0` orphaned roles**, **`1` user**, **`0` organizations**, and **`4` subscription plans**.
+  - Existing production user confirmed as **`PLATFORM_ADMIN`** (`status = ACTIVE`, `email_verified = true`, `matches_demo_admin = false` against `admin@exposync.example`, sanitized domain `gmail.com`, zero credentials/hashes disclosed).
+  - Booted isolated `SPRING_PROFILES_ACTIVE=mysql` backend instance against the restored `9.7.4` schema: zero extra Flyway migrations applied, `GET /api/v1/health` -> `200 UP`, `GET /api/v1/health/db` -> `200 UP`. Temporary restoration processes and data directory cleanly stopped/removed afterward.
+- **Pre-commit safeguard review note**: Before committing/deploying `DemoAccountProvisioning.java`, tighten identity-binding safeguards to support operator-confirmed `user_id` / `organization_id` bindings (protecting against preemptive public self-registration of allowlisted `.example` addresses) and allow binding `admin_audit_events.actor_id` to an operator-confirmed active `PLATFORM_ADMIN` ID/email (matching the existing production admin rather than requiring `admin@exposync.example`).
+
+Official verified project completion remains **36%**.
+
+---
+
+## Phase 12.2F — Demo Provisioning Security Hardening & Isolated MySQL `9.7.4` Regression
+
+- **Security hardening implemented in [DemoAccountProvisioning.java](file:///c:/Users/sajeed/OneDrive/Documents/expo/backend/src/main/java/com/exposync/auth/DemoAccountProvisioning.java)**:
+  - Removed hardcoded `admin@exposync.example` assumption; requires explicit `--exposync.demo.admin-user-id=<id>` (never hardcoded in source) validated inside `FOR UPDATE` (`PLATFORM_ADMIN`, `ACTIVE`, verified email, standalone with no `account_registrations` row) and attributed to all `admin_audit_events`.
+  - Hardened `verify-registered-emails` to require explicit operator-confirmed target IDs (`--exposync.demo.college-admin-user-id`, `--exposync.demo.college-id`, `--exposync.demo.industry-admin-user-id`, `--exposync.demo.industry-id`, `--exposync.demo.student-user-id`, `--exposync.demo.student-college-id`), `organization_verification_documents.uploaded_by = userId`, AND cryptographic registration password ownership verification (`PasswordEncoder.matches` against env-supplied `EXPOSYNC_DEMO_*_PASSWORD`) so preemptive public registration squatting by an external user is rejected atomically.
+  - Bound `provision-staff` explicitly to `--exposync.demo.admin-user-id`, `--exposync.demo.college-id`, and `--exposync.demo.industry-id` with verified org/admin/department preconditions, distinct strong passwords, rollback on conflict, and idempotent non-reset retries.
+- **Verification evidence**:
+  - Clean disposable Maven package build (`131` main Java files, `46` test classes): **310 passed** (`0` failures, `0` errors, `0` skipped), `BUILD SUCCESS` (expanded [DemoAccountProvisioningTests.java](file:///c:/Users/sajeed/OneDrive/Documents/expo/backend/src/test/java/com/exposync/auth/DemoAccountProvisioningTests.java)).
+  - Isolated **MySQL `9.7.4`** restoration & attack regression suite against restored production backup `exposync-railway-20261212-133456Z.sql`: verified existing `id=1` production admin (`PLATFORM_ADMIN`, `ACTIVE`, email verified) authorized `verify-registered-emails` (`actor_id=1`) and `provision-staff`; verified preemptive public registration squatting rejected (`Registered account credentials do not match operator registration`), nonexistent/non-admin/inactive/unverified admin IDs rejected, mismatched user/org/student-college IDs rejected, cross-tenant swapped org IDs rejected, conflict rollback (`0` partial rows), idempotent non-reset retries, 7-role RBAC/auth isolation (using separate synthetic test admin fixture for HTTP `/admin` so `id=1` hash remained untouched), `15` Flyway migrations unchanged, original backup SHA-256 unchanged, and clean shutdown/cleanup (exit `0`).
+
+Official verified project completion remains **36%**.
+
+---
+
+## Phase 12.2I-B/C — Secure Platform Administrator Password Recovery & Auth Concurrency Fix (Local Verified; Production Untouched)
+
+- **Controlled CLI recovery implemented in [AdminPasswordRecovery.java](file:///c:/Users/sajeed/OneDrive/Documents/expo/backend/src/main/java/com/exposync/auth/AdminPasswordRecovery.java)**:
+  - Scoped strictly to `@Profile("mysql & provision-admin")` with `@ConditionalOnProperty(name = "exposync.admin.recover-user-id")` and non-web CLI execution (`WebApplicationContext` rejected; zero HTTP endpoints; inactive in normal `mysql` runtime).
+  - Enforced 3-way mutual exclusion across [AdministratorProvisioning.java](file:///c:/Users/sajeed/OneDrive/Documents/expo/backend/src/main/java/com/exposync/auth/AdministratorProvisioning.java), [DemoAccountProvisioning.java](file:///c:/Users/sajeed/OneDrive/Documents/expo/backend/src/main/java/com/exposync/auth/DemoAccountProvisioning.java), and [AdminPasswordRecovery.java](file:///c:/Users/sajeed/OneDrive/Documents/expo/backend/src/main/java/com/exposync/auth/AdminPasswordRecovery.java), plus CLI password argument rejection.
+  - Validates exact user ID, normalized email, `CONFIRM_PASSWORD_RECOVERY`, `ACTIVE` status, verified email, sole `PLATFORM_ADMIN` role, standalone account integrity (no `account_registrations`), password rules (`12..72` UTF-8 bytes), and current-password non-reuse inside `TransactionTemplate` + `FOR UPDATE`, updates `users.password_hash` via `BCrypt`, revokes all active `auth_sessions`, and inserts `ADMIN_PASSWORD_RECOVERED` into `admin_audit_events`.
+- **Auth concurrency fix in [AuthService.java](file:///c:/Users/sajeed/OneDrive/Documents/expo/backend/src/main/java/com/exposync/auth/AuthService.java)**:
+  - Updated `login` / `lockAndLoadAccount` to re-verify `password_hash` after acquiring `SELECT ... FOR UPDATE` on the user row so an in-flight old-password login cannot mint a new active session concurrently with administrator password recovery.
+- **Verification evidence**:
+  - Clean disposable Maven package build (`132` main Java files, `47` test classes): **320 passed** (`0` failures, `0` errors, `0` skipped), `BUILD SUCCESS` (added [AdminPasswordRecoveryTests.java](file:///c:/Users/sajeed/OneDrive/Documents/expo/backend/src/test/java/com/exposync/auth/AdminPasswordRecoveryTests.java); updated [AdministratorProvisioningTests.java](file:///c:/Users/sajeed/OneDrive/Documents/expo/backend/src/test/java/com/exposync/auth/AdministratorProvisioningTests.java) and [DemoAccountProvisioningTests.java](file:///c:/Users/sajeed/OneDrive/Documents/expo/backend/src/test/java/com/exposync/auth/DemoAccountProvisioningTests.java)).
+  - Isolated **MySQL `9.7.4`** restoration & recovery verification against restored production backup `exposync-railway-20261212-133456Z.sql` + 3-user / 2-org baseline: verified `6` real-CLI rejection cases exited non-zero with zero DB writes, valid recovery exited `0` without secret/hash leakage, pre-existing JWT (`401`), refresh cookie (`401`), and old password (`401`) failed immediately, new password login (`200`) and `/api/v1/admin/organizations` (`200`) succeeded, `ADMIN_PASSWORD_RECOVERED` audit row recorded (`actor_id=1`, `target_id=1`), unrelated users/orgs/plans and Flyway `V15` preserved, and original backup SHA-256 hashes verified unchanged.
+  - **Production remains untouched**: no live password change, deployment, push, or database mutation was executed; production execution requires separate explicit operator authorization after Git checkpointing and Railway deployment.
+
+Official verified project completion remains **36%**.
+
+---
+
+## Phase 13.1 & Phase 13.2 — Live Industry Projects (`V16`) & College Custom Exposure Requests (`V17`) (Local Verified; Production Untouched)
+
+- **Branch & local checkpoint**: Developed on `feature/backend` (local commit `1f02df6` for V16 followed by V17 local implementation; **not pushed** to `origin/feature/backend` during Developer 2's live production testing window).
+- **Phase 13.1 (`V16__industry_projects.sql`, `com.exposync.project`)**:
+  - Implemented `industry_projects`, `project_milestones`, `project_participation_requests`, `project_participants`, `project_submissions`, `project_feedback`, and `project_audit_events`.
+  - Implemented Industry (`create`, `edit`, `publish`, `mentor`, `milestones`, `participants`, `review`, `attachment`, `complete`, `close`, `cancel`), College (`monitoring`, `available`, `requests`, `decision`, `nominations`, `attachment`), Student (`discover`, `list`, `details`, `apply`, `withdraw`, `multipart/JSON deliverables`, `attachment`), and read-only Platform Admin oversight endpoints ([PROJECT_API_CONTRACT.md](PROJECT_API_CONTRACT.md)).
+  - Enforced mentor ownership boundaries, department-scoped faculty nominations, active-capacity locks, `PDF`/`JPG`/`JPEG`/`PNG` (<= 2 MB) sanitization, mandatory milestone-approval gating on project completion, `StudentService.activeProjects` real DB calculation, `PROJECT_ASSIGNMENT` / `SUBMISSION_FEEDBACK` notifications, and audit logging.
+- **Phase 13.2 (`V17__custom_exposure_requests.sql`, `com.exposync.customrequest`)**:
+  - Implemented `custom_exposure_requests` and `custom_request_status_history`.
+  - Implemented College (`GET /college/industries`, draft save/edit/submit, schedule proposal accept/decline, cancel/withdraw), Industry (`list`, `details`, `UNDER_REVIEW`/`APPROVE`/`REJECT` decisions with mandatory rejection reason, `propose-schedule`, transactional `schedule` creating or linking a `PUBLISHED` opportunity + `OPEN` session with `UNIQUE (resulting_session_id)`), and read-only Platform Admin oversight endpoints ([CUSTOM_EXPOSURE_REQUEST_API_CONTRACT.md](CUSTOM_EXPOSURE_REQUEST_API_CONTRACT.md)).
+  - Enforced college/department isolation, `DRAFT` invisibility to industry, read-only `INDUSTRY_SUPERVISOR`/`INDUSTRY_MENTOR` bounds (`403` on mutations), `SELECT ... FOR UPDATE` concurrent-scheduling safety, `CUSTOM_REQUEST` notification deduplication, and integration with the existing college booking workflow.
+- **Verification evidence (after final edits)**:
+  - Clean disposable scratch JAR build (`146` main Java files, `51` test classes compiled cleanly): **339 passed** (`0` failures, `0` errors, `0` skipped), `BUILD SUCCESS`.
+  - Isolated **MySQL `9.7.4`** restoration (`exposync-railway-20261212-164902Z.sql`) via [verify_v17_custom_requests.py](file:///c:/Users/sajeed/OneDrive/Documents/expo/scripts/verify_v17_custom_requests.py) and [verify_v16_projects.py](file:///c:/Users/sajeed/OneDrive/Documents/expo/scripts/verify_v16_projects.py): verified `V16` & `V17` applied cleanly (`67` tables, `17/17` migrations, `0` failures), all `7` users, `2` organizations, CSE department/student, `4` plans, `5` documents, and prior audits preserved; verified 4-thread concurrent scheduling race `[200, 409, 409, 409]`, end-to-end custom request -> opportunity/session -> FREE college booking (`CONFIRMED`, `NOT_REQUIRED`), V16 project/milestone/submission/completion lifecycle, and clean temporary process/directory cleanup (exit `0`).
+
+---
+
+## Phase 13.4 — Student Emergency Contact and Safety Consent (`V18`) (Local Verified; Production Untouched)
+
+- **Branch & checkpoint**: Implemented locally on `feature/backend` after local Razorpay Test Mode readiness (`acd7fd2`); **not pushed** to `origin/feature/backend` and production Railway remains untouched on `16060e7` (`V15`).
+- **Migration (`V18__student_emergency_contact_and_safety_consent.sql`)**:
+  - Added `student_emergency_contacts` (unique per student, foreign-key bound to `account_registrations(organization_id, user_id)` and `users(id)`), `student_safety_consents` (unique per `(student_user_id, policy_version)` with database timestamp integrity constraint), and append-only `student_safety_consent_events` history table.
+- **Endpoints (`com.exposync.student`)**:
+  - `PUT /api/v1/student/emergency-contact`: creates/updates emergency contact (`contactName`, `relationship`, `phone`), normalizing whitespace and validating character bounds and `7..15` digit phone numbers (`400 Bad Request` on invalid input), returning `Cache-Control: no-store`.
+  - `POST` and `PUT /api/v1/student/safety-consent`: records explicit acceptance or withdrawal (`accepted`, `policyVersion`) using server-generated `UTC_TIMESTAMP(6)` (`acceptedAt` cleared on withdrawal, client timestamps ignored), writing immutable `student_safety_consent_events` rows, returning `Cache-Control: no-store`.
+  - `GET /api/v1/student/profile`: now returns persisted `emergencyContact` and most recently updated `safetyConsent`, or `null` when unrecorded without synthesizing placeholders ([STUDENT_API_CONTRACT.md](STUDENT_API_CONTRACT.md)).
+  - Security & privacy: strict self-only JWT `sub` scope and active verified `STUDENT` + active verified `COLLEGE` gate; non-PII `college_audit_events` logging only; zero leakage to public certificates, exposure passports, or college/industry endpoints; existing bookings and attendance remain unaffected.
+- **Verification evidence**:
+  - Offline workspace and clean disposable scratch JAR builds (`146` main Java files, `51` test classes): **348 passed** (`0` failures, `0` errors, `0` skipped), `BUILD SUCCESS`.
+  - Isolated **MySQL `9.7.4`** restoration (`exposync-railway-20261212-164902Z.sql`) via [verify_v18_student_profile.py](file:///c:/Users/sajeed/OneDrive/Documents/expo/scripts/verify_v18_student_profile.py): verified `V16`–`V18` applied cleanly (`70` tables, `18/18` migrations, `0` failures), all `7` users, `2` organizations, `4` subscription plans, and `5` verification docs preserved; verified `null` initial state, `401`/`403`/`400` negative gates, emergency contact create/update persistence, explicit consent accept -> withdraw -> re-accept with `3` consent history events, zero PII leakage in logs/audits/unrelated endpoints, and clean teardown (exit `0`).
+
+---
+
+## Phase 13.5 — Exposure Passport PDF Export and Revocable Sharing (`V19`) (Local Verified; Production Untouched)
+
+- **Branch & checkpoint**: Implemented locally on `feature/backend` after Phase 13.4 (`4f021b4`); **not pushed** to `origin/feature/backend` and production Railway remains untouched on `16060e7` (`V15`).
+- **Migration (`V19__passport_sharing.sql`)**:
+  - Added `passport_share_links` storing hash-only `token_digest` (`CHAR(64)` SHA-256), non-secret `token_prefix`, `visibility_scope` (`MINIMAL_VERIFIED`/`FULL_PORTFOLIO`), optional `label`, optional `expires_at`, `revoked_at`/`revocation_reason`, and access metrics, foreign-key bound to `account_registrations(organization_id, user_id)` and `users(id)`.
+- **PDF Export & Sharing (`com.exposync.passport`)**:
+  - Added `GET /api/v1/student/passport/export/pdf` generating paginated PDFBox dossiers (reusing `CertificatePdfService` font detection/wrapping), handling empty passports gracefully, including only verified exposures/skills, published assessments, and non-revoked/non-expired certificate links while omitting emails, roll numbers, emergency contacts, consent records, internal mentor remarks, payments, and DB IDs.
+  - Added `POST /api/v1/student/passport/shares`, `GET /api/v1/student/passport/shares`, and `POST /api/v1/student/passport/shares/{shareId}/revoke` using high-entropy tokens returned once at creation, plus public endpoints `GET /api/v1/public/passport` and `GET /api/v1/public/passport/pdf` with `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, sliding-window rate limiting, default masked student identity (`CredentialEligibilityService.maskRecipientName`), and uniform `404` anti-enumeration for invalid/revoked/expired/suspended tokens ([PASSPORT_API_CONTRACT.md](PASSPORT_API_CONTRACT.md)).
+- **Verification evidence**:
+  - Clean disposable scratch JAR build (`148` main Java files, `54` test classes): **363 passed** (`0` failures, `0` errors, `0` skipped), `BUILD SUCCESS`.
+  - Isolated **MySQL `9.7.4`** restoration (`exposync-railway-20261212-164902Z.sql`) via [verify_v19_passport_export_and_sharing.py](file:///c:/Users/sajeed/OneDrive/Documents/expo/scripts/verify_v19_passport_export_and_sharing.py): verified `V16`–`V19` applied cleanly (`71` tables, `19/19` migrations, `0` failures), baseline rows preserved; executed a full FREE exposure workflow waiting past real `session.endAt()` before attendance finalization -> assessment approval/publication -> certificate issuance -> PDFBox parsing of owner/public/empty PDFs -> share link creation -> masked public retrieval -> immediate revocation (`404`) -> natural expiration (`EXPIRED`/`404`) -> revoked certificate exclusion + public certificate verification regression, zero PII/token leakage in logs/audits, and clean teardown (exit `0`).
+
+---
+
+## Phase 13.6 — Final Authentication and External Service Readiness (Local Verified; Production Untouched)
+
+- **Branch & checkpoint**: Audited and hardened locally on `feature/backend` after Phase 13.5 (`25a48ec`); **not pushed** to `origin/feature/backend` and production Railway remains untouched on `16060e7` (`V15`).
+- **Audit findings & resolved defects**:
+  - Verified existing Email Verification (`VerificationMail`, `EmailVerificationService`, `EmailVerificationController`), Staff Invitations (`CollegeService`/`FacultyInvitationController` and `IndustryService`/`IndustryInvitationController`), and Google OAuth (`GoogleOAuthProperties`, `GoogleIdentityVerifier`, `GoogleOAuthFlow`, `GoogleOAuthSuccessHandler`, `IdentityAccounts`) enforce cryptographic single-use hashed tokens, cooldowns/rate limits, approval separation (`email_verified_at` never bypasses college/admin approval), and fail-closed startup configuration. Confirmed public non-admin self-service user password reset via HTTP is not part of the prototype (only gated CLI `AdminPasswordRecovery` exists for `PLATFORM_ADMIN`).
+  - **Fixed `payment.failed` webhook status persistence** in `PaymentService.processRazorpayWebhook`: now calls `markWebhookStatus(webhookRowId, "PROCESSED")` after recording failed payment events (`PaymentServiceTests`).
+  - **Tightened `TEAM` project attachment isolation** in `ProjectService.downloadStudentAttachment`: when participants belong to named sub-teams (`team_name`), prevents students in one team from downloading another team's deliverable attachment (`ProjectServiceTests`).
+  - Verified all retained `scripts/verify_*.py` scripts isolate loopback MySQL/scratch runtime and strip inherited `RAILWAY_*`/`EXPOSYNC_*`/`SPRING_*` environment variables with no embedded production credentials.
+- **Verification evidence**:
+  - Offline workspace and clean disposable scratch JAR builds (`148` main Java files, `54` test classes): **366 passed** (`0` failures, `0` errors, `0` skipped), `BUILD SUCCESS` (including new tests for `payment.failed` webhook status, `TEAM` cross-team & `INDIVIDUAL` attachment download rejection, bounded `PassportService` public share rate-limiter buckets, and repeated multi-version safety consent audits).
+  - Isolated **MySQL `9.7.4`** verification via [verify_v19_auth_email_invitations_oauth.py](file:///c:/Users/sajeed/OneDrive/Documents/expo/scripts/verify_v19_auth_email_invitations_oauth.py): verified loopback SMTP capture (not external delivery) for student registration email verification (`<60s` resend cooldown, single-use replay rejection, approval gating), faculty coordinator invitation (`FACULTY_COORDINATOR`, hash-only digest, duplicate `409`, replay `400`), industry staff invitations (`INDUSTRY_SUPERVISOR`, `INDUSTRY_MENTOR`, `INDUSTRY_ADMIN` escalation rejected `400`, revocation `204` -> `400`), disabled-email mode safe `503` behavior, and fail-closed startup on partial Google OAuth configuration (exit `0`).
+  - Updated [RAILWAY_DEPLOYMENT_GUIDE.md](RAILWAY_DEPLOYMENT_GUIDE.md) with beginner-friendly SMTP and Google Cloud Console setup steps without assuming unprovisioned frontend production URLs.
+
+Official verified project completion remains **36%** pending live deployment and authenticated end-to-end acceptance.
+

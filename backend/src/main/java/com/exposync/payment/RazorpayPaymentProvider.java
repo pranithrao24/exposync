@@ -74,12 +74,17 @@ public class RazorpayPaymentProvider implements PaymentProvider {
 
     @Override
     public ProviderOrder createOrder(long amountMinor, String currency, String receipt, String bookingReference) {
+        return createOrderWithNotes(amountMinor, currency, receipt, Map.of("bookingReference", bookingReference));
+    }
+
+    @Override
+    public ProviderOrder createOrderWithNotes(long amountMinor, String currency, String receipt, Map<String, String> notes) {
         requireConfigured();
         Map<String, Object> requestBody = Map.of(
                 "amount", amountMinor,
                 "currency", currency,
                 "receipt", receipt,
-                "notes", Map.of("bookingReference", bookingReference));
+                "notes", notes == null ? Map.of() : notes);
         Map<String, Object> response;
         try {
             response = client.post()

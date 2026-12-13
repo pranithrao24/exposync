@@ -92,7 +92,8 @@ class AuthSecurityTests {
     @Test
     void administrativeDataAndActionsRequirePlatformAdmin() throws Exception {
         when(auth.accessAccount("10", SESSION)).thenReturn(Optional.of(account(RoleCode.COLLEGE_ADMIN)));
-        for (String path : List.of("/admin/overview", "/admin/users/1", "/admin/audit", "/admin/organizations/1/documents/2")) {
+        for (String path : List.of("/admin/overview", "/admin/users/1", "/admin/audit", "/admin/organizations/1/documents/2",
+                "/admin/subscription-plans", "/admin/subscriptions", "/admin/subscriptions/summary", "/admin/subscriptions/1")) {
             mvc.perform(get("/api/v1" + path)).andExpect(status().isUnauthorized());
             mvc.perform(get("/api/v1" + path).header("Authorization", bearer())).andExpect(status().isForbidden());
         }
@@ -138,7 +139,9 @@ class AuthSecurityTests {
                 "/api/v1/college/credentials/exposures", "/api/v1/college/credentials/summary",
                 "/api/v1/college/certificates",
                 "/api/v1/college/messages/conversations", "/api/v1/college/messages/recipients", "/api/v1/college/messages/unread-count",
-                "/api/v1/college/reviews")) {
+                "/api/v1/college/reviews",
+                "/api/v1/college/subscription", "/api/v1/college/subscription/plans",
+                "/api/v1/college/subscription/entitlements", "/api/v1/college/subscription/payments")) {
             mvc.perform(get(path)).andExpect(status().isUnauthorized());
             when(auth.accessAccount("10", SESSION)).thenReturn(Optional.of(account(RoleCode.STUDENT)));
             mvc.perform(get(path).header("Authorization", bearer())).andExpect(status().isForbidden());
@@ -161,7 +164,9 @@ class AuthSecurityTests {
                 "/api/v1/industry/assessments/candidates", "/api/v1/industry/sessions/1/assessments/summary",
                 "/api/v1/industry/certificates", "/api/v1/industry/certificates/eligibility",
                 "/api/v1/industry/messages/conversations", "/api/v1/industry/messages/recipients", "/api/v1/industry/messages/unread-count",
-                "/api/v1/industry/reviews")) {
+                "/api/v1/industry/reviews",
+                "/api/v1/industry/subscription", "/api/v1/industry/subscription/plans",
+                "/api/v1/industry/subscription/entitlements", "/api/v1/industry/subscription/payments")) {
             mvc.perform(get(path)).andExpect(status().isUnauthorized());
             when(auth.accessAccount("10", SESSION)).thenReturn(Optional.of(account(RoleCode.STUDENT)));
             mvc.perform(get(path).header("Authorization", bearer())).andExpect(status().isForbidden());

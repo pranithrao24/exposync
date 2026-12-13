@@ -1,6 +1,8 @@
 package com.exposync.assessment;
 
 import com.exposync.assessment.AssessmentModels.*;
+import com.exposync.notification.NotificationEventSink;
+import com.exposync.notification.NotificationModels.NotificationType;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.RowMapper;
@@ -195,6 +197,30 @@ class AssessmentServiceTests {
             assertThat(ctx.insertedAssessmentParams.get()).contains(
                     c.total, 30, new BigDecimal(c.overall), new BigDecimal(c.pct), c.grade);
         }
+    }
+
+    @Test
+    void collegeReviewUsesEvaluatorUserIdAndEmitsAssessmentResultNotification() throws Exception {
+        var ctx = new MockContext();
+        ctx.roleCode.set("COLLEGE_ADMIN");
+        ctx.assessmentStatus.set("SUBMITTED");
+        NotificationEventSink notifications = mock(NotificationEventSink.class);
+        var service = new AssessmentService(ctx.jdbc, notifications);
+
+        CollegeAssessmentRecord reviewed = service.reviewAssessment(
+                30L, 15L, AssessmentReviewDecision.APPROVED, "Verified by college.");
+
+        assertThat(reviewed).isNotNull();
+        verify(ctx.jdbc, never()).sql(argThat(q -> q != null && q.contains("a.created_by")));
+        verify(ctx.jdbc, atLeastOnce()).sql(argThat(q -> q != null && q.contains("a.evaluator_user_id")));
+        verify(notifications).emitToUsers(
+                anyList(),
+                eq("ass-rev-15-APPROVED"),
+                eq(NotificationType.ASSESSMENT_RESULT),
+                anyString(),
+                anyString(),
+                eq("/industry/assessments"),
+                eq("View Assessments"));
     }
 
     private static List<CriterionInput> fullCriteria(int score) {

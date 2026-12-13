@@ -1,0 +1,57 @@
+# Build outputs and caches
+target/
+.mvn/wrapper/maven-wrapper.jar
+.cache/
+
+# Version control and environment secrets / credentials
+.git/
+.gitignore
+.env
+.env.*
+*.env
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*secrets*
+*credentials*.json
+*credentials*.yml
+*credentials*.yaml
+
+# Logs, temporary files, local databases, backups, and generated documents
+*.log
+logs/
+tmp/
+*.tmp
+*.temp
+*.sql
+!src/main/resources/db/migration/*.sql
+*.db
+*.sqlite
+*.sqlite3
+*.ibd
+*.frm
+*.bak
+*.dump
+backups/
+dump.rdb
+generated/
+*.pdf
+HELP.md
+
+# IDE and OS files
+.idea/
+*.iws
+*.iml
+*.ipr
+.vscode/
+.settings/
+.classpath
+.project
+.factorypath
+.apt_generated/
+.springBeans
+.sts4-cache/
+.DS_Store
+Thumbs.db

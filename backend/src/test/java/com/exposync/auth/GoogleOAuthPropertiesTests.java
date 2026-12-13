@@ -37,4 +37,16 @@ class GoogleOAuthPropertiesTests {
         assertThatThrownBy(() -> new GoogleOAuthProperties(production))
                 .isInstanceOf(IllegalStateException.class);
     }
+
+    @Test
+    void startsCleanlyInProductionWhenGoogleOAuthIsDisabledWithoutRedirectUri() {
+        var production = new MockEnvironment();
+        production.setActiveProfiles("mysql");
+
+        var properties = new GoogleOAuthProperties(production);
+
+        assertThat(properties.enabled()).isFalse();
+        assertThat(properties.redirectUri()).isNull();
+        assertThat(properties.browserOrigin()).isEmpty();
+    }
 }

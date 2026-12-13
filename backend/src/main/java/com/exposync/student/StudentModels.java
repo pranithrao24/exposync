@@ -1,5 +1,10 @@
 package com.exposync.student;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+
 import java.util.List;
 
 public final class StudentModels {
@@ -63,4 +68,16 @@ public final class StudentModels {
             String registeredAt,
             EmergencyContact emergencyContact,
             SafetyConsent safetyConsent) {}
+
+    public record UpdateEmergencyContactRequest(
+            @NotBlank @Size(min = 2, max = 120) String contactName,
+            @NotBlank @Size(min = 2, max = 80) String relationship,
+            @NotBlank @Size(min = 7, max = 40) String phone) {}
+
+    public record SubmitSafetyConsentRequest(
+            @NotBlank
+            @Size(min = 1, max = 32)
+            @Pattern(regexp = "^[A-Za-z0-9._-]+$", message = "policyVersion contains unsupported characters.")
+            String policyVersion,
+            @NotNull Boolean accepted) {}
 }

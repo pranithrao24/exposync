@@ -11,7 +11,12 @@ spring:
       max-request-size: 7MB
 
 server:
-  port: 8080
+  port: ${PORT:8080}
+  error:
+    include-message: never
+    include-binding-errors: never
+    include-stacktrace: never
+    include-exception: false
   servlet:
     session:
       cookie:
