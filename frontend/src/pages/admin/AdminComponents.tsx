@@ -5,38 +5,42 @@ import { ArrowLeft, ArrowRight, Search } from 'lucide-react'
 import type { Page } from './adminData'
 import { humanize } from './adminData'
 
-export const button = 'inline-flex items-center justify-center gap-2 rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-50'
-export const secondary = 'inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50'
-export const field = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900'
-export const panel = 'rounded-xl border border-slate-200 bg-white shadow-sm'
+export const button = 'inline-flex items-center justify-center gap-2 rounded-lg bg-[var(--btn-primary-bg)] px-4 py-2 text-sm font-semibold text-[var(--btn-primary-text)] shadow-sm hover:bg-[var(--btn-primary-hover)] disabled:opacity-50 expo-focus-transition'
+export const secondary = 'inline-flex items-center justify-center gap-2 rounded-lg border border-[var(--btn-secondary-border)] bg-[var(--btn-secondary-bg)] px-4 py-2 text-sm font-semibold text-[var(--btn-secondary-text)] hover:bg-[var(--btn-secondary-hover)] disabled:opacity-50 expo-focus-transition'
+export const field = 'w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] expo-focus-transition'
+export const panel = 'rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-sm)]'
 
 export function Loading({ result, children }: {
   result: { data?: unknown; failed?: boolean; retry: () => void }; children: ReactNode
 }) {
   if (result.failed) return <div className={panel + ' p-5'}><p role="alert">The data could not be loaded.</p>
     <button className={secondary + ' mt-3'} onClick={result.retry}>Try again</button></div>
-  if (result.data === undefined) return <p role="status" className={panel + ' p-5 text-slate-600'}>Loading data…</p>
+  if (result.data === undefined) return <div role="status" aria-label="Loading data" className={panel + ' space-y-3 p-5'}>
+    <p className="text-sm text-[var(--text-muted)]">Loading data…</p>
+    <div className="expo-skeleton h-4 w-1/3" />
+    <div className="expo-skeleton h-10 w-full" />
+  </div>
   return children
 }
 
 export function Table({ headers, children, empty }: { headers: string[]; children: ReactNode; empty: string }) {
   return <div className={panel + ' overflow-x-auto'} tabIndex={0} role="region" aria-label="Results table">
     <table className="w-full text-left text-sm">
-      <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
+      <thead className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)] text-xs font-semibold text-[var(--text-muted)]">
         <tr>{headers.map(header => <th key={header} scope="col" className="whitespace-nowrap px-5 py-3">{header}</th>)}</tr>
       </thead>
-      <tbody className="divide-y divide-slate-100 [&_td]:px-5 [&_td]:py-4">{children ||
-        <tr><td colSpan={headers.length} className="text-slate-600">{empty}</td></tr>}</tbody>
+      <tbody className="divide-y divide-[var(--border-subtle)] [&_td]:px-5 [&_td]:py-4">{children ||
+        <tr><td colSpan={headers.length} className="text-[var(--text-muted)]">{empty}</td></tr>}</tbody>
     </table>
   </div>
 }
 
 export function Status({ value }: { value: string }) {
   const colors = ['ACTIVE', 'VERIFIED', 'ACCEPTED', 'SUCCESS', 'SUCCEEDED', 'CONFIRMED', 'COMPLETED', 'FINALIZED', 'OPEN', 'CHECKED_OUT', 'PUBLISHED'].includes(value)
-    ? 'bg-emerald-50 text-emerald-800'
+    ? 'bg-[var(--status-success-bg)] text-[var(--status-success-text)]'
     : ['SUSPENDED', 'REJECTED', 'DISABLED', 'ABSENT', 'CANCELLED', 'REVOKED', 'FAILED'].includes(value)
-      ? 'bg-rose-50 text-rose-800'
-      : 'bg-amber-50 text-amber-800'
+      ? 'bg-[var(--status-error-bg)] text-[var(--status-error-text)]'
+      : 'bg-[var(--status-warning-bg)] text-[var(--status-warning-text)]'
   return <span className={colors + ' inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold'}>{humanize(value)}</span>
 }
 

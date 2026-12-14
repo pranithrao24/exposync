@@ -9,6 +9,7 @@ import {
 import { Link, NavLink, Navigate, useLocation, useNavigate } from 'react-router'
 import NotificationBell from '../../components/notifications/NotificationBell'
 import { RouteLoadGuard } from '../../components/RouteLoadGuard'
+import { ThemeToggle } from '../../components/ui/ThemeToggle'
 
 const IndustryAssessmentPanel = lazy(() => import('../../components/assessments/IndustryAssessmentPanel'))
 const IndustryAttendancePanel = lazy(() => import('../../components/attendance/IndustryAttendancePanel'))
@@ -468,7 +469,7 @@ function IndustryDashboardContent({ account }: { account: NonNullable<ReturnType
     default: content = <OverviewPanel result={overviewResult} />
   }
 
-  return <div className="min-h-dvh bg-slate-50 text-slate-900 lg:flex">
+  return <div className="min-h-dvh bg-[var(--bg-page)] text-[var(--text-primary)] lg:flex">
     <a href="#industry-content" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:bg-white focus:p-3">Skip to content</a>
     <aside id="industry-sidebar" className={`${mobileOpen ? 'block' : 'hidden'} bg-slate-950 text-white lg:sticky lg:top-0 lg:block lg:h-dvh lg:shrink-0 lg:overflow-y-auto ${collapsed ? 'lg:w-20' : 'lg:w-64'}`}>
       <div className="flex h-20 items-center justify-between px-5">
@@ -487,7 +488,7 @@ function IndustryDashboardContent({ account }: { account: NonNullable<ReturnType
       </nav>
     </aside>
     <div className="min-w-0 flex-1">
-      <header className="flex min-h-16 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 sm:px-8">
+      <header className="flex min-h-16 items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 sm:px-8">
         <div className="flex min-w-0 items-center gap-3">
           <button type="button" className="rounded-lg p-2 text-slate-700 hover:bg-slate-100 lg:hidden" aria-label="Open navigation"
             aria-controls="industry-sidebar" aria-expanded={mobileOpen} onClick={() => setMobileOpen(!mobileOpen)}><Menu size={20} /></button>
@@ -497,6 +498,7 @@ function IndustryDashboardContent({ account }: { account: NonNullable<ReturnType
           <span className="truncate text-sm font-semibold text-slate-700">{overviewResult.data?.industryName ?? 'Industry portal'}</span>
         </div>
         <div className="flex items-center gap-2">
+          <ThemeToggle compact />
           <NotificationBell notificationsPath={root + '/notifications'} />
           <details
             className="relative"

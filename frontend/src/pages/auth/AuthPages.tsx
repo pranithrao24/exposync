@@ -4,6 +4,7 @@ import type { FormEvent, ReactNode } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router'
 import { homePortal } from '../../context/authSession'
 import { useAuth } from '../../context/useAuth'
+import { ThemeToggle } from '../../components/ui/ThemeToggle'
 import { api } from '../../services/api'
 import {
   action,
@@ -34,11 +35,11 @@ function withEvidence(details: object, fields: FormData, kind: Kind) {
 }
 
 function GoogleAvailabilityMessage({ availability }: { availability: GoogleAvailability }) {
-  if (availability.loading) return <p className="mt-3 text-sm text-slate-600">Checking Google Sign-In availability…</p>
-  if (!availability.status?.enabled) return <p className="mt-3 text-sm text-slate-600">Google Sign-In is not configured.</p>
+  if (availability.loading) return <p className="mt-3 text-sm text-[var(--text-muted)]">Checking Google Sign-In availability…</p>
+  if (!availability.status?.enabled) return <p className="mt-3 text-sm text-[var(--text-muted)]">Google Sign-In is not configured.</p>
   if (availability.status.browserOrigin !== window.location.origin) {
     const destination = `${availability.status.browserOrigin}${window.location.pathname}`
-    return <p role="alert" className="mt-3 text-sm text-amber-800">
+    return <p role="alert" className="mt-3 text-sm text-amber-800 dark:text-amber-300">
       Google Sign-In requires the configured app origin. <a className="underline" href={destination}>Open it here</a>.
     </p>
   }
@@ -47,9 +48,12 @@ function GoogleAvailabilityMessage({ availability }: { availability: GoogleAvail
 
 export function AuthLayout({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <main className="min-h-dvh bg-slate-100 px-5 py-12 text-slate-900">
-      <section className="mx-auto max-w-lg rounded-lg border border-slate-200 bg-white p-7 sm:p-10">
-        <Link to="/" className="font-semibold text-teal-800">ExpoSync</Link>
+    <main className="min-h-dvh bg-[var(--bg-page)] px-5 py-12 text-[var(--text-primary)]">
+      <section className="expo-slide-up mx-auto max-w-lg rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-7 shadow-[var(--shadow-md)] sm:p-10">
+        <div className="flex items-center justify-between gap-3">
+          <Link to="/" className="font-semibold text-[#2563EB] dark:text-[#38BDF8]">ExpoSync</Link>
+          <ThemeToggle compact />
+        </div>
         <h1 className="mb-6 mt-5 text-3xl font-semibold">{title}</h1>
         {children}
       </section>
@@ -97,10 +101,10 @@ export function LoginPage() {
       <form className="space-y-4" onSubmit={submit}>
         <label className="block">Email<input className={field} name="email" type="email" autoComplete="username" maxLength={254} required /></label>
         <label className="block">Password<input className={field} name="password" type="password" autoComplete="current-password" required /></label>
-        {error && <p role="alert" className="text-red-700">{error}</p>}
+        {error && <p role="alert" className="text-red-700 dark:text-rose-300">{error}</p>}
         <button className={action} disabled={busy || loading}>Sign in</button>
       </form>
-      <div className="mt-5 border-t border-slate-200 pt-5">
+      <div className="mt-5 border-t border-[var(--border-subtle)] pt-5">
         <button type="button" className={action}
           disabled={google.loading || !google.status?.enabled
             || google.status.browserOrigin !== window.location.origin || googleBusy}
@@ -109,9 +113,9 @@ export function LoginPage() {
         </button>
         <GoogleAvailabilityMessage availability={google} />
       </div>
-      <p className="mt-5"><Link className="text-teal-800 underline" to="/register">Create an account</Link></p>
-      <p className="mt-3"><Link className="text-teal-800 underline" to="/application">Review or update an organization application</Link></p>
-      <p className="mt-3"><Link className="text-teal-800 underline" to="/verify-email">Resend verification email</Link></p>
+      <p className="mt-5"><Link className="text-[#2563EB] underline dark:text-[#38BDF8]" to="/register">Create an account</Link></p>
+      <p className="mt-3"><Link className="text-[#2563EB] underline dark:text-[#38BDF8]" to="/application">Review or update an organization application</Link></p>
+      <p className="mt-3"><Link className="text-[#2563EB] underline dark:text-[#38BDF8]" to="/verify-email">Resend verification email</Link></p>
     </AuthLayout>
   )
 }

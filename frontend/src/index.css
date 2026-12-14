@@ -1,8 +1,225 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
+
+:root {
+  /* Core brand & accent palette */
+  --color-navy: #0F172A;
+  --color-royal: #2563EB;
+  --color-sky: #38BDF8;
+  --color-offwhite: #F8FAFC;
+  --color-emerald: #10B981;
+  --color-amber: #F59E0B;
+  --color-violet: #8B5CF6;
+  --color-rose: #F43F5E;
+  --color-dark-surface: #1E293B;
+
+  /* Semantic surfaces (light) */
+  --bg-page: #F8FAFC;
+  --bg-surface: #FFFFFF;
+  --bg-surface-secondary: #F1F5F9;
+  --bg-surface-elevated: #FFFFFF;
+
+  /* Semantic text (light) */
+  --text-primary: #0F172A;
+  --text-secondary: #334155;
+  --text-muted: #64748B;
+
+  /* Borders (light) */
+  --border-subtle: #E2E8F0;
+  --border-strong: #CBD5E1;
+
+  /* Buttons (light) */
+  --btn-primary-bg: #2563EB;
+  --btn-primary-hover: #1D4ED8;
+  --btn-primary-text: #FFFFFF;
+  --btn-secondary-bg: #FFFFFF;
+  --btn-secondary-hover: #F8FAFC;
+  --btn-secondary-text: #334155;
+  --btn-secondary-border: #CBD5E1;
+
+  /* Status tokens (light) */
+  --status-success-bg: #ECFDF5;
+  --status-success-text: #065F46;
+  --status-warning-bg: #FFFBEB;
+  --status-warning-text: #92400E;
+  --status-error-bg: #FFF1F2;
+  --status-error-text: #9F1239;
+  --status-info-bg: #EFF6FF;
+  --status-info-text: #1E40AF;
+
+  /* Typography */
+  --font-heading: "Poppins", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-body: "Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+
+  /* Focus, shadows, radii, spacing & motion */
+  --focus-ring: #2563EB;
+  --shadow-sm: 0 1px 2px 0 rgb(15 23 42 / 0.05);
+  --shadow-md: 0 4px 12px -2px rgb(15 23 42 / 0.08);
+  --shadow-lg: 0 12px 28px -6px rgb(15 23 42 / 0.14);
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --space-card: 1.5rem;
+  --duration-hover: 180ms;
+  --duration-entrance: 320ms;
+  --duration-modal: 240ms;
+  --duration-sidebar: 220ms;
+}
+
+.dark,
+[data-theme="dark"] {
+  --bg-page: #0F172A;
+  --bg-surface: #1E293B;
+  --bg-surface-secondary: #162032;
+  --bg-surface-elevated: #263449;
+
+  --text-primary: #F8FAFC;
+  --text-secondary: #E2E8F0;
+  --text-muted: #94A3B8;
+
+  --border-subtle: #334155;
+  --border-strong: #475569;
+
+  --btn-primary-bg: #2563EB;
+  --btn-primary-hover: #3B82F6;
+  --btn-primary-text: #FFFFFF;
+  --btn-secondary-bg: #1E293B;
+  --btn-secondary-hover: #263449;
+  --btn-secondary-text: #E2E8F0;
+  --btn-secondary-border: #475569;
+
+  --status-success-bg: rgb(16 185 129 / 0.16);
+  --status-success-text: #6EE7B7;
+  --status-warning-bg: rgb(245 158 11 / 0.18);
+  --status-warning-text: #FCD34D;
+  --status-error-bg: rgb(244 63 94 / 0.18);
+  --status-error-text: #FDA4AF;
+  --status-info-bg: rgb(56 189 248 / 0.16);
+  --status-info-text: #7DD3FC;
+
+  --focus-ring: #38BDF8;
+  --shadow-sm: 0 1px 2px 0 rgb(2 6 23 / 0.35);
+  --shadow-md: 0 6px 16px -4px rgb(2 6 23 / 0.45);
+  --shadow-lg: 0 16px 32px -8px rgb(2 6 23 / 0.6);
+}
+
 @layer base {
+  html {
+    font-family: var(--font-body);
+    background-color: var(--bg-page);
+    color: var(--text-primary);
+  }
+
+  body {
+    background-color: var(--bg-page);
+    color: var(--text-primary);
+    -webkit-font-smoothing: antialiased;
+    transition: background-color var(--duration-hover) ease, color var(--duration-hover) ease;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-heading);
+    letter-spacing: -0.015em;
+  }
+
   :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-    outline: 2px solid #0f766e;
+    outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
+    transition: outline-offset 120ms ease;
+  }
+}
+
+/* Lightweight presentation-only motion utilities */
+@keyframes expoFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes expoSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes expoSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes expoShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.expo-fade-in {
+  animation: expoFadeIn var(--duration-entrance) ease-out both;
+}
+
+.expo-slide-up {
+  animation: expoSlideUp var(--duration-entrance) cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.expo-slide-in {
+  animation: expoSlideIn var(--duration-sidebar) cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.expo-hover-lift {
+  transition: transform var(--duration-hover) ease, box-shadow var(--duration-hover) ease, border-color var(--duration-hover) ease;
+}
+
+.expo-hover-lift:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+.expo-subtle-scale {
+  transition: transform var(--duration-hover) ease;
+}
+
+.expo-subtle-scale:hover {
+  transform: scale(1.015);
+}
+
+.expo-skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--bg-surface-secondary) 25%,
+    var(--border-subtle) 50%,
+    var(--bg-surface-secondary) 75%
+  );
+  background-size: 200% 100%;
+  animation: expoShimmer 1.4s ease-in-out infinite;
+  border-radius: var(--radius-sm);
+}
+
+.expo-focus-transition {
+  transition: border-color var(--duration-hover) ease, box-shadow var(--duration-hover) ease, background-color var(--duration-hover) ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .expo-hover-lift:hover,
+  .expo-subtle-scale:hover {
+    transform: none;
   }
 }

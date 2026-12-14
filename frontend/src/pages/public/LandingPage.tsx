@@ -1,6 +1,7 @@
 import { Activity } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
+import { ThemeToggle } from '../../components/ui/ThemeToggle'
 import { api } from '../../services/api'
 
 export default function LandingPage() {
@@ -23,20 +24,23 @@ export default function LandingPage() {
   }, [])
 
   return (
-    <main className="grid min-h-dvh place-items-center bg-slate-950 px-6 py-16 text-slate-100">
-      <section className="w-full max-w-2xl border-l-2 border-teal-400 bg-slate-900 p-8 sm:p-12">
-        <h1 className="text-5xl font-semibold tracking-tight sm:text-7xl">ExpoSync</h1>
-        <p className="mt-5 max-w-lg text-lg leading-relaxed text-slate-300">
+    <main className="grid min-h-dvh place-items-center bg-[var(--bg-page)] px-4 py-12 text-[var(--text-primary)] sm:px-6 sm:py-16">
+      <section className="expo-slide-up w-full max-w-2xl rounded-2xl border border-[var(--border-subtle)] border-l-4 border-l-[#2563EB] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-md)] sm:p-12">
+        <div className="flex items-start justify-between gap-3">
+          <h1 className="text-4xl font-semibold tracking-tight sm:text-7xl">ExpoSync</h1>
+          <ThemeToggle />
+        </div>
+        <p className="mt-5 max-w-lg text-lg leading-relaxed text-[var(--text-secondary)]">
           A Digital Platform for Industry–Academia Collaboration and Practical Industrial Exposure.
         </p>
-        <p role="status" className="mt-8 flex items-center gap-2 text-sm text-teal-200">
+        <p role="status" className="mt-8 flex items-center gap-2 text-sm text-[#2563EB] dark:text-[#38BDF8]">
           <Activity size={18} aria-hidden="true" />
           {message}
         </p>
-        <nav aria-label="Account" className="mt-8 flex flex-wrap gap-5">
-          <Link to="/login" className="rounded bg-teal-300 px-4 py-2 font-semibold text-slate-950">Sign in</Link>
-          <Link to="/register" className="rounded border border-slate-500 px-4 py-2">Create an account</Link>
-          <Link to="/verify-certificate" className="rounded border border-slate-600 px-4 py-2 text-slate-200 hover:border-teal-300 hover:text-white">
+        <nav aria-label="Account" className="mt-8 flex flex-wrap gap-4">
+          <Link to="/login" className="rounded-lg bg-[var(--btn-primary-bg)] px-4 py-2 font-semibold text-[var(--btn-primary-text)] hover:bg-[var(--btn-primary-hover)] expo-focus-transition">Sign in</Link>
+          <Link to="/register" className="rounded-lg border border-[var(--border-strong)] bg-[var(--btn-secondary-bg)] px-4 py-2 font-medium text-[var(--btn-secondary-text)] hover:bg-[var(--btn-secondary-hover)] expo-focus-transition">Create an account</Link>
+          <Link to="/verify-certificate" className="rounded-lg border border-[var(--border-subtle)] px-4 py-2 text-[var(--text-secondary)] hover:border-[#2563EB] hover:text-[var(--text-primary)] expo-focus-transition">
             Verify certificate
           </Link>
         </nav>

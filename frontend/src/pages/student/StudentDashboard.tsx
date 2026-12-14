@@ -8,6 +8,7 @@ import {
 import { Link, NavLink, Navigate, useLocation, useNavigate } from 'react-router'
 import NotificationBell from '../../components/notifications/NotificationBell'
 import { RouteLoadGuard } from '../../components/RouteLoadGuard'
+import { ThemeToggle } from '../../components/ui/ThemeToggle'
 
 const StudentAssessmentPanel = lazy(() => import('../../components/assessments/StudentAssessmentPanel'))
 const StudentAttendancePanel = lazy(() => import('../../components/attendance/StudentAttendancePanel'))
@@ -888,7 +889,7 @@ function StudentDashboardContent({ account }: { account: AuthAccount }) {
   const headerAccountName = overviewData?.fullName ?? `Student #${account.id}`
 
   return (
-    <div className="min-h-dvh bg-slate-50 text-slate-900 lg:flex">
+    <div className="min-h-dvh bg-[var(--bg-page)] text-[var(--text-primary)] lg:flex">
       <a
         href="#student-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:bg-white focus:p-3"
@@ -943,7 +944,7 @@ function StudentDashboardContent({ account }: { account: AuthAccount }) {
       </aside>
 
       <div className="min-w-0 flex-1">
-        <header className="flex min-h-16 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 sm:px-8">
+        <header className="flex min-h-16 items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 sm:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
@@ -969,6 +970,7 @@ function StudentDashboardContent({ account }: { account: AuthAccount }) {
           </div>
 
           <div className="flex items-center gap-2">
+            <ThemeToggle compact />
             <NotificationBell notificationsPath={`${root}/notifications`} />
             <details
               className="relative"

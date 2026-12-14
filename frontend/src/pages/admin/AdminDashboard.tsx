@@ -6,6 +6,7 @@ import {
 } from 'lucide-react'
 import NotificationBell from '../../components/notifications/NotificationBell'
 import { RouteLoadGuard } from '../../components/RouteLoadGuard'
+import { ThemeToggle } from '../../components/ui/ThemeToggle'
 import { homePortal } from '../../context/authSession'
 import { useAuth } from '../../context/useAuth'
 import { GoogleConnection } from '../../layouts/PortalShell'
@@ -181,7 +182,7 @@ export default function AdminDashboard() {
     default: content = <OverviewPanel />
   }
 
-  return <div className="min-h-dvh bg-slate-50 text-slate-900 lg:flex">
+  return <div className="min-h-dvh bg-[var(--bg-page)] text-[var(--text-primary)] lg:flex">
     <a href="#admin-content" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-white focus:p-3">Skip to content</a>
     <aside id="admin-sidebar" className={`${mobileOpen ? 'block' : 'hidden'} bg-slate-950 text-white lg:sticky lg:top-0 lg:block lg:h-dvh lg:shrink-0 lg:overflow-y-auto ${collapsed ? 'lg:w-20' : 'lg:w-64'}`}>
       <div className="flex h-20 items-center justify-between px-5">
@@ -200,7 +201,7 @@ export default function AdminDashboard() {
       </nav>
     </aside>
     <div className="min-w-0 flex-1">
-      <header className="flex min-h-16 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 sm:px-8">
+      <header className="flex min-h-16 items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 sm:px-8">
         <div className="flex items-center gap-3">
           <button type="button" className="rounded-lg p-2 text-slate-700 hover:bg-slate-100 lg:hidden" aria-label="Open navigation"
             aria-controls="admin-sidebar" aria-expanded={mobileOpen} onClick={() => setMobileOpen(!mobileOpen)}><Menu size={20} /></button>
@@ -210,6 +211,7 @@ export default function AdminDashboard() {
           <span className="text-sm font-semibold text-slate-700">Platform Admin</span>
         </div>
         <div className="flex items-center gap-2">
+          <ThemeToggle compact />
           <NotificationBell notificationsPath={root + '/notifications'} />
           <details
             className="relative"
