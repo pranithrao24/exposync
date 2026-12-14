@@ -411,7 +411,7 @@ public class BookingService implements BookingOperations {
                 participantIds = List.of(approvedStudentId);
             }
         }
-        validateEligibleCollegeStudents(scope, participantIds);
+        validateEligibleCollegeStudents(scope, department.departmentId(), participantIds);
 
         boolean submitImmediately = request.submitImmediately() == null || request.submitImmediately();
         SessionTarget session = loadBookableSession(request.sessionId(), submitImmediately);
@@ -495,6 +495,10 @@ public class BookingService implements BookingOperations {
         if (booking.status() != BookingStatus.DRAFT) {
             throw new ResponseStatusException(CONFLICT, "Only DRAFT bookings can be submitted.");
         }
+        List<Long> draftParticipants = jdbc.sql("""
+                SELECT student_user_id FROM booking_participants WHERE booking_id = ? ORDER BY id
+                """).param(bookingId).query(Long.class).list();
+        validateEligibleCollegeStudents(scope, booking.departmentId(), draftParticipants);
         SessionTarget session = loadBookableSession(booking.sessionId(), true);
         validateSessionOpenForBooking(session, booking.participantCount());
 
@@ -535,7 +539,7 @@ public class BookingService implements BookingOperations {
             throw new ResponseStatusException(CONFLICT, "Participants cannot be changed for this booking status.");
         }
         List<Long> participantIds = sanitizeParticipantIds(selectedStudentIds, booking.participantCount());
-        validateEligibleCollegeStudents(scope, participantIds);
+        validateEligibleCollegeStudents(scope, booking.departmentId(), participantIds);
 
         jdbc.sql("DELETE FROM booking_participants WHERE booking_id = ?").param(bookingId).update();
         insertParticipants(bookingId, booking.sessionId(), scope.collegeId(),
@@ -806,7 +810,8 @@ public class BookingService implements BookingOperations {
         return List.copyOf(unique);
     }
 
-    private void validateEligibleCollegeStudents(CollegeScope scope, List<Long> studentIds) {
+    private void validateEligibleCollegeStudents(
+            CollegeScope scope, Long bookingDepartmentId, List<Long> studentIds) {
         for (Long studentId : studentIds) {
             Long deptId = jdbc.sql("""
                     SELECT COALESCE(prof.department_id, 0)
@@ -824,6 +829,10 @@ public class BookingService implements BookingOperations {
             if (scope.departmentId() != null && !scope.departmentId().equals(deptId)) {
                 throw new ResponseStatusException(FORBIDDEN,
                         "Faculty coordinators may only select students assigned to their department.");
+            }
+            if (bookingDepartmentId != null && !bookingDepartmentId.equals(deptId)) {
+                throw new ResponseStatusException(BAD_REQUEST,
+                        "Selected participant #" + studentId + " is not assigned to the selected department.");
             }
         }
     }
