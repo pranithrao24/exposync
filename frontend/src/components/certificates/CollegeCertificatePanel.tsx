@@ -58,7 +58,7 @@ function PendingNotice({ message }: { message: string }) {
   return (
     <div
       role="status"
-      className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
+      className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-[var(--status-warning-bg)] p-4 text-sm text-[var(--status-warning-text)]"
     >
       <ShieldAlert size={18} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
       <p>{message}</p>
@@ -231,7 +231,7 @@ export default function CollegeCertificatePanel({ collegeAdmin }: { collegeAdmin
         </button>
       </div>
 
-      <div role="status" className="rounded-xl border border-slate-200 bg-slate-100 p-4 text-sm text-slate-800">
+      <div role="status" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)] p-4 text-sm text-[var(--text-primary)]">
         College Administrators and Faculty Coordinators have read-only monitoring access. Certificates can only be issued or revoked by authorized Industry Administrators.
       </div>
 
@@ -239,7 +239,7 @@ export default function CollegeCertificatePanel({ collegeAdmin }: { collegeAdmin
 
       {resource.failed ? (
         <div role="alert" className={panel + ' flex flex-wrap items-center justify-between gap-4 p-6'}>
-          <span className="text-sm text-rose-700">Failed to load college certificate monitoring data.</span>
+          <span className="text-sm text-[var(--status-error-text)]">Failed to load college certificate monitoring data.</span>
           <button type="button" className={secondary + ' inline-flex items-center gap-2'} onClick={resource.retry}>
             <RefreshCw size={15} aria-hidden="true" />
             Retry
@@ -251,20 +251,20 @@ export default function CollegeCertificatePanel({ collegeAdmin }: { collegeAdmin
             {resource.data?.summary.status === 'available' && (
               <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <div className={panel + ' p-4'}>
-                  <dt className="text-xs font-medium text-slate-500">Verified exposures</dt>
-                  <dd className="mt-1 text-2xl font-bold text-slate-900">{resource.data.summary.data.verifiedExposuresCount}</dd>
+                  <dt className="text-xs font-medium text-[var(--text-muted)]">Verified exposures</dt>
+                  <dd className="mt-1 text-2xl font-bold text-[var(--text-primary)]">{resource.data.summary.data.verifiedExposuresCount}</dd>
                 </div>
                 <div className={panel + ' p-4'}>
-                  <dt className="text-xs font-medium text-slate-500">Unique students</dt>
-                  <dd className="mt-1 text-2xl font-bold text-slate-900">{resource.data.summary.data.uniqueStudentsCount}</dd>
+                  <dt className="text-xs font-medium text-[var(--text-muted)]">Unique students</dt>
+                  <dd className="mt-1 text-2xl font-bold text-[var(--text-primary)]">{resource.data.summary.data.uniqueStudentsCount}</dd>
                 </div>
                 <div className={panel + ' p-4'}>
-                  <dt className="text-xs font-medium text-slate-500">Valid certificates</dt>
+                  <dt className="text-xs font-medium text-[var(--text-muted)]">Valid certificates</dt>
                   <dd className="mt-1 text-2xl font-bold text-emerald-700">{resource.data.summary.data.issuedValidCertificatesCount}</dd>
                 </div>
                 <div className={panel + ' p-4'}>
-                  <dt className="text-xs font-medium text-slate-500">Revoked certificates</dt>
-                  <dd className="mt-1 text-2xl font-bold text-rose-700">{resource.data.summary.data.revokedCertificatesCount}</dd>
+                  <dt className="text-xs font-medium text-[var(--text-muted)]">Revoked certificates</dt>
+                  <dd className="mt-1 text-2xl font-bold text-[var(--status-error-text)]">{resource.data.summary.data.revokedCertificatesCount}</dd>
                 </div>
               </dl>
             )}
@@ -277,12 +277,12 @@ export default function CollegeCertificatePanel({ collegeAdmin }: { collegeAdmin
               <section className={panel + ' space-y-5 p-6'}>
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div>
-                    <h2 className="text-lg font-semibold text-slate-900">College student certificate monitoring</h2>
-                    <p className="mt-1 text-sm text-slate-600">
+                    <h2 className="text-lg font-semibold text-[var(--text-primary)]">College student certificate monitoring</h2>
+                    <p className="mt-1 text-sm text-[var(--text-muted)]">
                       Review certificates earned by students across college departments and partner industries.
                     </p>
                   </div>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-surface-secondary)] px-3 py-1 text-xs font-semibold text-[var(--text-secondary)]">
                     <Award size={14} aria-hidden="true" />
                     {certResult?.status === 'available'
                       ? `${certResult.data.totalElements} records`
@@ -355,12 +355,12 @@ export default function CollegeCertificatePanel({ collegeAdmin }: { collegeAdmin
                         ? certResult.data.items.map(item => (
                           <tr key={item.id}>
                             <td>
-                              <p className="font-semibold text-slate-900">{item.studentName}</p>
-                              <p className="text-xs text-slate-500">{item.departmentName ?? '—'}</p>
+                              <p className="font-semibold text-[var(--text-primary)]">{item.studentName}</p>
+                              <p className="text-xs text-[var(--text-muted)]">{item.departmentName ?? '—'}</p>
                             </td>
                             <td>
-                              <p className="font-medium text-slate-900">{item.opportunityTitle}</p>
-                              <p className="text-xs text-slate-500">{exposureTypeLabel(item.exposureType)}</p>
+                              <p className="font-medium text-[var(--text-primary)]">{item.opportunityTitle}</p>
+                              <p className="text-xs text-[var(--text-muted)]">{exposureTypeLabel(item.exposureType)}</p>
                             </td>
                             <td>{item.industryName}</td>
                             <td className="font-mono text-xs">{item.serialNumber}</td>
@@ -400,7 +400,7 @@ export default function CollegeCertificatePanel({ collegeAdmin }: { collegeAdmin
                     />
                   </>
                 ) : (
-                  <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-sm text-slate-600">
+                  <div className="rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface-secondary)] p-8 text-center text-sm text-[var(--text-muted)]">
                     Student certificate monitoring records will populate once Developer 1 implements college certificate endpoints.
                   </div>
                 )}
@@ -410,8 +410,8 @@ export default function CollegeCertificatePanel({ collegeAdmin }: { collegeAdmin
             {subTab === 'exposures' && (
               <section className={panel + ' space-y-5 p-6'}>
                 <div>
-                  <h2 className="text-lg font-semibold text-slate-900">Verified credential exposures</h2>
-                  <p className="mt-1 text-sm text-slate-600">
+                  <h2 className="text-lg font-semibold text-[var(--text-primary)]">Verified credential exposures</h2>
+                  <p className="mt-1 text-sm text-[var(--text-muted)]">
                     Students who completed verified attendance, college-approved assessments, and credential eligibility checks.
                   </p>
                 </div>
@@ -431,15 +431,15 @@ export default function CollegeCertificatePanel({ collegeAdmin }: { collegeAdmin
                         ? resource.data.exposures.data.exposures.items.map(entry => (
                           <tr key={entry.bookingParticipantId}>
                             <td>
-                              <p className="font-semibold text-slate-900">{entry.studentName}</p>
-                              <p className="text-xs text-slate-500">
+                              <p className="font-semibold text-[var(--text-primary)]">{entry.studentName}</p>
+                              <p className="text-xs text-[var(--text-muted)]">
                                 {entry.departmentName ?? '—'}
                                 {entry.rollNumber ? ` · ${entry.rollNumber}` : ''}
                               </p>
                             </td>
                             <td>
-                              <p className="font-medium text-slate-900">{entry.opportunityTitle}</p>
-                              <p className="text-xs text-slate-500">
+                              <p className="font-medium text-[var(--text-primary)]">{entry.opportunityTitle}</p>
+                              <p className="text-xs text-[var(--text-muted)]">
                                 {entry.industryName} · {exposureTypeLabel(entry.exposureType)}
                               </p>
                             </td>

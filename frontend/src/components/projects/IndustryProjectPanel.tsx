@@ -88,7 +88,7 @@ function UnavailableNotice({ message }: { message: string }) {
   return (
     <div
       role="status"
-      className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
+      className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-[var(--status-warning-bg)] p-4 text-sm text-[var(--status-warning-text)]"
     >
       <ShieldAlert size={18} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
       <p>{message}</p>
@@ -447,7 +447,7 @@ function ProjectDetailView({
           {canManageProjects && mutable && (
             <button
               type="button"
-              className="inline-flex items-center gap-2 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-800 hover:bg-rose-100 disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-lg border border-rose-300 bg-[var(--status-error-bg)] px-3 py-2 text-sm font-semibold text-[var(--status-error-text)] hover:bg-rose-100 disabled:opacity-60"
               disabled={apiUnavailable || busyKey !== null}
               onClick={() =>
                 setLifecycleAction({
@@ -484,8 +484,8 @@ function ProjectDetailView({
           role={notice.tone === 'error' ? 'alert' : 'status'}
           className={`rounded-xl border p-4 text-sm ${
             notice.tone === 'error'
-              ? 'border-rose-200 bg-rose-50 text-rose-900'
-              : 'border-emerald-200 bg-emerald-50 text-emerald-900'
+              ? 'border-rose-500/40 bg-[var(--status-error-bg)] text-[var(--status-error-text)]'
+              : 'border-emerald-500/40 bg-[var(--status-success-bg)] text-[var(--status-success-text)]'
           }`}
         >
           {notice.text}
@@ -495,63 +495,63 @@ function ProjectDetailView({
       <section className={panel + ' p-6'}>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold tracking-wider text-teal-800 uppercase">
+            <p className="text-xs font-semibold tracking-wider text-[var(--accent-primary)] uppercase">
               {exposureTypeLabel(project.exposureType)} · {humanize(project.mode)}
               {project.teamName ? ` · ${project.teamName}` : ''}
             </p>
-            <h2 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">{project.title}</h2>
-            <p className="mt-1 text-sm text-slate-600">
+            <h2 className="mt-1 text-2xl font-bold tracking-tight text-[var(--text-primary)]">{project.title}</h2>
+            <p className="mt-1 text-sm text-[var(--text-muted)]">
               {project.opportunityTitle ? `Opportunity: ${project.opportunityTitle}` : 'Independent Industry Project'}
             </p>
           </div>
-          <div className="text-right text-sm text-slate-600">
+          <div className="text-right text-sm text-[var(--text-muted)]">
             <p>
-              Capacity: <strong className="text-slate-900">{project.enrolledCount}/{project.capacity}</strong>
+              Capacity: <strong className="text-[var(--text-primary)]">{project.enrolledCount}/{project.capacity}</strong>
             </p>
             <p className="mt-1">
-              Progress: <strong className="text-slate-900">{project.progressPercent}%</strong>
+              Progress: <strong className="text-[var(--text-primary)]">{project.progressPercent}%</strong>
             </p>
           </div>
         </div>
 
-        <p className="mt-4 text-sm leading-6 text-slate-700">{project.description}</p>
+        <p className="mt-4 text-sm leading-6 text-[var(--text-secondary)]">{project.description}</p>
 
-        <dl className="mt-5 grid gap-4 border-t border-slate-100 pt-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+        <dl className="mt-5 grid gap-4 border-t border-[var(--border-subtle)] pt-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <dt className="text-slate-500">Timeline</dt>
-            <dd className="mt-0.5 font-medium text-slate-900">{project.startDate} to {project.deadline}</dd>
+            <dt className="text-[var(--text-muted)]">Timeline</dt>
+            <dd className="mt-0.5 font-medium text-[var(--text-primary)]">{project.startDate} to {project.deadline}</dd>
           </div>
           <div>
-            <dt className="text-slate-500">Assigned Mentor</dt>
-            <dd className="mt-0.5 font-medium text-slate-900">{project.mentorName ?? 'Not assigned'}</dd>
+            <dt className="text-[var(--text-muted)]">Assigned Mentor</dt>
+            <dd className="mt-0.5 font-medium text-[var(--text-primary)]">{project.mentorName ?? 'Not assigned'}</dd>
           </div>
           <div>
-            <dt className="text-slate-500">Participants</dt>
-            <dd className="mt-0.5 font-medium text-slate-900">{project.participants.length} active</dd>
+            <dt className="text-[var(--text-muted)]">Participants</dt>
+            <dd className="mt-0.5 font-medium text-[var(--text-primary)]">{project.participants.length} active</dd>
           </div>
           <div>
-            <dt className="text-slate-500">Last Updated</dt>
-            <dd className="mt-0.5 font-medium text-slate-900">{dateTime(project.updatedAt)}</dd>
+            <dt className="text-[var(--text-muted)]">Last Updated</dt>
+            <dd className="mt-0.5 font-medium text-[var(--text-primary)]">{dateTime(project.updatedAt)}</dd>
           </div>
         </dl>
 
-        <div className="mt-5 grid gap-4 border-t border-slate-100 pt-4 text-sm md:grid-cols-2">
+        <div className="mt-5 grid gap-4 border-t border-[var(--border-subtle)] pt-4 text-sm md:grid-cols-2">
           <div>
-            <h3 className="font-semibold text-slate-900">Objectives</h3>
-            <p className="mt-1 whitespace-pre-line text-slate-700">{project.objectives}</p>
+            <h3 className="font-semibold text-[var(--text-primary)]">Objectives</h3>
+            <p className="mt-1 whitespace-pre-line text-[var(--text-secondary)]">{project.objectives}</p>
           </div>
           <div>
-            <h3 className="font-semibold text-slate-900">Requirements & Submission Instructions</h3>
-            <p className="mt-1 text-slate-700">{project.requirements || 'No prerequisites specified.'}</p>
+            <h3 className="font-semibold text-[var(--text-primary)]">Requirements & Submission Instructions</h3>
+            <p className="mt-1 text-[var(--text-secondary)]">{project.requirements || 'No prerequisites specified.'}</p>
             {project.submissionInstructions && (
-              <p className="mt-2 text-slate-600">{project.submissionInstructions}</p>
+              <p className="mt-2 text-[var(--text-muted)]">{project.submissionInstructions}</p>
             )}
           </div>
         </div>
 
         {canManageProjects && mutable && (
-          <form onSubmit={handleAssignMentor} className="mt-5 flex flex-wrap items-end gap-3 border-t border-slate-100 pt-4">
-            <label className="text-sm font-medium text-slate-700">
+          <form onSubmit={handleAssignMentor} className="mt-5 flex flex-wrap items-end gap-3 border-t border-[var(--border-subtle)] pt-4">
+            <label className="text-sm font-medium text-[var(--text-secondary)]">
               Assign or change mentor
               {mentors.length > 0 ? (
                 <select
@@ -586,31 +586,31 @@ function ProjectDetailView({
 
       <div className="grid gap-6 xl:grid-cols-2">
         <section className={panel + ' p-5'}>
-          <h3 className="text-lg font-semibold text-slate-900">
+          <h3 className="text-lg font-semibold text-[var(--text-primary)]">
             Milestones ({project.milestones.length})
           </h3>
           {project.milestones.length === 0 ? (
-            <p className="mt-3 text-sm text-slate-500">No milestones defined for this project.</p>
+            <p className="mt-3 text-sm text-[var(--text-muted)]">No milestones defined for this project.</p>
           ) : (
             <ul className="mt-3 space-y-3">
               {project.milestones.map(m => (
-                <li key={m.id} className="rounded-lg border border-slate-200 p-3 text-sm">
+                <li key={m.id} className="rounded-lg border border-[var(--border-subtle)] p-3 text-sm">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="font-semibold text-slate-900">
+                    <p className="font-semibold text-[var(--text-primary)]">
                       #{m.sequenceNo} {m.title}
                     </p>
                     <Status value={m.status} />
                   </div>
-                  {m.description && <p className="mt-1 text-slate-600">{m.description}</p>}
-                  {m.dueDate && <p className="mt-1 text-xs text-slate-500">Due: {m.dueDate}</p>}
+                  {m.description && <p className="mt-1 text-[var(--text-muted)]">{m.description}</p>}
+                  {m.dueDate && <p className="mt-1 text-xs text-[var(--text-muted)]">Due: {m.dueDate}</p>}
                 </li>
               ))}
             </ul>
           )}
 
           {canManageProjects && mutable && (
-            <form onSubmit={handleAddMilestone} className="mt-4 space-y-3 border-t border-slate-100 pt-4">
-              <h4 className="text-sm font-semibold text-slate-800">Add milestone</h4>
+            <form onSubmit={handleAddMilestone} className="mt-4 space-y-3 border-t border-[var(--border-subtle)] pt-4">
+              <h4 className="text-sm font-semibold text-[var(--text-primary)]">Add milestone</h4>
               <div className="grid gap-3 sm:grid-cols-2">
                 <input
                   className={field}
@@ -639,18 +639,18 @@ function ProjectDetailView({
         </section>
 
         <section className={panel + ' p-5'}>
-          <h3 className="text-lg font-semibold text-slate-900">
+          <h3 className="text-lg font-semibold text-[var(--text-primary)]">
             Participants ({project.participants.length})
           </h3>
           {project.participants.length === 0 ? (
-            <p className="mt-3 text-sm text-slate-500">No active participants enrolled yet.</p>
+            <p className="mt-3 text-sm text-[var(--text-muted)]">No active participants enrolled yet.</p>
           ) : (
             <ul className="mt-3 space-y-3">
               {project.participants.map(p => (
-                <li key={p.userId} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 p-3 text-sm">
+                <li key={p.userId} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] p-3 text-sm">
                   <div>
-                    <p className="font-semibold text-slate-900">{p.name}</p>
-                    <p className="text-xs text-slate-600">
+                    <p className="font-semibold text-[var(--text-primary)]">{p.name}</p>
+                    <p className="text-xs text-[var(--text-muted)]">
                       {p.collegeName}
                       {p.departmentName ? ` · ${p.departmentName}` : ''}
                       {p.rollNumber ? ` · ${p.rollNumber}` : ''}
@@ -660,7 +660,7 @@ function ProjectDetailView({
                   {canManageProjects && activeExecution && (
                     <button
                       type="button"
-                      className="inline-flex items-center gap-1 rounded-lg border border-rose-200 px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+                      className="inline-flex items-center gap-1 rounded-lg border border-rose-500/40 px-2.5 py-1 text-xs font-semibold text-[var(--status-error-text)] hover:bg-[var(--status-error-bg)]"
                       onClick={() =>
                         setLifecycleAction({
                           kind: 'removeParticipant',
@@ -679,8 +679,8 @@ function ProjectDetailView({
           )}
 
           {canManageProjects && activeExecution && (
-            <form onSubmit={handleAssignParticipant} className="mt-4 space-y-3 border-t border-slate-100 pt-4">
-              <h4 className="text-sm font-semibold text-slate-800">Assign participant</h4>
+            <form onSubmit={handleAssignParticipant} className="mt-4 space-y-3 border-t border-[var(--border-subtle)] pt-4">
+              <h4 className="text-sm font-semibold text-[var(--text-primary)]">Assign participant</h4>
               <div className="grid gap-3 sm:grid-cols-3">
                 <input
                   type="number"
@@ -714,22 +714,22 @@ function ProjectDetailView({
       </div>
 
       <section className={panel + ' p-5'}>
-        <h3 className="text-lg font-semibold text-slate-900">
+        <h3 className="text-lg font-semibold text-[var(--text-primary)]">
           Submissions & Mentor Review ({project.submissions.length})
         </h3>
         {project.submissions.length === 0 ? (
-          <p className="mt-3 text-sm text-slate-500">No student deliverable submissions yet.</p>
+          <p className="mt-3 text-sm text-[var(--text-muted)]">No student deliverable submissions yet.</p>
         ) : (
           <div className="mt-4 space-y-4">
             {project.submissions.map(sub => (
-              <div key={sub.id} className="rounded-xl border border-slate-200 p-4 text-sm">
+              <div key={sub.id} className="rounded-xl border border-[var(--border-subtle)] p-4 text-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <p className="font-semibold text-slate-900">
+                    <p className="font-semibold text-[var(--text-primary)]">
                       {sub.submittedByName} · Revision #{sub.revision}
                       {sub.milestoneTitle ? ` · ${sub.milestoneTitle}` : ''}
                     </p>
-                    <p className="text-xs text-slate-500">Submitted {dateTime(sub.submittedAt)}</p>
+                    <p className="text-xs text-[var(--text-muted)]">Submitted {dateTime(sub.submittedAt)}</p>
                   </div>
                   <div className="flex items-center gap-2">
                     <Status value={sub.status} />
@@ -745,35 +745,35 @@ function ProjectDetailView({
                     )}
                   </div>
                 </div>
-                {sub.textContent && <p className="mt-3 whitespace-pre-line text-slate-700">{sub.textContent}</p>}
+                {sub.textContent && <p className="mt-3 whitespace-pre-line text-[var(--text-secondary)]">{sub.textContent}</p>}
                 <div className="mt-2 flex flex-wrap gap-4 text-xs">
                   {sub.repositoryUrl && (
-                    <a href={sub.repositoryUrl} target="_blank" rel="noopener noreferrer" className="text-teal-800 underline">
+                    <a href={sub.repositoryUrl} target="_blank" rel="noopener noreferrer" className="text-[var(--accent-primary)] underline">
                       Repository link
                     </a>
                   )}
                   {sub.demonstrationUrl && (
-                    <a href={sub.demonstrationUrl} target="_blank" rel="noopener noreferrer" className="text-teal-800 underline">
+                    <a href={sub.demonstrationUrl} target="_blank" rel="noopener noreferrer" className="text-[var(--accent-primary)] underline">
                       Demonstration link
                     </a>
                   )}
                 </div>
-                {sub.notes && <p className="mt-2 text-xs text-slate-500">Notes: {sub.notes}</p>}
+                {sub.notes && <p className="mt-2 text-xs text-[var(--text-muted)]">Notes: {sub.notes}</p>}
 
                 {sub.feedback.length > 0 && (
-                  <ul className="mt-3 space-y-2 border-t border-slate-100 pt-3">
+                  <ul className="mt-3 space-y-2 border-t border-[var(--border-subtle)] pt-3">
                     {sub.feedback.map(fb => (
-                      <li key={fb.id} className="rounded-lg bg-slate-50 p-2.5 text-xs">
-                        <span className="font-semibold text-slate-900">{fb.authorName}</span>{' '}
-                        <span className="text-slate-500">({humanize(fb.authorRole)}) · {dateTime(fb.createdAt)}</span>
-                        <p className="mt-1 text-slate-700">{fb.comment}</p>
+                      <li key={fb.id} className="rounded-lg bg-[var(--bg-surface-secondary)] p-2.5 text-xs">
+                        <span className="font-semibold text-[var(--text-primary)]">{fb.authorName}</span>{' '}
+                        <span className="text-[var(--text-muted)]">({humanize(fb.authorRole)}) · {dateTime(fb.createdAt)}</span>
+                        <p className="mt-1 text-[var(--text-secondary)]">{fb.comment}</p>
                       </li>
                     ))}
                   </ul>
                 )}
 
                 {canReviewSubmissions && activeExecution && sub.status !== 'APPROVED' && (
-                  <div className="mt-3 border-t border-slate-100 pt-3">
+                  <div className="mt-3 border-t border-[var(--border-subtle)] pt-3">
                     {activeSubmissionId === sub.id ? (
                       <form onSubmit={e => void handleReviewSubmit(e, sub.id)} className="space-y-3">
                         <div className="flex flex-wrap gap-3">
@@ -915,7 +915,7 @@ export default function IndustryProjectPanel({
   if (failed) {
     return (
       <div className={panel + ' p-6 text-sm'}>
-        <p className="text-rose-700">Unable to load industry project resources.</p>
+        <p className="text-[var(--status-error-text)]">Unable to load industry project resources.</p>
         <button type="button" className={secondary + ' mt-3'} onClick={retry}>
           <RotateCcw size={15} /> Retry
         </button>
@@ -931,30 +931,30 @@ export default function IndustryProjectPanel({
           <ArrowLeft size={16} /> Back to projects
         </button>
         <form onSubmit={handleSaveProject} className={panel + ' space-y-5 p-6'}>
-          <h2 className="text-xl font-bold text-slate-900">
+          <h2 className="text-xl font-bold text-[var(--text-primary)]">
             {isEdit ? 'Edit project' : 'Create live industry project'}
           </h2>
           {saveMessage && (
             <div
               role="alert"
-              className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-900"
+              className="rounded-lg border border-rose-500/40 bg-[var(--status-error-bg)] p-3 text-sm text-[var(--status-error-text)]"
             >
               {saveMessage.text}
             </div>
           )}
 
           <div className="grid gap-4 md:grid-cols-2">
-            <label className="text-sm font-medium text-slate-700">
+            <label className="text-sm font-medium text-[var(--text-secondary)]">
               Project title *
               <input
                 className={field + ' mt-1'}
                 value={form.title}
                 onChange={e => setForm(prev => ({ ...prev, title: e.target.value }))}
               />
-              {formErrors.title && <span className="mt-1 block text-xs text-rose-700">{formErrors.title}</span>}
+              {formErrors.title && <span className="mt-1 block text-xs text-[var(--status-error-text)]">{formErrors.title}</span>}
             </label>
 
-            <label className="text-sm font-medium text-slate-700">
+            <label className="text-sm font-medium text-[var(--text-secondary)]">
               Exposure type *
               <select
                 className={field + ' mt-1'}
@@ -967,7 +967,7 @@ export default function IndustryProjectPanel({
               </select>
             </label>
 
-            <label className="text-sm font-medium text-slate-700">
+            <label className="text-sm font-medium text-[var(--text-secondary)]">
               Project mode *
               <select
                 className={field + ' mt-1'}
@@ -987,17 +987,17 @@ export default function IndustryProjectPanel({
               </select>
             </label>
 
-            <label className="text-sm font-medium text-slate-700">
+            <label className="text-sm font-medium text-[var(--text-secondary)]">
               Team name {form.mode === 'TEAM' ? '*' : '(optional)'}
               <input
                 className={field + ' mt-1'}
                 value={form.teamName}
                 onChange={e => setForm(prev => ({ ...prev, teamName: e.target.value }))}
               />
-              {formErrors.teamName && <span className="mt-1 block text-xs text-rose-700">{formErrors.teamName}</span>}
+              {formErrors.teamName && <span className="mt-1 block text-xs text-[var(--status-error-text)]">{formErrors.teamName}</span>}
             </label>
 
-            <label className="text-sm font-medium text-slate-700">
+            <label className="text-sm font-medium text-[var(--text-secondary)]">
               Linked opportunity ID (optional)
               <input
                 type="number"
@@ -1008,7 +1008,7 @@ export default function IndustryProjectPanel({
               />
             </label>
 
-            <label className="text-sm font-medium text-slate-700">
+            <label className="text-sm font-medium text-[var(--text-secondary)]">
               Capacity (1–500) *
               <input
                 type="number"
@@ -1018,10 +1018,10 @@ export default function IndustryProjectPanel({
                 value={form.capacity}
                 onChange={e => setForm(prev => ({ ...prev, capacity: e.target.value }))}
               />
-              {formErrors.capacity && <span className="mt-1 block text-xs text-rose-700">{formErrors.capacity}</span>}
+              {formErrors.capacity && <span className="mt-1 block text-xs text-[var(--status-error-text)]">{formErrors.capacity}</span>}
             </label>
 
-            <label className="text-sm font-medium text-slate-700">
+            <label className="text-sm font-medium text-[var(--text-secondary)]">
               Start date *
               <input
                 type="date"
@@ -1029,10 +1029,10 @@ export default function IndustryProjectPanel({
                 value={form.startDate}
                 onChange={e => setForm(prev => ({ ...prev, startDate: e.target.value }))}
               />
-              {formErrors.startDate && <span className="mt-1 block text-xs text-rose-700">{formErrors.startDate}</span>}
+              {formErrors.startDate && <span className="mt-1 block text-xs text-[var(--status-error-text)]">{formErrors.startDate}</span>}
             </label>
 
-            <label className="text-sm font-medium text-slate-700">
+            <label className="text-sm font-medium text-[var(--text-secondary)]">
               Deadline *
               <input
                 type="date"
@@ -1040,11 +1040,11 @@ export default function IndustryProjectPanel({
                 value={form.deadline}
                 onChange={e => setForm(prev => ({ ...prev, deadline: e.target.value }))}
               />
-              {formErrors.deadline && <span className="mt-1 block text-xs text-rose-700">{formErrors.deadline}</span>}
+              {formErrors.deadline && <span className="mt-1 block text-xs text-[var(--status-error-text)]">{formErrors.deadline}</span>}
             </label>
 
             {mentors.length > 0 && (
-              <label className="text-sm font-medium text-slate-700">
+              <label className="text-sm font-medium text-[var(--text-secondary)]">
                 Assigned mentor (optional)
                 <select
                   className={field + ' mt-1'}
@@ -1062,7 +1062,7 @@ export default function IndustryProjectPanel({
             )}
           </div>
 
-          <label className="block text-sm font-medium text-slate-700">
+          <label className="block text-sm font-medium text-[var(--text-secondary)]">
             Description *
             <textarea
               rows={3}
@@ -1070,10 +1070,10 @@ export default function IndustryProjectPanel({
               value={form.description}
               onChange={e => setForm(prev => ({ ...prev, description: e.target.value }))}
             />
-            {formErrors.description && <span className="mt-1 block text-xs text-rose-700">{formErrors.description}</span>}
+            {formErrors.description && <span className="mt-1 block text-xs text-[var(--status-error-text)]">{formErrors.description}</span>}
           </label>
 
-          <label className="block text-sm font-medium text-slate-700">
+          <label className="block text-sm font-medium text-[var(--text-secondary)]">
             Objectives *
             <textarea
               rows={3}
@@ -1081,11 +1081,11 @@ export default function IndustryProjectPanel({
               value={form.objectives}
               onChange={e => setForm(prev => ({ ...prev, objectives: e.target.value }))}
             />
-            {formErrors.objectives && <span className="mt-1 block text-xs text-rose-700">{formErrors.objectives}</span>}
+            {formErrors.objectives && <span className="mt-1 block text-xs text-[var(--status-error-text)]">{formErrors.objectives}</span>}
           </label>
 
           <div className="grid gap-4 md:grid-cols-2">
-            <label className="text-sm font-medium text-slate-700">
+            <label className="text-sm font-medium text-[var(--text-secondary)]">
               Requirements (optional)
               <textarea
                 rows={2}
@@ -1094,7 +1094,7 @@ export default function IndustryProjectPanel({
                 onChange={e => setForm(prev => ({ ...prev, requirements: e.target.value }))}
               />
             </label>
-            <label className="text-sm font-medium text-slate-700">
+            <label className="text-sm font-medium text-[var(--text-secondary)]">
               Submission instructions (optional)
               <textarea
                 rows={2}
@@ -1107,9 +1107,9 @@ export default function IndustryProjectPanel({
 
           {!isEdit && (
             <>
-              <div className="space-y-3 rounded-xl border border-slate-200 p-4">
+              <div className="space-y-3 rounded-xl border border-[var(--border-subtle)] p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-semibold text-slate-900">Structured milestones (optional)</h3>
+                  <h3 className="text-sm font-semibold text-[var(--text-primary)]">Structured milestones (optional)</h3>
                   <button
                     type="button"
                     className={secondary}
@@ -1127,10 +1127,10 @@ export default function IndustryProjectPanel({
                   </button>
                 </div>
                 {formErrors.milestones && (
-                  <p className="text-xs text-rose-700">{formErrors.milestones}</p>
+                  <p className="text-xs text-[var(--status-error-text)]">{formErrors.milestones}</p>
                 )}
                 {form.milestones.map((m, index) => (
-                  <div key={index} className="grid gap-2 rounded-lg bg-slate-50 p-3 sm:grid-cols-4">
+                  <div key={index} className="grid gap-2 rounded-lg bg-[var(--bg-surface-secondary)] p-3 sm:grid-cols-4">
                     <input
                       className={field}
                       placeholder="Title"
@@ -1186,7 +1186,7 @@ export default function IndustryProjectPanel({
                 ))}
               </div>
 
-              <label className="flex items-center gap-2 text-sm font-medium text-slate-800">
+              <label className="flex items-center gap-2 text-sm font-medium text-[var(--text-primary)]">
                 <input
                   type="checkbox"
                   checked={form.publish}
@@ -1232,8 +1232,8 @@ export default function IndustryProjectPanel({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-slate-900">Industry projects</h2>
-          <p className="text-sm text-slate-600">
+          <h2 className="text-xl font-bold text-[var(--text-primary)]">Industry projects</h2>
+          <p className="text-sm text-[var(--text-muted)]">
             Create projects, manage milestones and participants, review deliverables, and finalize completion.
           </p>
         </div>
@@ -1271,8 +1271,8 @@ export default function IndustryProjectPanel({
               {pageData.items.map(project => (
                 <tr key={project.id}>
                   <td>
-                    <p className="font-semibold text-slate-900">{project.title}</p>
-                    <p className="text-xs text-slate-500">{exposureTypeLabel(project.exposureType)}</p>
+                    <p className="font-semibold text-[var(--text-primary)]">{project.title}</p>
+                    <p className="text-xs text-[var(--text-muted)]">{exposureTypeLabel(project.exposureType)}</p>
                   </td>
                   <td>{humanize(project.mode)}</td>
                   <td>{project.mentorName ?? 'Unassigned'}</td>

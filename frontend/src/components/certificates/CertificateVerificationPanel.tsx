@@ -171,14 +171,14 @@ export default function CertificateVerificationPanel({
     <section className={panel + ' p-6'} aria-labelledby="certificate-verification-heading">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="max-w-2xl">
-          <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-wide text-teal-700 uppercase">
+          <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-wide text-[var(--accent-primary)] uppercase">
             <Award size={15} aria-hidden="true" />
             Certificate Authenticity Check
           </div>
-          <h2 id="certificate-verification-heading" className="mt-1 text-lg font-semibold text-slate-900">
+          <h2 id="certificate-verification-heading" className="mt-1 text-lg font-semibold text-[var(--text-primary)]">
             Verify an ExpoSync certificate
           </h2>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-[var(--text-muted)]">
             Enter a certificate public serial number or scan a backend-issued verification QR code. Verification results are confirmed exclusively by the ExpoSync backend.
           </p>
         </div>
@@ -206,7 +206,7 @@ export default function CertificateVerificationPanel({
       </div>
 
       {scannerOpen && (
-        <div className="mt-4 space-y-2 rounded-xl border border-slate-200 bg-slate-950 p-4 text-white">
+        <div className="mt-4 space-y-2 rounded-xl border border-[var(--border-subtle)] bg-slate-950 p-4 text-white">
           <div className="flex items-center justify-between text-xs text-slate-300">
             <span>Camera scanner active (reads reference only; backend confirmation still required)</span>
             <QrCode size={15} aria-hidden="true" />
@@ -221,14 +221,14 @@ export default function CertificateVerificationPanel({
       )}
 
       {cameraMessage && (
-        <p role="status" className="mt-3 text-xs text-slate-600">
+        <p role="status" className="mt-3 text-xs text-[var(--text-muted)]">
           {cameraMessage}
         </p>
       )}
 
       <form noValidate onSubmit={event => void handleSubmit(event)} className="mt-5 space-y-4">
         <label className="block">
-          <span className="mb-1 block text-sm font-medium text-slate-800">
+          <span className="mb-1 block text-sm font-medium text-[var(--text-secondary)]">
             Certificate serial number or verification token
           </span>
           <div className="flex flex-col gap-3 sm:flex-row">
@@ -250,7 +250,7 @@ export default function CertificateVerificationPanel({
             </button>
           </div>
           {(touched || showErrors) && inputError && (
-            <span className="mt-1 block text-xs font-medium text-rose-700">{inputError}</span>
+            <span className="mt-1 block text-xs font-medium text-[var(--status-error-text)] dark:text-rose-400">{inputError}</span>
           )}
         </label>
       </form>
@@ -258,14 +258,14 @@ export default function CertificateVerificationPanel({
       {unavailableReason && (
         <div
           role="status"
-          className="mt-5 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
+          className="mt-5 flex items-start gap-3 rounded-xl border border-amber-500/40 bg-[var(--status-warning-bg)] p-4 text-sm text-[var(--status-warning-text)]"
         >
           <ShieldAlert size={18} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
           <div className="space-y-1">
             <p className="font-semibold">Backend verification API pending</p>
             <p>{unavailableReason}</p>
             {!embedded && (
-              <p className="text-xs text-amber-800">
+              <p className="text-xs text-[var(--status-warning-text)]">
                 Public verification lookup has not been enabled by the backend service yet.
               </p>
             )}
@@ -274,7 +274,7 @@ export default function CertificateVerificationPanel({
       )}
 
       {errorMessage && (
-        <div role="alert" className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">
+        <div role="alert" className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/40 bg-[var(--status-error-bg)] p-4 text-sm text-[var(--status-error-text)]">
           <span>{errorMessage}</span>
           <button
             type="button"
@@ -292,10 +292,10 @@ export default function CertificateVerificationPanel({
           role="status"
           className={`mt-5 rounded-xl border p-4 text-sm ${
             result.outcome === 'VALID'
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-950'
+              ? 'border-emerald-500/40 bg-[var(--status-success-bg)] text-[var(--status-success-text)]'
               : result.outcome === 'REVOKED'
-                ? 'border-rose-200 bg-rose-50 text-rose-950'
-                : 'border-amber-200 bg-amber-50 text-amber-950'
+                ? 'border-rose-500/40 bg-[var(--status-error-bg)] text-[var(--status-error-text)]'
+                : 'border-amber-500/40 bg-[var(--status-warning-bg)] text-[var(--status-warning-text)]'
           }`}
         >
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -303,7 +303,7 @@ export default function CertificateVerificationPanel({
               {result.outcome === 'VALID' ? (
                 <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-emerald-700" aria-hidden="true" />
               ) : (
-                <XCircle size={18} className="mt-0.5 shrink-0 text-rose-700" aria-hidden="true" />
+                <XCircle size={18} className="mt-0.5 shrink-0 text-[var(--status-error-text)]" aria-hidden="true" />
               )}
               <div>
                 <p className="font-semibold">

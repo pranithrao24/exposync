@@ -1,6 +1,8 @@
 import { ArrowLeft } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router'
 import CertificateVerificationPanel from '../../components/certificates/CertificateVerificationPanel'
+import { ThemeToggle } from '../../components/ui/ThemeToggle'
+import { button, secondary } from '../admin/AdminComponents'
 
 export default function CertificateVerificationPage() {
   const [searchParams] = useSearchParams()
@@ -12,28 +14,29 @@ export default function CertificateVerificationPage() {
     ''
 
   return (
-    <main className="min-h-dvh bg-slate-50 px-4 py-10 text-slate-900 sm:px-8">
+    <main className="min-h-dvh bg-[var(--bg-page)] px-4 py-10 text-[var(--text-primary)] sm:px-8">
       <div className="mx-auto max-w-4xl space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border-subtle)] pb-4">
           <div>
-            <Link to="/" className="text-xl font-bold tracking-tight text-slate-950">
+            <Link to="/" className="text-xl font-bold tracking-tight text-[var(--text-primary)]">
               ExpoSync
             </Link>
-            <p className="mt-1 text-sm text-slate-600">
+            <p className="mt-1 text-sm text-[var(--text-muted)]">
               Public Certificate Authenticity Verification
             </p>
           </div>
-          <div className="flex flex-wrap gap-3 text-sm">
+          <div className="flex flex-wrap items-center gap-3 text-sm">
+            <ThemeToggle compact />
             <Link
               to="/"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 font-medium text-slate-700 hover:bg-slate-50"
+              className={secondary}
             >
               <ArrowLeft size={15} aria-hidden="true" />
               Back to ExpoSync
             </Link>
             <Link
               to="/login"
-              className="rounded-lg bg-slate-900 px-3 py-2 font-medium text-white hover:bg-slate-800"
+              className={button}
             >
               Sign in
             </Link>

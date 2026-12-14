@@ -1,13 +1,27 @@
 import { lazy, useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import {
-  ArrowUpRight, Award, BadgeCheck, Bell, Briefcase, CalendarCheck, ChevronDown, ChevronRight,
+  Award, BadgeCheck, Bell, Briefcase, CalendarCheck, ChevronDown, ChevronRight,
   ClipboardCheck, FolderKanban, GraduationCap, LayoutDashboard, LogOut, Menu, MessageSquare,
-  PanelLeftClose, QrCode, Settings, ShieldAlert, Star, User, X,
+  PanelLeftClose, QrCode, Settings, ShieldAlert, ShieldCheck, Star, User, X,
 } from 'lucide-react'
 import { Link, NavLink, Navigate, useLocation, useNavigate } from 'react-router'
 import NotificationBell from '../../components/notifications/NotificationBell'
 import { RouteLoadGuard } from '../../components/RouteLoadGuard'
+import {
+  MobileDrawerBackdrop,
+  PortalWelcomeBanner,
+} from '../../components/ui/DashboardChrome'
+import {
+  floatingSidebarClass,
+  sidebarLogoClass,
+  sidebarNavItemClass,
+  topBarAvatarClass,
+  topBarClass,
+  useMobileDrawerEscape,
+} from '../../components/ui/dashboardChromeStyles'
+import { MetricCard } from '../../components/ui/MetricCard'
+import { ThemeToggle } from '../../components/ui/ThemeToggle'
 
 const StudentAssessmentPanel = lazy(() => import('../../components/assessments/StudentAssessmentPanel'))
 const StudentAttendancePanel = lazy(() => import('../../components/attendance/StudentAttendancePanel'))
@@ -124,7 +138,7 @@ function useStudentDashboardData(organizationId: number | null) {
 
 function PendingApiNotice({ message }: { message: string }) {
   return (
-    <div role="status" className="mb-5 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+    <div role="status" className="mb-5 flex items-start gap-3 rounded-xl border border-amber-500/40 bg-[var(--status-warning-bg)] p-4 text-sm text-[var(--status-warning-text)]">
       <ShieldAlert size={18} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
       <p>{message}</p>
     </div>
@@ -152,6 +166,7 @@ function OverviewPanel({
       helper: overview ? 'Confirmed & requested' : 'Pending booking API',
       icon: CalendarCheck,
       to: 'bookings',
+      accent: 'gold' as const,
     },
     {
       title: 'Completed exposures',
@@ -161,6 +176,7 @@ function OverviewPanel({
       helper: overview ? 'Verified attendance' : 'Pending exposure API',
       icon: GraduationCap,
       to: 'passport',
+      accent: 'emerald' as const,
     },
     {
       title: 'Certificates earned',
@@ -170,6 +186,7 @@ function OverviewPanel({
       helper: overview ? 'Issued credentials' : 'Pending certificates API',
       icon: Award,
       to: 'certificates',
+      accent: 'amber' as const,
     },
     {
       title: 'Active projects',
@@ -179,6 +196,7 @@ function OverviewPanel({
       helper: overview ? 'Current industry work' : 'Pending projects API',
       icon: FolderKanban,
       to: 'projects',
+      accent: 'violet' as const,
     },
   ]
 
@@ -186,64 +204,78 @@ function OverviewPanel({
     <Loading result={result}>
       {result.data && (
         <div className="space-y-6">
-          <section className={panel + ' flex flex-wrap items-start justify-between gap-4 p-6'}>
-            <div className="min-w-0">
-              <h2 className="text-xl font-semibold text-slate-900">
-                {overview?.fullName ? `Welcome back, ${overview.fullName}` : `Welcome back, Student #${account.id}`}
-              </h2>
-              <p className="mt-1 text-sm text-slate-600">
-                {collegeLabel
-                  ? `Enrolled college: ${collegeLabel}.`
-                  : 'Authenticated student portal session.'}{' '}
-                Track upcoming industrial exposure sessions, attendance, projects and verified credentials here.
-              </p>
-            </div>
-            <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm">
-              <p className="text-xs font-medium text-slate-500">Student verification status</p>
-              <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                {overview?.verificationStatus
-                  ? <Status value={overview.verificationStatus} />
-                  : <span className="inline-block rounded-full bg-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700">
-                    Unavailable (session active)
-                  </span>}
+          <PortalWelcomeBanner
+            eyebrow={overview?.fullName ? `Welcome back, ${overview.fullName}` : `Welcome back, Student #${account.id}`}
+            heading="Your professional journey starts here."
+            description={`${
+              collegeLabel ? `Enrolled college: ${collegeLabel}. ` : 'Authenticated student portal session. '
+            }Track upcoming industrial exposure sessions, attendance, projects, and verified credentials here.`}
+            rightSlot={
+              <div className="rounded-xl border border-[#55462B] bg-[#171717]/90 px-4 py-3 text-sm backdrop-blur-sm">
+                <p className="text-xs font-medium text-[#D4C5AA]">Student verification status</p>
+                <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                  {overview?.verificationStatus
+                    ? <Status value={overview.verificationStatus} />
+                    : <span className="inline-block rounded-full border border-[#55462B] bg-[#242424] px-2.5 py-1 text-xs font-semibold text-[#FAF7F0]">
+                      Unavailable (session active)
+                    </span>}
+                </div>
+                {!overview?.verificationStatus && (
+                  <p className="mt-1.5 max-w-xs text-xs text-[#B9AD98]">
+                    Detailed verification metadata is awaiting the Student Profile API.
+                  </p>
+                )}
               </div>
-              {!overview?.verificationStatus && (
-                <p className="mt-1.5 max-w-xs text-xs text-slate-600">
-                  Detailed verification metadata is awaiting the Student Profile API.
-                </p>
-              )}
-            </div>
-          </section>
+            }
+          />
 
           {result.data.overview.status === 'unavailable' && (
             <PendingApiNotice message={result.data.overview.reason} />
           )}
 
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {metrics.map(item => (
-              <Link
+            {metrics.map((item, idx) => (
+              <MetricCard
                 key={item.title}
+                index={idx}
+                label={item.title}
+                value={item.value}
+                hint={item.helper}
+                icon={item.icon}
+                accent={item.accent}
                 to={`${root}/${item.to}`}
-                className={panel + ' group block p-5 transition-colors hover:border-teal-500'}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="rounded-lg bg-teal-50 p-2.5 text-teal-800">
-                    <item.icon size={19} aria-hidden="true" />
-                  </span>
-                  <ArrowUpRight size={17} className="text-slate-400 group-hover:text-teal-800" aria-hidden="true" />
-                </div>
-                <p className="mt-4 text-sm font-medium text-slate-600">{item.title}</p>
-                <p className="mt-1 text-3xl font-bold tabular-nums text-slate-900">{item.value}</p>
-                <p className="mt-2 text-xs text-slate-500">{item.helper}</p>
-              </Link>
+              />
             ))}
           </div>
+
+          <section className="expo-bg-midnight relative overflow-hidden rounded-2xl border border-[#B68B35]/60 p-5 text-[#FAF7F0] shadow-[var(--shadow-gold)] sm:p-6">
+            <div aria-hidden="true" className="expo-bg-aurora pointer-events-none absolute inset-0" />
+            <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-start gap-4">
+                <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[#B68B35] to-[#E8C779] text-[#080808] shadow-sm">
+                  <ShieldCheck size={24} aria-hidden="true" />
+                </span>
+                <div>
+                  <p className="text-xs font-bold tracking-[0.14em] text-[#E8C779] uppercase">
+                    Verified Credential Portfolio
+                  </p>
+                  <h3 className="mt-1 text-lg font-bold text-[#FAF7F0]">Digital Exposure Passport</h3>
+                  <p className="mt-1 max-w-2xl text-sm text-[#D4C5AA]">
+                    Inspect your verified exposures, endorsed skills, official certificates, PDF export, and privacy-controlled share links.
+                  </p>
+                </div>
+              </div>
+              <Link to={`${root}/passport`} className="expo-btn-gold rounded-xl px-4 py-2.5 text-sm font-bold">
+                Open Passport
+              </Link>
+            </div>
+          </section>
 
           <div className="grid gap-6 xl:grid-cols-2">
             <section className="min-w-0">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-lg font-semibold">Upcoming exposure sessions</h2>
-                <Link className="text-sm font-semibold text-teal-800 hover:underline" to={`${root}/bookings`}>
+                <Link className="text-sm font-semibold text-[var(--accent-primary)] hover:underline" to={`${root}/bookings`}>
                   View bookings
                 </Link>
               </div>
@@ -265,7 +297,7 @@ function OverviewPanel({
             <section className="min-w-0">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-lg font-semibold">Recent activity</h2>
-                <Link className="text-sm font-semibold text-teal-800 hover:underline" to={`${root}/passport`}>
+                <Link className="text-sm font-semibold text-[var(--accent-primary)] hover:underline" to={`${root}/passport`}>
                   Exposure passport
                 </Link>
               </div>
@@ -377,7 +409,7 @@ function ProfileInteractiveForms({
       >
         <div>
           <h2 className="text-lg font-semibold">Emergency contact details</h2>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-[var(--text-muted)]">
             Required before participating in on-site industrial visits, equipment sessions or training programs.
           </p>
         </div>
@@ -386,8 +418,8 @@ function ProfileInteractiveForms({
             role={contactNotice.tone === 'error' ? 'alert' : 'status'}
             className={`rounded-lg border p-3 text-sm ${
               contactNotice.tone === 'error'
-                ? 'border-rose-200 bg-rose-50 text-rose-900'
-                : 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                ? 'border-rose-500/40 bg-[var(--status-error-bg)] text-[var(--status-error-text)]'
+                : 'border-emerald-500/40 bg-[var(--status-success-bg)] text-[var(--status-success-text)]'
             }`}
           >
             {contactNotice.text}
@@ -397,7 +429,7 @@ function ProfileInteractiveForms({
           <label className="block text-sm font-medium">
             Contact name
             <input
-              className={field + ' mt-1 disabled:bg-slate-50 disabled:text-slate-500'}
+              className={field + ' mt-1 disabled:bg-[var(--bg-surface-secondary)] disabled:text-[var(--text-muted)]'}
               name="contactName"
               maxLength={120}
               value={contactName}
@@ -406,13 +438,13 @@ function ProfileInteractiveForms({
               disabled={profileUnavailable || savingContact}
             />
             {contactErrors.contactName && (
-              <span className="mt-1 block text-xs text-rose-700">{contactErrors.contactName}</span>
+              <span className="mt-1 block text-xs text-[var(--status-error-text)]">{contactErrors.contactName}</span>
             )}
           </label>
           <label className="block text-sm font-medium">
             Relationship
             <input
-              className={field + ' mt-1 disabled:bg-slate-50 disabled:text-slate-500'}
+              className={field + ' mt-1 disabled:bg-[var(--bg-surface-secondary)] disabled:text-[var(--text-muted)]'}
               name="relationship"
               maxLength={80}
               value={relationship}
@@ -421,13 +453,13 @@ function ProfileInteractiveForms({
               disabled={profileUnavailable || savingContact}
             />
             {contactErrors.relationship && (
-              <span className="mt-1 block text-xs text-rose-700">{contactErrors.relationship}</span>
+              <span className="mt-1 block text-xs text-[var(--status-error-text)]">{contactErrors.relationship}</span>
             )}
           </label>
           <label className="block text-sm font-medium">
             Phone number
             <input
-              className={field + ' mt-1 disabled:bg-slate-50 disabled:text-slate-500'}
+              className={field + ' mt-1 disabled:bg-[var(--bg-surface-secondary)] disabled:text-[var(--text-muted)]'}
               name="phone"
               type="tel"
               maxLength={40}
@@ -437,7 +469,7 @@ function ProfileInteractiveForms({
               disabled={profileUnavailable || savingContact}
             />
             {contactErrors.phone && (
-              <span className="mt-1 block text-xs text-rose-700">{contactErrors.phone}</span>
+              <span className="mt-1 block text-xs text-[var(--status-error-text)]">{contactErrors.phone}</span>
             )}
           </label>
         </div>
@@ -455,13 +487,13 @@ function ProfileInteractiveForms({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold">Safety consent</h2>
-            <p className="mt-1 text-sm text-slate-600">
+            <p className="mt-1 text-sm text-[var(--text-muted)]">
               Acknowledge workplace safety guidelines and institutional exposure policies (Policy {policyVersion}).
             </p>
           </div>
           {profile?.safetyConsent?.accepted
             ? <Status value="VERIFIED" />
-            : <span className="inline-block rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
+            : <span className="inline-block rounded-full bg-[var(--bg-surface-secondary)] px-2.5 py-1 text-xs font-semibold text-[var(--text-secondary)]">
               {profile?.safetyConsent ? 'Withdrawn' : 'Not accepted'}
             </span>}
         </div>
@@ -470,18 +502,18 @@ function ProfileInteractiveForms({
             role={consentNotice.tone === 'error' ? 'alert' : 'status'}
             className={`rounded-lg border p-3 text-sm ${
               consentNotice.tone === 'error'
-                ? 'border-rose-200 bg-rose-50 text-rose-900'
-                : 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                ? 'border-rose-500/40 bg-[var(--status-error-bg)] text-[var(--status-error-text)]'
+                : 'border-emerald-500/40 bg-[var(--status-success-bg)] text-[var(--status-success-text)]'
             }`}
           >
             {consentNotice.text}
           </div>
         )}
-        <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
+        <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)] p-4 text-sm text-[var(--text-secondary)]">
           Participants must follow host industry safety rules, supervisor instructions and personal protective
           requirements during industrial exposure activities.
           {profile?.safetyConsent?.acceptedAt && (
-            <p className="mt-2 text-xs text-slate-600">
+            <p className="mt-2 text-xs text-[var(--text-muted)]">
               Accepted at (UTC): <strong>{profile.safetyConsent.acceptedAt}</strong>
             </p>
           )}
@@ -494,7 +526,7 @@ function ProfileInteractiveForms({
             onChange={e => setConsentAccepted(e.target.checked)}
             disabled={profileUnavailable || savingConsent}
           />
-          <span className="text-slate-800">
+          <span className="text-[var(--text-primary)]">
             I have read and agree to the ExpoSync industrial exposure safety guidelines ({policyVersion}).
           </span>
         </label>
@@ -553,13 +585,13 @@ function ProfilePanel({
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 className="text-lg font-semibold">Academic & identity profile</h2>
-                <p className="mt-1 text-sm text-slate-600">
+                <p className="mt-1 text-sm text-[var(--text-muted)]">
                   Your institution affiliation and verified academic details are managed with your college.
                 </p>
               </div>
               {profile?.verificationStatus
                 ? <Status value={profile.verificationStatus} />
-                : <span className="inline-block rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
+                : <span className="inline-block rounded-full bg-[var(--bg-surface-secondary)] px-2.5 py-1 text-xs font-semibold text-[var(--text-secondary)]">
                   Verification details unavailable
                 </span>}
             </div>
@@ -568,7 +600,7 @@ function ProfilePanel({
               <label className="block text-sm font-medium">
                 Full name
                 <input
-                  className={field + ' mt-1 bg-slate-50 text-slate-600'}
+                  className={field + ' mt-1 bg-[var(--bg-surface-secondary)] text-[var(--text-muted)]'}
                   value={profile?.fullName ?? ''}
                   placeholder="Unavailable — pending Student Profile API"
                   readOnly
@@ -578,7 +610,7 @@ function ProfilePanel({
               <label className="block text-sm font-medium">
                 Email address
                 <input
-                  className={field + ' mt-1 bg-slate-50 text-slate-600'}
+                  className={field + ' mt-1 bg-[var(--bg-surface-secondary)] text-[var(--text-muted)]'}
                   type="email"
                   value={profile?.email ?? ''}
                   placeholder="Unavailable — pending Student Profile API"
@@ -589,7 +621,7 @@ function ProfilePanel({
               <label className="block text-sm font-medium">
                 College
                 <input
-                  className={field + ' mt-1 bg-slate-50 text-slate-900'}
+                  className={field + ' mt-1 bg-[var(--bg-surface-secondary)] text-[var(--text-primary)]'}
                   value={collegeValue}
                   readOnly
                   aria-readonly="true"
@@ -598,7 +630,7 @@ function ProfilePanel({
               <label className="block text-sm font-medium">
                 Department
                 <input
-                  className={field + ' mt-1 bg-slate-50 text-slate-600'}
+                  className={field + ' mt-1 bg-[var(--bg-surface-secondary)] text-[var(--text-muted)]'}
                   value={profile?.departmentName ?? ''}
                   placeholder="Unavailable — pending Student Profile API"
                   readOnly
@@ -608,7 +640,7 @@ function ProfilePanel({
               <label className="block text-sm font-medium sm:col-span-2">
                 Roll number
                 <input
-                  className={field + ' mt-1 bg-slate-50 text-slate-600'}
+                  className={field + ' mt-1 bg-[var(--bg-surface-secondary)] text-[var(--text-muted)]'}
                   value={profile?.rollNumber ?? ''}
                   placeholder="Unavailable — pending Student Profile API"
                   readOnly
@@ -655,19 +687,19 @@ function AccountSettingsPanel({
         <h2 className="text-lg font-semibold">Student account</h2>
         <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
           <div>
-            <dt className="text-slate-500">Account ID</dt>
+            <dt className="text-[var(--text-muted)]">Account ID</dt>
             <dd className="mt-1 font-medium">#{account.id}</dd>
           </div>
           <div>
-            <dt className="text-slate-500">College</dt>
+            <dt className="text-[var(--text-muted)]">College</dt>
             <dd className="mt-1 font-medium">{collegeDisplay}</dd>
           </div>
           <div>
-            <dt className="text-slate-500">Roles</dt>
+            <dt className="text-[var(--text-muted)]">Roles</dt>
             <dd className="mt-1 font-medium">{account.roles.map(humanize).join(', ')}</dd>
           </div>
           <div>
-            <dt className="text-slate-500">Password sign-in</dt>
+            <dt className="text-[var(--text-muted)]">Password sign-in</dt>
             <dd className="mt-1 font-medium">{account.passwordAvailable ? 'Enabled' : 'Google sign-in only'}</dd>
           </div>
         </dl>
@@ -688,6 +720,7 @@ function StudentDashboardContent({ account }: { account: AuthAccount }) {
   const navigate = useNavigate()
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
+  useMobileDrawerEscape(mobileOpen, () => setMobileOpen(false))
   const [logoutError, setLogoutError] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
   const [participationSelection, setParticipationSelection] = useState<{
@@ -741,7 +774,7 @@ function StudentDashboardContent({ account }: { account: AuthAccount }) {
     case 'bookings':
       content = (
         <div className="space-y-6">
-          <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-4" role="tablist" aria-label="Requests and bookings sections">
+          <div className="flex flex-wrap gap-2 border-b border-[var(--border-subtle)] pb-4" role="tablist" aria-label="Requests and bookings sections">
             <button
               type="button"
               role="tab"
@@ -888,39 +921,37 @@ function StudentDashboardContent({ account }: { account: AuthAccount }) {
   const headerAccountName = overviewData?.fullName ?? `Student #${account.id}`
 
   return (
-    <div className="min-h-dvh bg-slate-50 text-slate-900 lg:flex">
+    <div className="min-h-dvh bg-[var(--bg-page)] text-[var(--text-primary)] lg:flex">
       <a
         href="#student-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:bg-white focus:p-3"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:bg-[var(--bg-surface)] focus:p-3"
       >
         Skip to content
       </a>
-      <aside
-        id="student-sidebar"
-        className={`${mobileOpen ? 'block' : 'hidden'} bg-slate-950 text-white lg:sticky lg:top-0 lg:block lg:h-dvh lg:shrink-0 lg:overflow-y-auto ${collapsed ? 'lg:w-20' : 'lg:w-64'}`}
-      >
-        <div className="flex h-20 items-center justify-between px-5">
+      <MobileDrawerBackdrop open={mobileOpen} onClose={() => setMobileOpen(false)} />
+      <aside id="student-sidebar" className={floatingSidebarClass(mobileOpen, collapsed)}>
+        <div className="flex h-20 items-center justify-between border-b border-[#55462B]/40 px-5">
           <Link
             to={root}
             aria-label="ExpoSync student dashboard"
             onClick={() => setMobileOpen(false)}
             className="flex items-center gap-3"
           >
-            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-teal-400 text-slate-950">
+            <span className={sidebarLogoClass}>
               <GraduationCap size={20} aria-hidden="true" />
             </span>
             <span className={`text-lg font-bold tracking-tight ${collapsed ? 'lg:hidden' : ''}`}>ExpoSync</span>
           </Link>
           <button
             type="button"
-            className="rounded p-2 hover:bg-white/10 lg:hidden"
+            className="rounded p-2 text-[#D4C5AA] hover:bg-[#B68B35]/15 lg:hidden"
             aria-label="Close navigation"
             onClick={() => setMobileOpen(false)}
           >
             <X size={20} />
           </button>
         </div>
-        <nav aria-label="Student portal" className="space-y-1 px-3 pb-5">
+        <nav aria-label="Student portal" className="space-y-1 px-3 py-4">
           {sections.map(item => (
             <NavLink
               key={item.key}
@@ -929,11 +960,7 @@ function StudentDashboardContent({ account }: { account: AuthAccount }) {
               aria-label={item.title}
               title={collapsed ? item.title : undefined}
               onClick={() => setMobileOpen(false)}
-              className={({ isActive }) =>
-                `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium ${
-                  isActive ? 'bg-teal-400/15 text-teal-200' : 'text-slate-300 hover:bg-white/10 hover:text-white'
-                } ${collapsed ? 'lg:justify-center' : ''}`
-              }
+              className={({ isActive }) => sidebarNavItemClass(isActive, collapsed)}
             >
               <item.icon size={19} className="shrink-0" aria-hidden="true" />
               <span className={collapsed ? 'lg:hidden' : ''}>{item.title}</span>
@@ -943,11 +970,11 @@ function StudentDashboardContent({ account }: { account: AuthAccount }) {
       </aside>
 
       <div className="min-w-0 flex-1">
-        <header className="flex min-h-16 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 sm:px-8">
-          <div className="flex min-w-0 items-center gap-3">
+        <header className={topBarClass}>
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <button
               type="button"
-              className="rounded-lg p-2 text-slate-700 hover:bg-slate-100 lg:hidden"
+              className="shrink-0 rounded-lg p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-surface-secondary)] lg:hidden"
               aria-label="Open navigation"
               aria-controls="student-sidebar"
               aria-expanded={mobileOpen}
@@ -957,7 +984,7 @@ function StudentDashboardContent({ account }: { account: AuthAccount }) {
             </button>
             <button
               type="button"
-              className="hidden rounded-lg p-2 text-slate-700 hover:bg-slate-100 lg:block"
+              className="hidden shrink-0 rounded-lg p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-surface-secondary)] lg:block"
               aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
               aria-controls="student-sidebar"
               aria-expanded={!collapsed}
@@ -965,34 +992,38 @@ function StudentDashboardContent({ account }: { account: AuthAccount }) {
             >
               <PanelLeftClose size={20} />
             </button>
-            <span className="truncate text-sm font-semibold text-slate-700">{headerInstitution}</span>
+            <span className="truncate text-sm font-semibold text-[var(--text-secondary)]">{headerInstitution}</span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <ThemeToggle compact />
             <NotificationBell notificationsPath={`${root}/notifications`} />
             <details
               className="relative"
               onKeyDown={event => {
-                if (event.key === 'Escape') event.currentTarget.removeAttribute('open')
+                if (event.key === 'Escape') {
+                  event.currentTarget.removeAttribute('open')
+                  event.currentTarget.querySelector('summary')?.focus()
+                }
               }}
             >
-            <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-2 py-1 text-sm font-semibold hover:bg-slate-100">
-              <span className="grid size-8 place-items-center rounded-full bg-teal-100 text-xs text-teal-900">ST</span>
+            <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-2 py-1 text-sm font-semibold hover:bg-[var(--bg-surface-secondary)]">
+              <span className={topBarAvatarClass}>ST</span>
               <span className="hidden max-w-40 truncate sm:inline">{headerAccountName}</span>
               <ChevronDown size={15} aria-hidden="true" />
             </summary>
-            <div className={panel + ' absolute right-0 z-10 mt-2 w-48 p-1'}>
+            <div className={panel + ' expo-modal-in absolute right-0 z-30 mt-2 w-48 border-[var(--border-gold)]/45 p-1 shadow-[var(--shadow-lg)]'}>
               <Link
                 to={`${root}/profile`}
                 onClick={event => event.currentTarget.closest('details')?.removeAttribute('open')}
-                className="block rounded px-3 py-2 text-sm hover:bg-slate-50"
+                className="block rounded px-3 py-2 text-sm text-[var(--text-primary)] hover:bg-[var(--bg-surface-secondary)]"
               >
                 My profile
               </Link>
               <Link
                 to={`${root}/settings`}
                 onClick={event => event.currentTarget.closest('details')?.removeAttribute('open')}
-                className="block rounded px-3 py-2 text-sm hover:bg-slate-50"
+                className="block rounded px-3 py-2 text-sm text-[var(--text-primary)] hover:bg-[var(--bg-surface-secondary)]"
               >
                 Account settings
               </Link>
@@ -1000,7 +1031,7 @@ function StudentDashboardContent({ account }: { account: AuthAccount }) {
                 type="button"
                 onClick={() => void signOut()}
                 disabled={signingOut}
-                className="flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm hover:bg-slate-50"
+                className="flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm text-[var(--text-primary)] hover:bg-[var(--bg-surface-secondary)]"
               >
                 <LogOut size={15} aria-hidden="true" />
                 {signingOut ? 'Signing out…' : 'Sign out'}
@@ -1011,10 +1042,10 @@ function StudentDashboardContent({ account }: { account: AuthAccount }) {
         </header>
 
         <main id="student-content" className="mx-auto w-full max-w-[94rem] px-4 py-7 sm:px-8">
-          <nav aria-label="Breadcrumb" className="mb-3 flex items-center gap-2 text-sm text-slate-500">
+          <nav aria-label="Breadcrumb" className="mb-3 flex items-center gap-2 text-sm text-[var(--text-muted)]">
             <Link to={root} className="hover:underline">Student portal</Link>
             <ChevronRight size={14} aria-hidden="true" />
-            <span aria-current="page" className="font-medium text-slate-800">{section.title}</span>
+            <span aria-current="page" className="font-medium text-[var(--text-primary)]">{section.title}</span>
           </nav>
           <h1 className="mb-6 text-3xl font-bold tracking-tight">{section.title}</h1>
           {logoutError && (

@@ -68,7 +68,7 @@ function PendingNotice({ message }: { message: string }) {
   return (
     <div
       role="status"
-      className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
+      className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-[var(--status-warning-bg)] p-4 text-sm text-[var(--status-warning-text)]"
     >
       <ShieldAlert size={18} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
       <p>{message}</p>
@@ -319,17 +319,17 @@ function CreateCollegeBookingForm({
             <h3 className="text-lg font-semibold">Selected opportunity & host industry</h3>
             {selectedOpportunity ? (
               <div className="mt-2 space-y-1 text-sm">
-                <p className="font-semibold text-slate-900">{selectedOpportunity.title}</p>
-                <p className="text-slate-600">
+                <p className="font-semibold text-[var(--text-primary)]">{selectedOpportunity.title}</p>
+                <p className="text-[var(--text-muted)]">
                   {selectedOpportunity.industryName ?? `Industry #${selectedOpportunity.industryId}`} ·{' '}
                   {exposureTypeLabel(selectedOpportunity.exposureType)}
                 </p>
-                <p className="text-xs text-slate-600">
+                <p className="text-xs text-[var(--text-muted)]">
                   Pricing: {pricingType === 'FREE' ? 'Free' : `${currency} ${perParticipantFee.toLocaleString()} per participant`}
                 </p>
               </div>
             ) : (
-              <p className="mt-2 text-sm text-slate-600">
+              <p className="mt-2 text-sm text-[var(--text-muted)]">
                 No opportunity selected yet. Browse Opportunities to pick a published program and scheduled session.
               </p>
             )}
@@ -375,12 +375,12 @@ function CreateCollegeBookingForm({
               })}
             </select>
             {activeSession && (
-              <span className="mt-1 block text-xs text-slate-600">
+              <span className="mt-1 block text-xs text-[var(--text-muted)]">
                 Remaining session capacity: {remainingCapacity} of {activeSession.capacity} seats.
               </span>
             )}
             {visibleError('sessionId') && (
-              <span role="alert" className="mt-1 block text-xs text-rose-800">{visibleError('sessionId')}</span>
+              <span role="alert" className="mt-1 block text-xs text-[var(--status-error-text)]">{visibleError('sessionId')}</span>
             )}
           </label>
 
@@ -410,7 +410,7 @@ function CreateCollegeBookingForm({
                 ))}
               </select>
               {visibleError('departmentId') && (
-                <span role="alert" className="mt-1 block text-xs text-rose-800">{visibleError('departmentId')}</span>
+                <span role="alert" className="mt-1 block text-xs text-[var(--status-error-text)]">{visibleError('departmentId')}</span>
               )}
             </label>
           ) : (
@@ -428,12 +428,12 @@ function CreateCollegeBookingForm({
                 placeholder="e.g. Computer Science"
               />
               {departmentsError && (
-                <span className="mt-1 block text-xs text-slate-600">
+                <span className="mt-1 block text-xs text-[var(--text-muted)]">
                   Departments endpoint unavailable; enter academic program manually.
                 </span>
               )}
               {visibleError('departmentName') && (
-                <span role="alert" className="mt-1 block text-xs text-rose-800">{visibleError('departmentName')}</span>
+                <span role="alert" className="mt-1 block text-xs text-[var(--status-error-text)]">{visibleError('departmentName')}</span>
               )}
             </label>
           )}
@@ -454,16 +454,16 @@ function CreateCollegeBookingForm({
               aria-invalid={Boolean(visibleError('participantCount'))}
             />
             {visibleError('participantCount') && (
-              <span role="alert" className="mt-1 block text-xs text-rose-800">{visibleError('participantCount')}</span>
+              <span role="alert" className="mt-1 block text-xs text-[var(--status-error-text)]">{visibleError('participantCount')}</span>
             )}
           </label>
         </div>
 
-        <section className="rounded-lg border border-slate-200 bg-slate-50 p-4">
+        <section className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)] p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h4 className="text-sm font-semibold text-slate-900">Student selection / nomination</h4>
-              <p className="text-xs text-slate-600">
+              <h4 className="text-sm font-semibold text-[var(--text-primary)]">Student selection / nomination</h4>
+              <p className="text-xs text-[var(--text-muted)]">
                 Verified & approved students loaded from your college directory ({filteredStudents.length} available).
               </p>
             </div>
@@ -479,15 +479,15 @@ function CreateCollegeBookingForm({
           </div>
 
           {studentsError ? (
-            <p className="mt-3 text-xs text-slate-600">
+            <p className="mt-3 text-xs text-[var(--text-muted)]">
               Approved student directory could not be loaded right now. You can still specify total participant count.
             </p>
           ) : filteredStudents.length === 0 ? (
-            <p className="mt-3 text-xs text-slate-600">
+            <p className="mt-3 text-xs text-[var(--text-muted)]">
               No approved students match the current department filter.
             </p>
           ) : (
-            <div className="mt-3 max-h-48 space-y-2 overflow-y-auto rounded border border-slate-200 bg-white p-3">
+            <div className="mt-3 max-h-48 space-y-2 overflow-y-auto rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
               {filteredStudents.map(student => (
                 <label key={student.id} className="flex items-center justify-between gap-3 text-sm">
                   <span className="flex items-center gap-2">
@@ -497,16 +497,16 @@ function CreateCollegeBookingForm({
                       onChange={() => toggleStudent(student.id)}
                       disabled={!canManageBookings || busy}
                     />
-                    <span className="font-medium text-slate-900">{student.name}</span>
-                    <span className="text-xs text-slate-500">{student.rollNumber ?? student.email}</span>
+                    <span className="font-medium text-[var(--text-primary)]">{student.name}</span>
+                    <span className="text-xs text-[var(--text-muted)]">{student.rollNumber ?? student.email}</span>
                   </span>
-                  <span className="text-xs text-slate-500">{student.departmentName ?? 'Unassigned'}</span>
+                  <span className="text-xs text-[var(--text-muted)]">{student.departmentName ?? 'Unassigned'}</span>
                 </label>
               ))}
             </div>
           )}
           {visibleError('selectedStudentIds') && (
-            <p role="alert" className="mt-2 text-xs text-rose-800">{visibleError('selectedStudentIds')}</p>
+            <p role="alert" className="mt-2 text-xs text-[var(--status-error-text)]">{visibleError('selectedStudentIds')}</p>
           )}
         </section>
 
@@ -525,35 +525,35 @@ function CreateCollegeBookingForm({
             placeholder="Faculty escort details, transport timing or equipment prerequisites."
           />
           {visibleError('additionalRequirements') && (
-            <span role="alert" className="mt-1 block text-xs text-rose-800">{visibleError('additionalRequirements')}</span>
+            <span role="alert" className="mt-1 block text-xs text-[var(--status-error-text)]">{visibleError('additionalRequirements')}</span>
           )}
         </label>
 
-        <section className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-          <h4 className="text-sm font-semibold text-slate-900">Booking fee & review summary</h4>
+        <section className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)] p-4">
+          <h4 className="text-sm font-semibold text-[var(--text-primary)]">Booking fee & review summary</h4>
           <dl className="mt-3 grid gap-4 text-sm sm:grid-cols-4">
             <div>
-              <dt className="text-slate-500">Participants</dt>
+              <dt className="text-[var(--text-muted)]">Participants</dt>
               <dd className="mt-1 font-medium">{validCount || '—'}</dd>
             </div>
             <div>
-              <dt className="text-slate-500">Per-participant fee</dt>
+              <dt className="text-[var(--text-muted)]">Per-participant fee</dt>
               <dd className="mt-1 font-medium">
                 {pricingType === 'FREE' ? 'Free' : `${currency} ${perParticipantFee.toLocaleString()}`}
               </dd>
             </div>
             <div>
-              <dt className="text-slate-500">Estimated total</dt>
-              <dd className="mt-1 font-bold text-slate-900">
+              <dt className="text-[var(--text-muted)]">Estimated total</dt>
+              <dd className="mt-1 font-bold text-[var(--text-primary)]">
                 {pricingType === 'FREE' ? 'Free' : `${currency} ${estimatedTotal.toLocaleString()}`}
               </dd>
             </div>
             <div>
-              <dt className="text-slate-500">Selected students</dt>
+              <dt className="text-[var(--text-muted)]">Selected students</dt>
               <dd className="mt-1 font-medium">{values.selectedStudentIds.length}</dd>
             </div>
           </dl>
-          <p className="mt-2 text-xs text-slate-600">
+          <p className="mt-2 text-xs text-[var(--text-muted)]">
             Client-side fee estimate only. Authoritative capacity and total amount are confirmed by the backend upon submission.
           </p>
 
@@ -582,16 +582,16 @@ function CreateCollegeBookingForm({
             <span>I have reviewed the participant count, department assignment and estimated booking fee.</span>
           </label>
           {visibleError('reviewConfirmed') && (
-            <p role="alert" className="mt-1 text-xs text-rose-800">{visibleError('reviewConfirmed')}</p>
+            <p role="alert" className="mt-1 text-xs text-[var(--status-error-text)]">{visibleError('reviewConfirmed')}</p>
           )}
         </section>
 
         {validationNotice && (
-          <p role="status" className={`text-sm ${hasErrors || !selectedOpportunity ? 'text-rose-800' : 'text-teal-800'}`}>
+          <p role="status" className={`text-sm ${hasErrors || !selectedOpportunity ? 'text-[var(--status-error-text)]' : 'text-[var(--accent-primary)]'}`}>
             {validationNotice}
           </p>
         )}
-        {submitError && <p role="alert" className="text-sm text-rose-800">{submitError}</p>}
+        {submitError && <p role="alert" className="text-sm text-[var(--status-error-text)]">{submitError}</p>}
 
         <div className="flex flex-wrap items-center gap-3">
           <button type="submit" className={button} disabled={writeDisabled}>
@@ -774,12 +774,12 @@ export default function CollegeBookingPanel({
           </div>
         </div>
 
-        {notice && <p role="status" className="text-sm font-medium text-teal-800">{notice}</p>}
+        {notice && <p role="status" className="text-sm font-medium text-[var(--accent-primary)]">{notice}</p>}
 
         {rosterEditing && (
           <section className={panel + ' space-y-3 p-5'}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h4 className="text-sm font-semibold text-slate-900">
+              <h4 className="text-sm font-semibold text-[var(--text-primary)]">
                 Update booking participants ({draftRosterIds.length} / {selectedBooking.participantCount} max)
               </h4>
               <button
@@ -791,7 +791,7 @@ export default function CollegeBookingPanel({
                 {rosterBusy ? 'Saving roster…' : 'Save participant roster'}
               </button>
             </div>
-            <div className="max-h-48 space-y-2 overflow-y-auto rounded border border-slate-200 bg-slate-50 p-3">
+            <div className="max-h-48 space-y-2 overflow-y-auto rounded border border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)] p-3">
               {rosterStudents.map(student => (
                 <label key={student.id} className="flex items-center justify-between gap-3 text-sm">
                   <span className="flex items-center gap-2">
@@ -806,10 +806,10 @@ export default function CollegeBookingPanel({
                         )
                       }
                     />
-                    <span className="font-medium text-slate-900">{student.name}</span>
-                    <span className="text-xs text-slate-500">{student.rollNumber ?? student.email}</span>
+                    <span className="font-medium text-[var(--text-primary)]">{student.name}</span>
+                    <span className="text-xs text-[var(--text-muted)]">{student.rollNumber ?? student.email}</span>
                   </span>
-                  <span className="text-xs text-slate-500">{student.departmentName ?? 'Unassigned'}</span>
+                  <span className="text-xs text-[var(--text-muted)]">{student.departmentName ?? 'Unassigned'}</span>
                 </label>
               ))}
             </div>
@@ -879,7 +879,7 @@ export default function CollegeBookingPanel({
         </button>
       </div>
 
-      {notice && <p role="status" className="text-sm font-medium text-teal-800">{notice}</p>}
+      {notice && <p role="status" className="text-sm font-medium text-[var(--accent-primary)]">{notice}</p>}
 
       {tab === 'payments' ? (
         <RouteLoadGuard compact label="Loading payments…">
@@ -976,7 +976,7 @@ export default function CollegeBookingPanel({
                   }
                 >
                   {!!bookings.length && bookings.map(item => (
-                    <tr key={item.id} className="hover:bg-slate-50">
+                    <tr key={item.id} className="hover:bg-[var(--bg-surface-secondary)]">
                       <td className="font-mono text-xs font-semibold">{item.bookingReference}</td>
                       <td className="min-w-44 font-medium">{item.opportunityTitle}</td>
                       <td>{item.industryName ?? `Industry #${item.industryId}`}</td>

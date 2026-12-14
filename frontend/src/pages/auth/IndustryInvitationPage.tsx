@@ -102,7 +102,7 @@ export default function IndustryInvitationPage() {
   return <AuthLayout title="Join an industry team">
     {accepted ? <div className="space-y-4">
       <p role="status">Your industry account is ready. Sign in to open the Industry portal.</p>
-      <Link to="/login" className="inline-block text-teal-800 underline">Go to sign in</Link>
+      <Link to="/login" className="inline-block text-[var(--accent-primary)] underline">Go to sign in</Link>
     </div> : !token ? <p role="alert">This invitation link is missing or has already been opened. Use the complete link from your invitation email.</p>
       : loading ? <p role="status">Checking your session…</p>
         : account ? <div className="space-y-4">
@@ -110,24 +110,24 @@ export default function IndustryInvitationPage() {
           <button className={action} disabled={busy} onClick={() => void acceptSignedIn()}>
             {busy ? 'Accepting…' : 'Accept invitation'}
           </button>
-          <p className="text-sm text-slate-600">If this is not the invited account, sign out and sign in with the right account before accepting.</p>
-          {error && <p role="alert" className="text-sm text-rose-800">{error}</p>}
-          <button className="text-sm text-teal-800 underline" onClick={() => void refreshSession()}>Refresh signed-in account</button>
+          <p className="text-sm text-[var(--text-muted)]">If this is not the invited account, sign out and sign in with the right account before accepting.</p>
+          {error && <p role="alert" className="text-sm text-[var(--status-error-text)]">{error}</p>}
+          <button className="text-sm text-[var(--accent-primary)] underline" onClick={() => void refreshSession()}>Refresh signed-in account</button>
         </div> : mode === 'new' ? <form className="space-y-4" onSubmit={event => void createAccount(event)}>
           <p>Your industry invited you to become a supervisor or mentor. Choose a password to create your ExpoSync account.</p>
           <label className="block">New password
             <input className={field} name="password" type="password" autoComplete="new-password"
               minLength={12} maxLength={72} required disabled={busy} />
-            <span className="mt-1 block text-sm text-slate-600">Use at least 12 characters.</span>
+            <span className="mt-1 block text-sm text-[var(--text-muted)]">Use at least 12 characters.</span>
           </label>
           <label className="block">Confirm password
             <input className={field} name="confirmPassword" type="password" autoComplete="new-password"
               minLength={12} maxLength={72} required disabled={busy} />
           </label>
-          {error && <p role="alert" className="text-sm text-rose-800">{error}</p>}
+          {error && <p role="alert" className="text-sm text-[var(--status-error-text)]">{error}</p>}
           <button className={action} disabled={busy}>{busy ? 'Accepting invitation…' : 'Create account and accept'}</button>
           <p className="text-sm">Already have an ExpoSync account?{' '}
-            <button type="button" className="text-teal-800 underline" onClick={() => { setError(''); setMode('existing') }}>
+            <button type="button" className="text-[var(--accent-primary)] underline" onClick={() => { setError(''); setMode('existing') }}>
               Sign in to accept
             </button>
           </p>
@@ -139,15 +139,15 @@ export default function IndustryInvitationPage() {
           <label className="block">Password
             <input className={field} name="password" type="password" autoComplete="current-password" required disabled={busy} />
           </label>
-          {error && <p role="alert" className="text-sm text-rose-800">{error}</p>}
+          {error && <p role="alert" className="text-sm text-[var(--status-error-text)]">{error}</p>}
           <button className={action} disabled={busy}>{busy ? 'Signing in…' : 'Sign in and accept'}</button>
-          <p className="text-sm text-slate-600">For a Google-only account, sign in through Google in a new tab, then return here and check the session.</p>
-          <Link target="_blank" rel="noreferrer" to="/login" className="inline-block text-sm text-teal-800 underline">
+          <p className="text-sm text-[var(--text-muted)]">For a Google-only account, sign in through Google in a new tab, then return here and check the session.</p>
+          <Link target="_blank" rel="noreferrer" to="/login" className="inline-block text-sm text-[var(--accent-primary)] underline">
             Open sign in in a new tab
           </Link>
-          <button type="button" className="block text-sm text-teal-800 underline" disabled={busy}
+          <button type="button" className="block text-sm text-[var(--accent-primary)] underline" disabled={busy}
             onClick={() => void checkExistingSignIn()}>Check signed-in Google account</button>
-          <button type="button" className="text-sm text-teal-800 underline" onClick={() => { setError(''); setMode('new') }}>
+          <button type="button" className="text-sm text-[var(--accent-primary)] underline" onClick={() => { setError(''); setMode('new') }}>
             Create a new account instead
           </button>
         </form>}

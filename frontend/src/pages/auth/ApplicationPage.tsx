@@ -143,8 +143,8 @@ export default function ApplicationPage() {
 
   return <AuthLayout title="Organization application">
     {loading && <p role="status">Loading application…</p>}
-    {error && <p role="alert" className="mb-4 text-red-700">{error}</p>}
-    {notice && <p role="status" className="mb-4 text-teal-800">{notice}</p>}
+    {error && <p role="alert" className="mb-4 text-[var(--status-error-text)]">{error}</p>}
+    {notice && <p role="status" className="mb-4 text-[var(--accent-primary)]">{notice}</p>}
     {!loading && !details && <>
       <form className="space-y-4" onSubmit={event => void signIn(event)}>
         <label className="block">Email<input className={field} name="email" type="email" autoComplete="username" required /></label>
@@ -153,7 +153,7 @@ export default function ApplicationPage() {
       </form>
       {google.status?.enabled && google.status.browserOrigin === window.location.origin &&
         <button className={action + ' mt-4'} disabled={busy} onClick={() => void googleSignIn()}>Continue with Google</button>}
-      <p className="mt-4"><Link className="text-teal-800 underline" to="/login">Portal sign-in</Link></p>
+      <p className="mt-4"><Link className="text-[var(--accent-primary)] underline" to="/login">Portal sign-in</Link></p>
     </>}
     {details && application && <>
       <p className="mb-4 font-semibold">{details.status === 'REJECTED' ? 'Changes requested' : 'Awaiting Platform Admin review'}</p>
@@ -180,7 +180,7 @@ export default function ApplicationPage() {
           <button className={action}>{details.status === 'REJECTED' ? 'Resubmit for review' : 'Submit replacement evidence'}</button>
         </fieldset>
       </form>
-      <button className="mt-5 text-teal-800 underline" disabled={busy} onClick={() => void signOut()}>Sign out of application</button>
+      <button className="mt-5 text-[var(--accent-primary)] underline" disabled={busy} onClick={() => void signOut()}>Sign out of application</button>
     </>}
   </AuthLayout>
 }

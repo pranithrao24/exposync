@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Check, Copy, Download, Link2, Printer, RefreshCw, ShieldAlert, ShieldCheck, XCircle } from 'lucide-react'
+import { useToast } from '../../context/toastContextValue'
 import { Loading, Status, button, field, panel, secondary } from '../../pages/admin/AdminComponents'
 import { dateTime, humanize } from '../../pages/admin/adminData'
 import {
@@ -82,6 +83,7 @@ export default function StudentPassportPanel({
   onOpenProjects?: () => void
   onOpenAssessments?: () => void
 }) {
+  const { pushToast } = useToast()
   const [filters, setFilters] = useState<PassportFilterParams>(DEFAULT_FILTERS)
   const [revision, setRevision] = useState(0)
   const [actionMessage, setActionMessage] = useState('')
@@ -108,6 +110,7 @@ export default function StudentPassportPanel({
         return
       }
       setActionMessage(`Downloaded ${result.data.fileName}.`)
+      pushToast({ variant: 'success', title: 'Passport PDF download started', message: result.data.fileName })
     } catch (failure) {
       setActionMessage(formatApiError(failure, 'Could not export official passport PDF.'))
     } finally {
@@ -141,6 +144,7 @@ export default function StudentPassportPanel({
       setShareLabel('')
       setShareExpiresAt('')
       setRevision(v => v + 1)
+      pushToast({ variant: 'success', title: 'Share link created', message: 'Copy your one-time link before closing.' })
     } catch (failure) {
       setShareError(formatApiError(failure, 'Unable to create passport share link.'))
     } finally {
@@ -152,6 +156,7 @@ export default function StudentPassportPanel({
     try {
       await navigator.clipboard.writeText(url)
       setCopiedShare(true)
+      pushToast({ variant: 'success', title: 'Share link copied' })
     } catch {
       setActionMessage('Copy failed. Select and copy the link manually.')
     }
@@ -169,6 +174,7 @@ export default function StudentPassportPanel({
       setRevokingId(null)
       setRevokeReason('')
       setActionMessage('Share link revoked immediately.')
+      pushToast({ variant: 'info', title: 'Share link revoked' })
       setRevision(v => v + 1)
     } catch (failure) {
       setActionMessage(formatApiError(failure, 'Unable to revoke share link.'))
@@ -191,6 +197,7 @@ export default function StudentPassportPanel({
             ? 'Public certificate verification lookups will now display your full name.'
             : 'Public certificate verification lookups will mask your name (recommended default).',
         )
+        pushToast({ variant: 'success', title: 'Privacy preference updated' })
       }
     } catch (failure) {
       setActionMessage(formatApiError(failure, 'Could not update public verification privacy preference.'))
@@ -202,7 +209,7 @@ export default function StudentPassportPanel({
   if (resource.failed) {
     return (
       <div role="alert" className={panel + ' flex flex-wrap items-center justify-between gap-4 p-6'}>
-        <span className="text-sm text-rose-700">Failed to load exposure passport. Please try again.</span>
+        <span className="text-sm text-[var(--status-error-text)]">Failed to load exposure passport. Please try again.</span>
         <button type="button" className={secondary + ' inline-flex items-center gap-2'} onClick={resource.retry}>
           <RefreshCw size={15} aria-hidden="true" />
           Retry
@@ -213,7 +220,7 @@ export default function StudentPassportPanel({
 
   if (resource.unavailableReason) {
     return (
-      <div role="status" className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+      <div role="status" className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-[var(--status-warning-bg)] p-4 text-sm text-[var(--status-warning-text)]">
         <ShieldAlert size={18} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
         <p>{resource.unavailableReason}</p>
       </div>
@@ -235,7 +242,7 @@ export default function StudentPassportPanel({
       {!passport.historyApiAvailable && (
         <div
           role="status"
-          className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
+          className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-[var(--status-warning-bg)] p-4 text-sm text-[var(--status-warning-text)]"
         >
           <ShieldAlert size={18} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
           <p>{passportPendingReason()}</p>
@@ -245,9 +252,9 @@ export default function StudentPassportPanel({
       {actionMessage && (
         <div
           role="status"
-          className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-100 p-4 text-sm text-slate-900"
+          className="flex items-start gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)] p-4 text-sm text-[var(--text-primary)]"
         >
-          <ShieldCheck size={18} className="mt-0.5 shrink-0 text-teal-700" aria-hidden="true" />
+          <ShieldCheck size={18} className="mt-0.5 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
           <p>{actionMessage}</p>
         </div>
       )}
@@ -275,8 +282,8 @@ export default function StudentPassportPanel({
 
       <div className="grid gap-6 lg:grid-cols-2">
         <section className={panel + ' space-y-4 p-6'}>
-          <h3 className="text-base font-semibold text-slate-900">Verified skills & competencies</h3>
-          <p className="text-sm text-slate-600">
+          <h3 className="text-base font-semibold text-[var(--text-primary)]">Verified skills & competencies</h3>
+          <p className="text-sm text-[var(--text-muted)]">
             Skills are added strictly from approved assessments, mentor evaluations and issued exposure certificates.
           </p>
           {passport.skills.length > 0 ? (
@@ -284,21 +291,21 @@ export default function StudentPassportPanel({
               {passport.skills.map(skill => (
                 <li
                   key={skill.id}
-                  className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
+                  className="flex items-center justify-between gap-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)] px-3 py-2 text-sm"
                 >
                   <div>
-                    <p className="font-semibold text-slate-900">{skill.name}</p>
-                    <p className="text-xs text-slate-500">
+                    <p className="font-semibold text-[var(--text-primary)]">{skill.name}</p>
+                    <p className="text-xs text-[var(--text-muted)]">
                       Verified by {skill.verifiedByIndustry}
                       {skill.category ? ` · ${skill.category}` : ''}
                     </p>
                   </div>
-                  <span className="text-xs text-slate-500">{skill.verifiedAt ? dateTime(skill.verifiedAt) : '—'}</span>
+                  <span className="text-xs text-[var(--text-muted)]">{skill.verifiedAt ? dateTime(skill.verifiedAt) : '—'}</span>
                 </li>
               ))}
             </ul>
           ) : (
-            <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-sm text-slate-600">
+            <div className="rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface-secondary)] p-6 text-center text-sm text-[var(--text-muted)]">
               No verified skills recorded yet.
             </div>
           )}
@@ -306,17 +313,17 @@ export default function StudentPassportPanel({
 
         <section className={panel + ' space-y-4 p-6'}>
           <div>
-            <h3 className="text-base font-semibold text-slate-900">Verification privacy & personal export</h3>
-            <p className="mt-1 text-sm text-slate-600">
+            <h3 className="text-base font-semibold text-[var(--text-primary)]">Verification privacy & personal export</h3>
+            <p className="mt-1 text-sm text-[var(--text-muted)]">
               Control whether public certificate verification and shared passport links display your full name or masked initials. Emergency contacts, roll numbers, and personal emails are never exposed publicly.
             </p>
           </div>
 
-          <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 space-y-3">
+          <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)] p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <p className="text-sm font-medium text-slate-900">Public name disclosure consent</p>
-                <p className="text-xs text-slate-600">
+                <p className="text-sm font-medium text-[var(--text-primary)]">Public name disclosure consent</p>
+                <p className="text-xs text-[var(--text-muted)]">
                   {passport.publicRecipientNameConsent === null
                     ? 'Preference unavailable while passport API is offline.'
                     : passport.publicRecipientNameConsent
@@ -340,7 +347,7 @@ export default function StudentPassportPanel({
               )}
             </div>
 
-            <div className="flex flex-wrap gap-2 border-t border-slate-200 pt-3">
+            <div className="flex flex-wrap gap-2 border-t border-[var(--border-subtle)] pt-3">
               <button
                 type="button"
                 className={button + ' inline-flex items-center gap-2 text-xs'}
@@ -364,7 +371,7 @@ export default function StudentPassportPanel({
               </button>
             </div>
 
-            <p className="text-xs text-slate-600">
+            <p className="text-xs text-[var(--text-muted)]">
               Disclaimer: Browser printouts are for personal reference only; use the official backend PDF or a revocable share link for verified sharing.
             </p>
           </div>
@@ -373,21 +380,21 @@ export default function StudentPassportPanel({
 
       <section className={panel + ' space-y-4 p-6'}>
         <div>
-          <h3 className="text-base font-semibold text-slate-900">Revocable passport share links</h3>
-          <p className="mt-1 text-sm text-slate-600">
+          <h3 className="text-base font-semibold text-[var(--text-primary)]">Revocable passport share links</h3>
+          <p className="mt-1 text-sm text-[var(--text-muted)]">
             Generate temporary, revocable links for recruiters or academic reviewers. Choose minimal verification or full portfolio scope.
           </p>
         </div>
 
         {!passport.shareApiAvailable ? (
-          <div role="status" className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+          <div role="status" className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-[var(--status-warning-bg)] p-4 text-sm text-[var(--status-warning-text)]">
             <ShieldAlert size={18} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
             <p>Revocable passport sharing is not yet available on the connected backend.</p>
           </div>
         ) : (
           <>
             {createdShare && (
-              <div role="status" className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950">
+              <div role="status" className="space-y-2 rounded-xl border border-emerald-500/40 bg-[var(--status-success-bg)] p-4 text-sm text-[var(--status-success-text)]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="font-semibold">
                     One-time share link created ({humanize(createdShare.visibilityScope)})
@@ -400,11 +407,11 @@ export default function StudentPassportPanel({
                     Dismiss
                   </button>
                 </div>
-                <p className="text-xs text-emerald-900">
+                <p className="text-xs text-[var(--status-success-text)]">
                   Copy this link now. For security, the full token cannot be retrieved again after you leave or dismiss this banner.
                 </p>
                 <div className="flex flex-wrap items-center gap-2">
-                  <code className="max-w-full overflow-x-auto rounded bg-white px-2.5 py-1.5 text-xs text-slate-900">
+                  <code className="max-w-full overflow-x-auto rounded bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs text-[var(--text-primary)]">
                     {createdShare.verificationUrl}
                   </code>
                   <button
@@ -419,8 +426,8 @@ export default function StudentPassportPanel({
               </div>
             )}
 
-            <form onSubmit={e => void handleCreateShare(e)} className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 md:grid-cols-4">
-              <label className="text-xs font-medium text-slate-700">
+            <form onSubmit={e => void handleCreateShare(e)} className="grid gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)] p-4 md:grid-cols-4">
+              <label className="text-xs font-medium text-[var(--text-secondary)]">
                 Visibility scope
                 <select
                   className={field + ' mt-1'}
@@ -431,7 +438,7 @@ export default function StudentPassportPanel({
                   <option value="FULL_PORTFOLIO">Full portfolio (includes scores/grades)</option>
                 </select>
               </label>
-              <label className="text-xs font-medium text-slate-700">
+              <label className="text-xs font-medium text-[var(--text-secondary)]">
                 Label (optional)
                 <input
                   className={field + ' mt-1'}
@@ -441,7 +448,7 @@ export default function StudentPassportPanel({
                   onChange={e => setShareLabel(e.target.value)}
                 />
               </label>
-              <label className="text-xs font-medium text-slate-700">
+              <label className="text-xs font-medium text-[var(--text-secondary)]">
                 Expires at (optional)
                 <input
                   type="datetime-local"
@@ -456,24 +463,24 @@ export default function StudentPassportPanel({
                 </button>
               </div>
               {shareError && (
-                <p role="alert" className="text-xs text-rose-700 md:col-span-4">{shareError}</p>
+                <p role="alert" className="text-xs text-[var(--status-error-text)] md:col-span-4">{shareError}</p>
               )}
             </form>
 
             {passport.shareLinks.length === 0 ? (
-              <p className="text-sm text-slate-500">No share links created yet.</p>
+              <p className="text-sm text-[var(--text-muted)]">No share links created yet.</p>
             ) : (
               <div className="space-y-2">
                 {passport.shareLinks.map(link => (
-                  <div key={link.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 p-3 text-sm">
+                  <div key={link.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--border-subtle)] p-3 text-sm">
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <code className="text-xs font-semibold text-slate-800">{link.maskedToken}</code>
+                        <code className="text-xs font-semibold text-[var(--text-primary)]">{link.maskedToken}</code>
                         <Status value={link.status} />
-                        <span className="text-xs text-slate-500">{humanize(link.visibilityScope)}</span>
-                        {link.label && <span className="text-xs font-medium text-slate-700">· {link.label}</span>}
+                        <span className="text-xs text-[var(--text-muted)]">{humanize(link.visibilityScope)}</span>
+                        {link.label && <span className="text-xs font-medium text-[var(--text-secondary)]">· {link.label}</span>}
                       </div>
-                      <p className="mt-1 text-xs text-slate-500">
+                      <p className="mt-1 text-xs text-[var(--text-muted)]">
                         Views: {link.accessCount}
                         {link.lastAccessedAt ? ` · Last accessed ${dateTime(link.lastAccessedAt)}` : ''}
                         {link.expiresAt ? ` · Expires ${dateTime(link.expiresAt)}` : ' · No expiry'}
@@ -492,7 +499,7 @@ export default function StudentPassportPanel({
                           />
                           <button
                             type="button"
-                            className="rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-800 hover:bg-rose-100"
+                            className="rounded-lg border border-rose-300 bg-[var(--status-error-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--status-error-text)] hover:bg-rose-100"
                             disabled={busyAction}
                             onClick={() => void handleRevokeShare(link.id)}
                           >
@@ -509,7 +516,7 @@ export default function StudentPassportPanel({
                       ) : (
                         <button
                           type="button"
-                          className="inline-flex items-center gap-1 rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+                          className="inline-flex items-center gap-1 rounded-lg border border-rose-500/40 px-2.5 py-1.5 text-xs font-semibold text-[var(--status-error-text)] hover:bg-[var(--status-error-bg)]"
                           onClick={() => setRevokingId(link.id)}
                         >
                           <XCircle size={14} /> Revoke

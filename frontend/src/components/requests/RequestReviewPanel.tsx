@@ -58,7 +58,7 @@ function PendingNotice({ message }: { message: string }) {
   return (
     <div
       role="status"
-      className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
+      className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-[var(--status-warning-bg)] p-4 text-sm text-[var(--status-warning-text)]"
     >
       <ShieldAlert size={18} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
       <p>{message}</p>
@@ -140,7 +140,7 @@ function ReviewActions({
 }) {
   if (!canApprove) {
     return (
-      <p className="text-sm text-slate-600">
+      <p className="text-sm text-[var(--text-muted)]">
         Approval and rejection actions require an authorized reviewer role.
       </p>
     )
@@ -171,7 +171,7 @@ function ReviewActions({
         </button>
       </div>
       {apiUnavailable && (
-        <p className="text-xs text-slate-600">
+        <p className="text-xs text-[var(--text-muted)]">
           Decision actions are currently unavailable.
         </p>
       )}
@@ -227,65 +227,65 @@ export default function RequestReviewPanel({
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-block rounded-full bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-900">
+                <span className="inline-block rounded-full bg-[#B68B35]/15 px-2.5 py-1 text-xs font-semibold text-[var(--accent-primary)]">
                   {exposureTypeLabel(selectedCustom.exposureType)}
                 </span>
                 <Status value={selectedCustom.status} />
               </div>
               <h3 className="mt-3 text-xl font-bold">{selectedCustom.title}</h3>
-              <p className="mt-1 text-sm text-slate-600">
+              <p className="mt-1 text-sm text-[var(--text-muted)]">
                 College: {selectedCustom.collegeName ?? `College #${selectedCustom.collegeId}`} ·{' '}
                 {selectedCustom.departmentName}
               </p>
             </div>
-            <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm">
-              <p className="text-xs text-slate-500">Participants</p>
+            <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)] px-4 py-3 text-sm">
+              <p className="text-xs text-[var(--text-muted)]">Participants</p>
               <p className="mt-1 text-lg font-bold">{selectedCustom.participantCount}</p>
             </div>
           </div>
 
-          <dl className="mt-5 grid gap-4 border-t border-slate-100 pt-4 text-sm sm:grid-cols-3">
+          <dl className="mt-5 grid gap-4 border-t border-[var(--border-subtle)] pt-4 text-sm sm:grid-cols-3">
             <div>
-              <dt className="text-slate-500">Requested by</dt>
+              <dt className="text-[var(--text-muted)]">Requested by</dt>
               <dd className="mt-1 font-medium">{selectedCustom.requestedByName ?? 'College representative'}</dd>
             </div>
             <div>
-              <dt className="text-slate-500">Requested dates</dt>
+              <dt className="text-[var(--text-muted)]">Requested dates</dt>
               <dd className="mt-1 font-medium">
                 {selectedCustom.preferredStartDate} to {selectedCustom.preferredEndDate}
               </dd>
             </div>
             <div>
-              <dt className="text-slate-500">Submitted</dt>
+              <dt className="text-[var(--text-muted)]">Submitted</dt>
               <dd className="mt-1 font-medium">{dateTime(selectedCustom.createdAt)}</dd>
             </div>
           </dl>
 
-          <div className="mt-5 space-y-3 border-t border-slate-100 pt-4 text-sm">
+          <div className="mt-5 space-y-3 border-t border-[var(--border-subtle)] pt-4 text-sm">
             <div>
-              <h4 className="font-semibold text-slate-800">Learning objectives</h4>
-              <p className="mt-1 whitespace-pre-line text-slate-700">{selectedCustom.learningObjectives}</p>
+              <h4 className="font-semibold text-[var(--text-primary)]">Learning objectives</h4>
+              <p className="mt-1 whitespace-pre-line text-[var(--text-secondary)]">{selectedCustom.learningObjectives}</p>
             </div>
             {selectedCustom.specialRequirements && (
               <div>
-                <h4 className="font-semibold text-slate-800">Special requirements</h4>
-                <p className="mt-1 whitespace-pre-line text-slate-700">{selectedCustom.specialRequirements}</p>
+                <h4 className="font-semibold text-[var(--text-primary)]">Special requirements</h4>
+                <p className="mt-1 whitespace-pre-line text-[var(--text-secondary)]">{selectedCustom.specialRequirements}</p>
               </div>
             )}
             {selectedCustom.additionalNotes && (
               <div>
-                <h4 className="font-semibold text-slate-800">Additional notes</h4>
-                <p className="mt-1 whitespace-pre-line text-slate-700">{selectedCustom.additionalNotes}</p>
+                <h4 className="font-semibold text-[var(--text-primary)]">Additional notes</h4>
+                <p className="mt-1 whitespace-pre-line text-[var(--text-secondary)]">{selectedCustom.additionalNotes}</p>
               </div>
             )}
             <div>
-              <h4 className="font-semibold text-slate-800">Reviewer remarks</h4>
-              <p className="mt-1 text-slate-700">{selectedCustom.reviewerRemarks ?? 'No remarks recorded yet.'}</p>
+              <h4 className="font-semibold text-[var(--text-primary)]">Reviewer remarks</h4>
+              <p className="mt-1 text-[var(--text-secondary)]">{selectedCustom.reviewerRemarks ?? 'No remarks recorded yet.'}</p>
             </div>
           </div>
 
           {!decided && (
-            <div className="mt-6 space-y-3 border-t border-slate-100 pt-4">
+            <div className="mt-6 space-y-3 border-t border-[var(--border-subtle)] pt-4">
               {canApprove && selectedCustom.status === 'SUBMITTED' && (
                 <button
                   type="button"
@@ -326,29 +326,29 @@ export default function RequestReviewPanel({
           )}
 
           {selectedCustom.status === 'SCHEDULED' && (
-            <div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950">
+            <div className="mt-5 rounded-xl border border-emerald-500/40 bg-[var(--status-success-bg)] p-4 text-sm text-[var(--status-success-text)]">
               <div className="flex items-center gap-2 font-semibold">
                 <CalendarCheck size={16} /> Exposure Scheduled
               </div>
               <p className="mt-1 font-medium">
                 {formatCustomScheduleSummary(selectedCustom)}
               </p>
-              <p className="mt-1 text-xs text-emerald-900">
+              <p className="mt-1 text-xs text-[var(--status-success-text)]">
                 Scheduling creates or links an industry opportunity and session; college booking is a separate workflow.
               </p>
             </div>
           )}
 
           {canApprove && (selectedCustom.status === 'UNDER_REVIEW' || selectedCustom.status === 'APPROVED') && (
-            <div className="mt-6 space-y-4 border-t border-slate-100 pt-5">
-              <h4 className="text-base font-semibold text-slate-900">Schedule Proposal & Confirmation</h4>
+            <div className="mt-6 space-y-4 border-t border-[var(--border-subtle)] pt-5">
+              <h4 className="text-base font-semibold text-[var(--text-primary)]">Schedule Proposal & Confirmation</h4>
               {scheduleError && (
-                <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-900">
+                <div role="alert" className="rounded-lg border border-rose-500/40 bg-[var(--status-error-bg)] p-3 text-sm text-[var(--status-error-text)]">
                   {scheduleError}
                 </div>
               )}
               {selectedCustom.proposedStartAt && (
-                <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
+                <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)] p-3 text-xs text-[var(--text-secondary)]">
                   Current proposal: {dateTime(selectedCustom.proposedStartAt)} to {dateTime(selectedCustom.proposedEndAt ?? '')} ·{' '}
                   College response: <strong>{selectedCustom.collegeScheduleResponse ?? 'PENDING'}</strong>
                 </div>
@@ -382,7 +382,7 @@ export default function RequestReviewPanel({
                 }}
               >
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="text-xs font-medium text-slate-700">
+                  <label className="text-xs font-medium text-[var(--text-secondary)]">
                     Start (UTC/Local ISO) *
                     <input
                       type="datetime-local"
@@ -391,7 +391,7 @@ export default function RequestReviewPanel({
                       onChange={e => setScheduleForm(prev => ({ ...prev, startAt: e.target.value }))}
                     />
                   </label>
-                  <label className="text-xs font-medium text-slate-700">
+                  <label className="text-xs font-medium text-[var(--text-secondary)]">
                     End (UTC/Local ISO) *
                     <input
                       type="datetime-local"
@@ -400,7 +400,7 @@ export default function RequestReviewPanel({
                       onChange={e => setScheduleForm(prev => ({ ...prev, endAt: e.target.value }))}
                     />
                   </label>
-                  <label className="text-xs font-medium text-slate-700">
+                  <label className="text-xs font-medium text-[var(--text-secondary)]">
                     Delivery mode *
                     <select
                       className={field + ' mt-1'}
@@ -417,7 +417,7 @@ export default function RequestReviewPanel({
                       <option value="REMOTE">Remote</option>
                     </select>
                   </label>
-                  <label className="text-xs font-medium text-slate-700">
+                  <label className="text-xs font-medium text-[var(--text-secondary)]">
                     Location {scheduleForm.deliveryMode !== 'REMOTE' ? '*' : '(optional)'}
                     <input
                       className={field + ' mt-1'}
@@ -425,7 +425,7 @@ export default function RequestReviewPanel({
                       onChange={e => setScheduleForm(prev => ({ ...prev, location: e.target.value }))}
                     />
                   </label>
-                  <label className="text-xs font-medium text-slate-700">
+                  <label className="text-xs font-medium text-[var(--text-secondary)]">
                     Capacity (min {selectedCustom.participantCount}) *
                     <input
                       type="number"
@@ -436,7 +436,7 @@ export default function RequestReviewPanel({
                       onChange={e => setScheduleForm(prev => ({ ...prev, capacity: e.target.value }))}
                     />
                   </label>
-                  <label className="text-xs font-medium text-slate-700">
+                  <label className="text-xs font-medium text-[var(--text-secondary)]">
                     Pricing *
                     <select
                       className={field + ' mt-1'}
@@ -491,9 +491,9 @@ export default function RequestReviewPanel({
           )}
 
           {selectedCustom.history && selectedCustom.history.length > 0 && (
-            <div className="mt-6 border-t border-slate-100 pt-4">
-              <h4 className="text-sm font-semibold text-slate-900">History</h4>
-              <ul className="mt-2 space-y-1.5 text-xs text-slate-600">
+            <div className="mt-6 border-t border-[var(--border-subtle)] pt-4">
+              <h4 className="text-sm font-semibold text-[var(--text-primary)]">History</h4>
+              <ul className="mt-2 space-y-1.5 text-xs text-[var(--text-muted)]">
                 {selectedCustom.history.map(item => (
                   <li key={item.id}>
                     <strong>{humanize(item.eventType)}</strong> by {item.actorName} · {dateTime(item.occurredAt)}
@@ -560,77 +560,77 @@ export default function RequestReviewPanel({
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-block rounded-full bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-900">
+                <span className="inline-block rounded-full bg-[#B68B35]/15 px-2.5 py-1 text-xs font-semibold text-[var(--accent-primary)]">
                   {exposureTypeLabel(selectedParticipation.exposureType)}
                 </span>
                 <Status value={selectedParticipation.status} />
               </div>
               <h3 className="mt-3 text-xl font-bold">{selectedParticipation.opportunityTitle}</h3>
-              <p className="mt-1 text-sm text-slate-600">
+              <p className="mt-1 text-sm text-[var(--text-muted)]">
                 {selectedParticipation.sessionTitle ?? 'Session pending'}
                 {selectedParticipation.sessionStartAt ? ` · ${dateTime(selectedParticipation.sessionStartAt)}` : ''}
               </p>
             </div>
           </div>
 
-          <dl className="mt-5 grid gap-4 border-t border-slate-100 pt-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
+          <dl className="mt-5 grid gap-4 border-t border-[var(--border-subtle)] pt-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
             <div>
-              <dt className="text-slate-500">Student</dt>
+              <dt className="text-[var(--text-muted)]">Student</dt>
               <dd className="mt-1 font-medium">
                 {selectedParticipation.studentName ?? `Student #${selectedParticipation.studentUserId}`}
               </dd>
               {selectedParticipation.studentEmail && (
-                <dd className="text-xs text-slate-500">{selectedParticipation.studentEmail}</dd>
+                <dd className="text-xs text-[var(--text-muted)]">{selectedParticipation.studentEmail}</dd>
               )}
             </div>
             <div>
-              <dt className="text-slate-500">College & department</dt>
+              <dt className="text-[var(--text-muted)]">College & department</dt>
               <dd className="mt-1 font-medium">
                 {selectedParticipation.collegeName ?? 'College'} · {selectedParticipation.departmentName ?? 'Unassigned'}
               </dd>
               {selectedParticipation.rollNumber && (
-                <dd className="text-xs text-slate-500">Roll: {selectedParticipation.rollNumber}</dd>
+                <dd className="text-xs text-[var(--text-muted)]">Roll: {selectedParticipation.rollNumber}</dd>
               )}
             </div>
             <div>
-              <dt className="text-slate-500">Submitted</dt>
+              <dt className="text-[var(--text-muted)]">Submitted</dt>
               <dd className="mt-1 font-medium">{dateTime(selectedParticipation.createdAt)}</dd>
             </div>
           </dl>
 
-          <div className="mt-5 space-y-3 border-t border-slate-100 pt-4 text-sm">
+          <div className="mt-5 space-y-3 border-t border-[var(--border-subtle)] pt-4 text-sm">
             <div>
-              <h4 className="font-semibold text-slate-800">Reason for participation</h4>
-              <p className="mt-1 whitespace-pre-line text-slate-700">{selectedParticipation.reason}</p>
+              <h4 className="font-semibold text-[var(--text-primary)]">Reason for participation</h4>
+              <p className="mt-1 whitespace-pre-line text-[var(--text-secondary)]">{selectedParticipation.reason}</p>
             </div>
             <div>
-              <h4 className="font-semibold text-slate-800">Learning objectives</h4>
-              <p className="mt-1 whitespace-pre-line text-slate-700">{selectedParticipation.learningObjectives}</p>
+              <h4 className="font-semibold text-[var(--text-primary)]">Learning objectives</h4>
+              <p className="mt-1 whitespace-pre-line text-[var(--text-secondary)]">{selectedParticipation.learningObjectives}</p>
             </div>
             {selectedParticipation.additionalNotes && (
               <div>
-                <h4 className="font-semibold text-slate-800">Additional notes</h4>
-                <p className="mt-1 whitespace-pre-line text-slate-700">{selectedParticipation.additionalNotes}</p>
+                <h4 className="font-semibold text-[var(--text-primary)]">Additional notes</h4>
+                <p className="mt-1 whitespace-pre-line text-[var(--text-secondary)]">{selectedParticipation.additionalNotes}</p>
               </div>
             )}
             <div>
-              <h4 className="font-semibold text-slate-800">Reviewer remarks</h4>
-              <p className="mt-1 text-slate-700">{selectedParticipation.reviewerRemarks ?? 'No remarks recorded yet.'}</p>
+              <h4 className="font-semibold text-[var(--text-primary)]">Reviewer remarks</h4>
+              <p className="mt-1 text-[var(--text-secondary)]">{selectedParticipation.reviewerRemarks ?? 'No remarks recorded yet.'}</p>
             </div>
           </div>
 
           {!canDecideParticipation ? (
-            <div className="mt-6 border-t border-slate-100 pt-4 text-sm text-slate-600">
+            <div className="mt-6 border-t border-[var(--border-subtle)] pt-4 text-sm text-[var(--text-muted)]">
               {portal === 'industry' && ['SUBMITTED', 'UNDER_REVIEW'].includes(selectedParticipation.status)
                 ? 'Industry review is only permitted once the student’s college nominates this request.'
                 : 'No further review transitions are permitted for this status.'}
             </div>
           ) : !canApprove ? (
-            <div className="mt-6 border-t border-slate-100 pt-4 text-sm text-slate-600">
+            <div className="mt-6 border-t border-[var(--border-subtle)] pt-4 text-sm text-[var(--text-muted)]">
               Approval and rejection actions require an authorized reviewer role.
             </div>
           ) : (
-            <div className="mt-6 flex flex-wrap gap-3 border-t border-slate-100 pt-4">
+            <div className="mt-6 flex flex-wrap gap-3 border-t border-[var(--border-subtle)] pt-4">
               {portal === 'college' && selectedParticipation.status === 'SUBMITTED' && (
                 <button
                   type="button"
@@ -731,7 +731,7 @@ export default function RequestReviewPanel({
         <PendingNotice message="Your role has read-only visibility here. Approval and rejection decisions are restricted to authorized administrators." />
       )}
 
-      {notice && <p role="status" className="text-sm font-medium text-teal-800">{notice}</p>}
+      {notice && <p role="status" className="text-sm font-medium text-[var(--accent-primary)]">{notice}</p>}
 
       {activeService?.status === 'unavailable' && <PendingNotice message={activeService.reason} />}
 
@@ -767,10 +767,10 @@ export default function RequestReviewPanel({
               }
             >
               {!!customPage?.items.length && customPage.items.map(item => (
-                <tr key={item.id} className="hover:bg-slate-50">
+                <tr key={item.id} className="hover:bg-[var(--bg-surface-secondary)]">
                   <td className="min-w-48">
-                    <p className="font-semibold text-slate-900">{item.title}</p>
-                    <p className="text-xs text-slate-500">{item.departmentName}</p>
+                    <p className="font-semibold text-[var(--text-primary)]">{item.title}</p>
+                    <p className="text-xs text-[var(--text-muted)]">{item.departmentName}</p>
                   </td>
                   <td>{item.collegeName ?? `College #${item.collegeId}`}</td>
                   <td>{exposureTypeLabel(item.exposureType)}</td>
@@ -814,12 +814,12 @@ export default function RequestReviewPanel({
               }
             >
               {!!participationPage?.items.length && participationPage.items.map(item => (
-                <tr key={item.id} className="hover:bg-slate-50">
+                <tr key={item.id} className="hover:bg-[var(--bg-surface-secondary)]">
                   <td className="min-w-44">
-                    <p className="font-semibold text-slate-900">
+                    <p className="font-semibold text-[var(--text-primary)]">
                       {item.studentName ?? `Student #${item.studentUserId}`}
                     </p>
-                    <p className="text-xs text-slate-500">{item.departmentName ?? item.collegeName ?? '—'}</p>
+                    <p className="text-xs text-[var(--text-muted)]">{item.departmentName ?? item.collegeName ?? '—'}</p>
                   </td>
                   <td>{item.opportunityTitle}</td>
                   <td>{exposureTypeLabel(item.exposureType)}</td>

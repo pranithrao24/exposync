@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Briefcase, ShieldAlert } from 'lucide-react'
+import { SlideOverPanel } from '../ui/SlideOverPanel'
 import {
   Filters,
   Loading,
@@ -89,18 +90,6 @@ export default function OpportunityCatalogPanel({
   const [selectedOpportunity, setSelectedOpportunity] = useState<Opportunity | null>(null)
   const directoryResult = useDiscoveryDirectory(audience, filters)
 
-  if (selectedOpportunity) {
-    return (
-      <OpportunityDetailView
-        audience={audience}
-        opportunity={selectedOpportunity}
-        onBack={() => setSelectedOpportunity(null)}
-        onRequestParticipation={onRequestParticipation}
-        onCreateCollegeBooking={onCreateCollegeBooking}
-      />
-    )
-  }
-
   const serviceResponse = directoryResult.data
   const apiUnavailable = serviceResponse?.status === 'unavailable'
   const pageData = serviceResponse?.status === 'available' ? serviceResponse.data : null
@@ -125,18 +114,18 @@ export default function OpportunityCatalogPanel({
       <section className={panel + ' p-5'}>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-3xl">
-            <h2 className="text-lg font-semibold text-slate-900">
+            <h2 className="text-lg font-semibold text-[var(--text-primary)]">
               {audience === 'student'
                 ? 'Discover verified industrial exposure opportunities'
                 : 'Explore opportunities for college bookings and nominations'}
             </h2>
-            <p className="mt-1 text-sm text-slate-600">
+            <p className="mt-1 text-sm text-[var(--text-muted)]">
               {audience === 'student'
                 ? 'Browse programs published by verified industries across all five exposure types and submit participation requests when enabled.'
                 : 'Search verified industry programs, inspect session capacity and eligibility, and initiate college-managed bookings when enabled.'}
             </p>
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-surface-secondary)] px-3 py-1 text-xs font-semibold text-[var(--text-secondary)]">
             <Briefcase size={14} aria-hidden="true" />
             {audience === 'student' ? 'Student discovery' : 'College booking catalog'}
           </span>
@@ -156,12 +145,12 @@ export default function OpportunityCatalogPanel({
               }
               className={`rounded-lg border p-3 text-left text-xs transition-colors ${
                 filters.exposureType === item.value
-                  ? 'border-teal-600 bg-teal-50 text-teal-950'
-                  : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300'
+                  ? 'border-[var(--border-gold)] bg-[#B68B35]/15 text-[var(--text-primary)]'
+                  : 'border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)] text-[var(--text-secondary)] hover:border-[var(--border-gold)]'
               }`}
             >
               <p className="font-semibold">{item.label}</p>
-              <p className="mt-1 text-slate-600">{item.description}</p>
+              <p className="mt-1 text-[var(--text-muted)]">{item.description}</p>
             </button>
           ))}
         </div>
@@ -170,7 +159,7 @@ export default function OpportunityCatalogPanel({
       {serviceResponse?.status === 'unavailable' && (
         <div
           role="status"
-          className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
+          className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-[var(--status-warning-bg)] p-4 text-sm text-[var(--status-warning-text)]"
         >
           <ShieldAlert size={18} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
           <p>{serviceResponse.reason}</p>
@@ -243,7 +232,7 @@ export default function OpportunityCatalogPanel({
       </Filters>
 
       {dateRangeInvalid && (
-        <p role="alert" className="text-sm text-rose-800">
+        <p role="alert" className="text-sm text-[var(--status-error-text)]">
           The end date must be on or after the start date.
         </p>
       )}
@@ -272,10 +261,10 @@ export default function OpportunityCatalogPanel({
           </>
         ) : (
           <section className={panel + ' p-8 text-center'}>
-            <h3 className="text-base font-semibold text-slate-900">
+            <h3 className="text-base font-semibold text-[var(--text-primary)]">
               {apiUnavailable ? 'Opportunity catalog unavailable' : 'No matching opportunities found'}
             </h3>
-            <p className="mx-auto mt-2 max-w-xl text-sm text-slate-600">
+            <p className="mx-auto mt-2 max-w-xl text-sm text-[var(--text-muted)]">
               {apiUnavailable
                 ? 'Published industrial opportunities will appear here once Developer 1 completes the Opportunity Discovery backend APIs. No placeholder or fabricated listings are shown.'
                 : 'Try adjusting your keyword search, exposure type, location, dates or availability filters.'}
@@ -303,6 +292,23 @@ export default function OpportunityCatalogPanel({
           </section>
         )}
       </Loading>
+
+      <SlideOverPanel
+        open={selectedOpportunity !== null}
+        title={selectedOpportunity?.title ?? 'Opportunity details'}
+        subtitle={selectedOpportunity?.industryName ?? undefined}
+        onClose={() => setSelectedOpportunity(null)}
+      >
+        {selectedOpportunity && (
+          <OpportunityDetailView
+            audience={audience}
+            opportunity={selectedOpportunity}
+            onBack={() => setSelectedOpportunity(null)}
+            onRequestParticipation={onRequestParticipation}
+            onCreateCollegeBooking={onCreateCollegeBooking}
+          />
+        )}
+      </SlideOverPanel>
     </div>
   )
 }

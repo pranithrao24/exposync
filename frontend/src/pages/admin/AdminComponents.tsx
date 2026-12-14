@@ -1,49 +1,54 @@
-﻿import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import axios from 'axios'
-import { ArrowLeft, ArrowRight, Search } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Search, ShieldAlert } from 'lucide-react'
 import type { Page } from './adminData'
 import { humanize } from './adminData'
 
-export const button = 'inline-flex items-center justify-center gap-2 rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-50'
-export const secondary = 'inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50'
-export const field = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900'
-export const panel = 'rounded-xl border border-slate-200 bg-white shadow-sm'
+export const button = 'expo-btn-gold inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold'
+export const secondary = 'expo-btn-outline-gold inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-50'
+export const destructive = 'expo-btn-destructive inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-50'
+export const field = 'w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--border-gold)] expo-focus-transition'
+export const panel = 'rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-sm)]'
 
 export function Loading({ result, children }: {
   result: { data?: unknown; failed?: boolean; retry: () => void }; children: ReactNode
 }) {
   if (result.failed) return <div className={panel + ' p-5'}><p role="alert">The data could not be loaded.</p>
     <button className={secondary + ' mt-3'} onClick={result.retry}>Try again</button></div>
-  if (result.data === undefined) return <p role="status" className={panel + ' p-5 text-slate-600'}>Loading data…</p>
+  if (result.data === undefined) return <div role="status" aria-label="Loading data" className={panel + ' space-y-3 p-5'}>
+    <p className="text-sm text-[var(--text-muted)]">Loading data…</p>
+    <div className="expo-skeleton h-4 w-1/3" />
+    <div className="expo-skeleton h-10 w-full" />
+  </div>
   return children
 }
 
 export function Table({ headers, children, empty }: { headers: string[]; children: ReactNode; empty: string }) {
   return <div className={panel + ' overflow-x-auto'} tabIndex={0} role="region" aria-label="Results table">
     <table className="w-full text-left text-sm">
-      <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
+      <thead className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)] text-xs font-semibold text-[var(--text-muted)]">
         <tr>{headers.map(header => <th key={header} scope="col" className="whitespace-nowrap px-5 py-3">{header}</th>)}</tr>
       </thead>
-      <tbody className="divide-y divide-slate-100 [&_td]:px-5 [&_td]:py-4">{children ||
-        <tr><td colSpan={headers.length} className="text-slate-600">{empty}</td></tr>}</tbody>
+      <tbody className="divide-y divide-[var(--border-subtle)] [&_td]:px-5 [&_td]:py-4">{children ||
+        <tr><td colSpan={headers.length} className="text-[var(--text-muted)]">{empty}</td></tr>}</tbody>
     </table>
   </div>
 }
 
 export function Status({ value }: { value: string }) {
   const colors = ['ACTIVE', 'VERIFIED', 'ACCEPTED', 'SUCCESS', 'SUCCEEDED', 'CONFIRMED', 'COMPLETED', 'FINALIZED', 'OPEN', 'CHECKED_OUT', 'PUBLISHED'].includes(value)
-    ? 'bg-emerald-50 text-emerald-800'
+    ? 'bg-[var(--status-success-bg)] text-[var(--status-success-text)]'
     : ['SUSPENDED', 'REJECTED', 'DISABLED', 'ABSENT', 'CANCELLED', 'REVOKED', 'FAILED'].includes(value)
-      ? 'bg-rose-50 text-rose-800'
-      : 'bg-amber-50 text-amber-800'
+      ? 'bg-[var(--status-error-bg)] text-[var(--status-error-text)]'
+      : 'bg-[var(--status-warning-bg)] text-[var(--status-warning-text)]'
   return <span className={colors + ' inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold'}>{humanize(value)}</span>
 }
 
 export function Pagination({ data, onPage }: { data: Page<unknown>; onPage: (page: number) => void }) {
   const start = data.items.length ? data.page * data.size + 1 : 0
   return <nav aria-label="Pagination" className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm">
-    <p className="text-slate-600">{start}–{start ? start + data.items.length - 1 : 0} of {data.total.toLocaleString()}</p>
+    <p className="text-[var(--text-muted)]">{start}–{start ? start + data.items.length - 1 : 0} of {data.total.toLocaleString()}</p>
     <div className="flex gap-2">
       <button className={secondary} disabled={data.page === 0} onClick={() => onPage(data.page - 1)}><ArrowLeft size={15} /> Previous</button>
       <button className={secondary} disabled={(data.page + 1) * data.size >= data.total} onClick={() => onPage(data.page + 1)}>Next <ArrowRight size={15} /></button>
@@ -81,7 +86,13 @@ export function ActionDialog({ action, close, completed }: { action: Action; clo
   const dialog = useRef<HTMLDialogElement>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  useEffect(() => { dialog.current?.showModal() }, [])
+  useEffect(() => {
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    dialog.current?.showModal()
+    return () => {
+      previousFocus?.focus()
+    }
+  }, [])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -100,14 +111,21 @@ export function ActionDialog({ action, close, completed }: { action: Action; clo
     }
   }
 
-  return <dialog ref={dialog} aria-labelledby="action-title" onCancel={event => { event.preventDefault(); if (!busy) close() }}
-    className="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-lg rounded-xl p-6 shadow-xl backdrop:bg-slate-950/50">
-    <h2 id="action-title" className="text-xl font-semibold">{action.title}</h2>
-    <p className="mt-2 text-sm text-slate-600">{action.description}</p>
+  return <dialog ref={dialog} aria-labelledby="action-title" aria-describedby="action-desc" onCancel={event => { event.preventDefault(); if (!busy) close() }}
+    className="expo-sheet-in sm:expo-modal-in fixed inset-0 m-0 mt-auto w-full max-h-[90dvh] overflow-y-auto rounded-t-2xl border border-[var(--border-gold)]/55 bg-[var(--bg-surface)] p-5 pb-6 text-[var(--text-primary)] shadow-[var(--shadow-lg)] backdrop:bg-[#080808]/75 backdrop:backdrop-blur-[2px] sm:m-auto sm:w-[calc(100%-2rem)] sm:max-w-lg sm:rounded-2xl sm:p-6">
+    <div className="flex items-start gap-3">
+      <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-xl border border-[#B68B35]/40 bg-[#B68B35]/15 text-[var(--accent-primary)]">
+        <ShieldAlert size={18} aria-hidden="true" />
+      </span>
+      <div className="min-w-0">
+        <h2 id="action-title" className="text-xl font-semibold">{action.title}</h2>
+        <p id="action-desc" className="mt-1.5 text-sm text-[var(--text-secondary)]">{action.description}</p>
+      </div>
+    </div>
     <form onSubmit={event => void submit(event)} className="mt-4">
       <label className="text-sm font-medium">Reason<textarea name="reason" className={field + ' mt-1'} rows={3} maxLength={500} required disabled={busy} /></label>
-      {error && <p role="alert" className="mt-2 text-sm text-rose-800">{error}</p>}
-      <div className="mt-4 flex justify-end gap-2">
+      {error && <p role="alert" className="mt-2 text-sm text-[var(--status-error-text)] dark:text-rose-300">{error}</p>}
+      <div className="mt-5 flex flex-wrap justify-end gap-2">
         <button type="button" className={secondary} onClick={close} disabled={busy}>Cancel</button>
         <button className={button} disabled={busy}>{busy ? 'Saving…' : 'Confirm'}</button>
       </div>

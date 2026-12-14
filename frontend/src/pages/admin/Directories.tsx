@@ -1,4 +1,4 @@
-﻿import { useState } from 'react'
+import { useState } from 'react'
 import { ArrowLeft, Download } from 'lucide-react'
 import type { FormEvent } from 'react'
 import { authorized } from '../../context/authSession'
@@ -43,8 +43,8 @@ export function Organizations({ kind, queue }: { kind?: string; queue?: boolean 
     </Filters>
     <Loading result={result}>
       <Table headers={['Organization', 'Type', 'Status', 'Students', 'Staff']} empty={queue ? 'No pending verification requests.' : 'No organizations match these filters.'}>
-        {!!result.data?.items.length && result.data.items.map(row => <tr key={row.id} className="hover:bg-slate-50">
-          <td><button className="text-left font-semibold text-teal-800 hover:underline" onClick={() => setSelected(row.id)}>{row.name}</button></td>
+        {!!result.data?.items.length && result.data.items.map(row => <tr key={row.id} className="hover:bg-[var(--bg-surface-secondary)]">
+          <td><button className="text-left font-semibold text-[var(--accent-primary)] hover:underline" onClick={() => setSelected(row.id)}>{row.name}</button></td>
           <td>{humanize(row.kind)}</td><td><Status value={row.status} /></td>
           <td>{row.studentCount.toLocaleString()}</td><td>{row.staffCount.toLocaleString()}</td>
         </tr>)}
@@ -97,13 +97,13 @@ function OrganizationDetail({ id, back, changed }: { id: number; back: () => voi
 
   return <>
     <button className={secondary + ' mb-4'} onClick={back}><ArrowLeft size={16} /> Back to organizations</button>
-    {saved && <p role="status" className="mb-4 text-sm font-medium text-teal-800">Decision saved.</p>}
+    {saved && <p role="status" className="mb-4 text-sm font-medium text-[var(--accent-primary)]">Decision saved.</p>}
     <Loading result={result}>
       {details && <div className="space-y-5">
         <section className={panel + ' flex flex-wrap justify-between gap-4 p-5'}>
           <div><h2 className="mb-2 text-xl font-bold">{details.organization.name}</h2><Status value={details.organization.status} />
-            {details.organization.verifiedAt && <p className="mt-2 text-sm text-slate-600">Verified {dateTime(details.organization.verifiedAt)}</p>}
-            <p className="mt-2 text-sm text-slate-600">{details.organization.studentCount} students · {details.organization.staffCount} staff</p>
+            {details.organization.verifiedAt && <p className="mt-2 text-sm text-[var(--text-muted)]">Verified {dateTime(details.organization.verifiedAt)}</p>}
+            <p className="mt-2 text-sm text-[var(--text-muted)]">{details.organization.studentCount} students · {details.organization.staffCount} staff</p>
           </div>
           <div className="flex flex-wrap items-start gap-2">
             {details.organization.status === 'PENDING' && <>
@@ -122,15 +122,15 @@ function OrganizationDetail({ id, back, changed }: { id: number; back: () => voi
           </Table>
         </section>
         <section><h2 className="mb-3 font-semibold">Verification documents</h2>
-          {details.organization.status === 'PENDING' && !approvalReady && <p className="mb-3 text-sm text-slate-600">
+          {details.organization.status === 'PENDING' && !approvalReady && <p className="mb-3 text-sm text-[var(--text-muted)]">
             Approval requires accepted documents and an email-verified representative.
           </p>}
           {downloadError && <p role="alert" className="mb-2 text-rose-800">{downloadError}</p>}
           <Table headers={['Document', 'Review status', 'Actions']} empty="No documents are recorded for this organization.">
             {!!details.documents.length && details.documents.map(doc => <tr key={doc.id}>
-              <td><p className="font-medium">{humanize(doc.category)}</p><p className="text-xs text-slate-500">{dateTime(doc.createdAt)}</p></td>
+              <td><p className="font-medium">{humanize(doc.category)}</p><p className="text-xs text-[var(--text-muted)]">{dateTime(doc.createdAt)}</p></td>
               <td><Status value={doc.accepted === null ? 'PENDING' : doc.accepted ? 'ACCEPTED' : 'REJECTED'} />
-                {doc.reviewReason && <p className="mt-1 max-w-56 break-words text-xs text-slate-600">{doc.reviewReason}</p>}</td>
+                {doc.reviewReason && <p className="mt-1 max-w-56 break-words text-xs text-[var(--text-muted)]">{doc.reviewReason}</p>}</td>
               <td><div className="flex flex-wrap gap-2">
                 <button className={secondary} onClick={() => void download(doc)} disabled={downloading !== null}><Download size={15} /> Download</button>
                 {details.organization.status === 'PENDING' && [true, false].map(accepted => <button key={String(accepted)} className={secondary}
@@ -152,7 +152,7 @@ function OrganizationDetail({ id, back, changed }: { id: number; back: () => voi
             {details.previousDocuments.map(doc => <tr key={doc.id}>
               <td>{doc.applicationRevision}</td><td>{humanize(doc.category)}</td>
               <td><Status value={doc.accepted === null ? 'PENDING' : doc.accepted ? 'ACCEPTED' : 'REJECTED'} />
-                {doc.reviewReason && <p className="mt-1 max-w-56 break-words text-xs text-slate-600">{doc.reviewReason}</p>}</td>
+                {doc.reviewReason && <p className="mt-1 max-w-56 break-words text-xs text-[var(--text-muted)]">{doc.reviewReason}</p>}</td>
               <td><button className={secondary} onClick={() => void download(doc)} disabled={downloading !== null}>
                 <Download size={15} /> Download</button></td>
             </tr>)}
@@ -183,7 +183,7 @@ function AttachEvidence({ college, path, completed }: { college: boolean; path: 
   }
   return <form className={panel + ' mt-4 space-y-3 p-4'} onSubmit={event => void upload(event)}>
     <h3 className="font-semibold">Attach documents received from the applicant</h3>
-    <p className="text-sm text-slate-600">Use PDF, JPG, JPEG or PNG files up to 2 MB each.</p>
+    <p className="text-sm text-[var(--text-muted)]">Use PDF, JPG, JPEG or PNG files up to 2 MB each.</p>
     {[
       ['institution', college ? 'Institutional recognition' : 'Business registration'],
       ...(college ? [['affiliation', 'Institutional affiliation']] : []),
@@ -209,9 +209,9 @@ export function People({ students, actor }: { students?: boolean; actor: number 
     </Filters>
     <Loading result={result}>
       <Table headers={['Name and email', 'Role', 'Institution', 'Status', 'Email', 'Google']} empty="No accounts match these filters.">
-        {!!result.data?.items.length && result.data.items.map(row => <tr key={row.id} className="hover:bg-slate-50">
-          <td><button className="text-left font-semibold text-teal-800 hover:underline" onClick={() => setSelected(row.id)}>{row.name ?? row.email}</button>
-            {row.name && <p className="text-xs text-slate-500">{row.email}</p>}</td>
+        {!!result.data?.items.length && result.data.items.map(row => <tr key={row.id} className="hover:bg-[var(--bg-surface-secondary)]">
+          <td><button className="text-left font-semibold text-[var(--accent-primary)] hover:underline" onClick={() => setSelected(row.id)}>{row.name ?? row.email}</button>
+            {row.name && <p className="text-xs text-[var(--text-muted)]">{row.email}</p>}</td>
           <td>{row.roles?.split(',').map(humanize).join(', ') ?? '—'}</td><td>{row.organization ?? '—'}</td>
           <td><Status value={row.status} /></td><td>{row.emailVerified ? 'Verified' : 'Unverified'}</td>
           <td>{row.googleLinked ? 'Connected' : 'Unlinked'}</td>
@@ -235,7 +235,7 @@ function PersonDetail({ id, actor, back, changed }: { id: number; actor: number;
       ? 'REACTIVATE' : null
   return <>
     <button className={secondary + ' mb-4'} onClick={back}><ArrowLeft size={16} /> Back to directory</button>
-    {saved && <p role="status" className="mb-4 text-sm font-medium text-teal-800">Account status saved.</p>}
+    {saved && <p role="status" className="mb-4 text-sm font-medium text-[var(--accent-primary)]">Account status saved.</p>}
     <Loading result={result}>
       {person && <section className={panel + ' p-6'}>
         <div className="flex flex-wrap justify-between gap-3">
@@ -251,7 +251,7 @@ function PersonDetail({ id, actor, back, changed }: { id: number; actor: number;
             ['Email', person.email], ['Roles', person.roles?.split(',').map(humanize).join(', ') ?? '—'],
             ['Institution', person.organization ?? '—'], ['Email verification', person.emailVerified ? 'Verified' : 'Unverified'],
             ['Google account', person.googleLinked ? 'Connected' : 'Unlinked'], ['Registered', dateTime(person.createdAt)],
-          ].map(([label, value]) => <div key={label}><dt className="text-slate-500">{label}</dt><dd className="break-words font-medium">{value}</dd></div>)}
+          ].map(([label, value]) => <div key={label}><dt className="text-[var(--text-muted)]">{label}</dt><dd className="break-words font-medium">{value}</dd></div>)}
         </dl>
       </section>}
     </Loading>

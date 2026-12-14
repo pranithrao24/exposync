@@ -5,7 +5,7 @@ import { Link } from 'react-router'
 import { api } from '../../services/api'
 import { AuthLayout } from './AuthPages'
 
-const button = 'rounded bg-teal-700 px-4 py-2 font-semibold text-white hover:bg-teal-800 disabled:opacity-50'
+const button = 'expo-btn-gold rounded-lg px-4 py-2.5 font-semibold'
 
 export default function EmailVerificationPage() {
   const [token, setToken] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get('token'))
@@ -101,13 +101,13 @@ export default function EmailVerificationPage() {
         <form className="space-y-4" onSubmit={resend}>
           <label className="block">Registration email
             <input name="email" type="email" required maxLength={254} autoComplete="email"
-              className="mt-1 w-full rounded border border-slate-300 bg-white px-3 py-2 text-slate-900" />
+              className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-[var(--text-primary)]" />
           </label>
           <button className={button} disabled={busy}>{busy ? 'Requesting…' : 'Resend verification email'}</button>
         </form>
         {outcome === 'requested' && <p role="status">If this address has a pending registration and can receive a new link, check its inbox and spam folder.</p>}
       </div>}
-    {error && <p role="alert" className="mt-4 text-red-700">{error}</p>}
-    <p className="mt-6"><Link to="/login" className="text-teal-800 underline">Return to sign in</Link></p>
+    {error && <p role="alert" className="mt-4 text-[var(--status-error-text)] dark:text-rose-400">{error}</p>}
+    <p className="mt-6"><Link to="/login" className="font-semibold text-[var(--accent-primary)] underline">Return to sign in</Link></p>
   </AuthLayout>
 }

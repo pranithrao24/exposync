@@ -72,7 +72,7 @@ function UnavailableNotice({ message }: { message: string }) {
   return (
     <div
       role="status"
-      className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
+      className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-[var(--status-warning-bg)] p-4 text-sm text-[var(--status-warning-text)]"
     >
       <ShieldAlert size={18} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
       <p>{message}</p>
@@ -290,7 +290,7 @@ export default function CollegeCustomRequestsPanel({ canSubmit = true }: { canSu
   if (failed) {
     return (
       <div className={panel + ' p-6 text-sm'}>
-        <p className="text-rose-700">Unable to load custom exposure requests.</p>
+        <p className="text-[var(--status-error-text)]">Unable to load custom exposure requests.</p>
         <button type="button" className={secondary + ' mt-3'} onClick={() => setRevision(r => r + 1)}>
           <RotateCcw size={15} /> Retry
         </button>
@@ -307,17 +307,17 @@ export default function CollegeCustomRequestsPanel({ canSubmit = true }: { canSu
         </button>
 
         <form onSubmit={e => void handleSave(e, true)} className={panel + ' space-y-5 p-6'}>
-          <h2 className="text-xl font-bold text-slate-900">
+          <h2 className="text-xl font-bold text-[var(--text-primary)]">
             {isEdit ? 'Edit draft custom request' : 'New custom exposure request'}
           </h2>
           {notice && (
-            <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-900">
+            <div role="alert" className="rounded-lg border border-rose-500/40 bg-[var(--status-error-bg)] p-3 text-sm text-[var(--status-error-text)]">
               {notice.text}
             </div>
           )}
 
           <div className="grid gap-4 md:grid-cols-2">
-            <label className="text-sm font-medium text-slate-700">
+            <label className="text-sm font-medium text-[var(--text-secondary)]">
               Target verified industry *
               <select
                 className={field + ' mt-1'}
@@ -329,20 +329,20 @@ export default function CollegeCustomRequestsPanel({ canSubmit = true }: { canSu
                   <option key={ind.id} value={ind.id}>{ind.name}</option>
                 ))}
               </select>
-              {formErrors.industryId && <span className="mt-1 block text-xs text-rose-700">{formErrors.industryId}</span>}
+              {formErrors.industryId && <span className="mt-1 block text-xs text-[var(--status-error-text)]">{formErrors.industryId}</span>}
             </label>
 
-            <label className="text-sm font-medium text-slate-700">
+            <label className="text-sm font-medium text-[var(--text-secondary)]">
               Request title *
               <input
                 className={field + ' mt-1'}
                 value={form.title}
                 onChange={e => setForm(prev => ({ ...prev, title: e.target.value }))}
               />
-              {formErrors.title && <span className="mt-1 block text-xs text-rose-700">{formErrors.title}</span>}
+              {formErrors.title && <span className="mt-1 block text-xs text-[var(--status-error-text)]">{formErrors.title}</span>}
             </label>
 
-            <label className="text-sm font-medium text-slate-700">
+            <label className="text-sm font-medium text-[var(--text-secondary)]">
               Exposure type *
               <select
                 className={field + ' mt-1'}
@@ -356,7 +356,7 @@ export default function CollegeCustomRequestsPanel({ canSubmit = true }: { canSu
             </label>
 
             {departments.length > 0 ? (
-              <label className="text-sm font-medium text-slate-700">
+              <label className="text-sm font-medium text-[var(--text-secondary)]">
                 Department *
                 <select
                   className={field + ' mt-1'}
@@ -375,21 +375,21 @@ export default function CollegeCustomRequestsPanel({ canSubmit = true }: { canSu
                     <option key={d.id} value={d.id}>{d.name}</option>
                   ))}
                 </select>
-                {formErrors.departmentId && <span className="mt-1 block text-xs text-rose-700">{formErrors.departmentId}</span>}
+                {formErrors.departmentId && <span className="mt-1 block text-xs text-[var(--status-error-text)]">{formErrors.departmentId}</span>}
               </label>
             ) : (
-              <label className="text-sm font-medium text-slate-700">
+              <label className="text-sm font-medium text-[var(--text-secondary)]">
                 Department / Academic program *
                 <input
                   className={field + ' mt-1'}
                   value={form.departmentName}
                   onChange={e => setForm(prev => ({ ...prev, departmentName: e.target.value }))}
                 />
-                {formErrors.departmentName && <span className="mt-1 block text-xs text-rose-700">{formErrors.departmentName}</span>}
+                {formErrors.departmentName && <span className="mt-1 block text-xs text-[var(--status-error-text)]">{formErrors.departmentName}</span>}
               </label>
             )}
 
-            <label className="text-sm font-medium text-slate-700">
+            <label className="text-sm font-medium text-[var(--text-secondary)]">
               Participant count (1–500) *
               <input
                 type="number"
@@ -399,11 +399,11 @@ export default function CollegeCustomRequestsPanel({ canSubmit = true }: { canSu
                 value={form.participantCount}
                 onChange={e => setForm(prev => ({ ...prev, participantCount: e.target.value }))}
               />
-              {formErrors.participantCount && <span className="mt-1 block text-xs text-rose-700">{formErrors.participantCount}</span>}
+              {formErrors.participantCount && <span className="mt-1 block text-xs text-[var(--status-error-text)]">{formErrors.participantCount}</span>}
             </label>
 
             <div className="grid grid-cols-2 gap-3">
-              <label className="text-sm font-medium text-slate-700">
+              <label className="text-sm font-medium text-[var(--text-secondary)]">
                 Preferred start *
                 <input
                   type="date"
@@ -411,9 +411,9 @@ export default function CollegeCustomRequestsPanel({ canSubmit = true }: { canSu
                   value={form.preferredStartDate}
                   onChange={e => setForm(prev => ({ ...prev, preferredStartDate: e.target.value }))}
                 />
-                {formErrors.preferredStartDate && <span className="mt-1 block text-xs text-rose-700">{formErrors.preferredStartDate}</span>}
+                {formErrors.preferredStartDate && <span className="mt-1 block text-xs text-[var(--status-error-text)]">{formErrors.preferredStartDate}</span>}
               </label>
-              <label className="text-sm font-medium text-slate-700">
+              <label className="text-sm font-medium text-[var(--text-secondary)]">
                 Preferred end *
                 <input
                   type="date"
@@ -421,12 +421,12 @@ export default function CollegeCustomRequestsPanel({ canSubmit = true }: { canSu
                   value={form.preferredEndDate}
                   onChange={e => setForm(prev => ({ ...prev, preferredEndDate: e.target.value }))}
                 />
-                {formErrors.preferredEndDate && <span className="mt-1 block text-xs text-rose-700">{formErrors.preferredEndDate}</span>}
+                {formErrors.preferredEndDate && <span className="mt-1 block text-xs text-[var(--status-error-text)]">{formErrors.preferredEndDate}</span>}
               </label>
             </div>
           </div>
 
-          <label className="block text-sm font-medium text-slate-700">
+          <label className="block text-sm font-medium text-[var(--text-secondary)]">
             Description (optional)
             <textarea
               rows={2}
@@ -436,7 +436,7 @@ export default function CollegeCustomRequestsPanel({ canSubmit = true }: { canSu
             />
           </label>
 
-          <label className="block text-sm font-medium text-slate-700">
+          <label className="block text-sm font-medium text-[var(--text-secondary)]">
             Learning objectives *
             <textarea
               rows={3}
@@ -444,11 +444,11 @@ export default function CollegeCustomRequestsPanel({ canSubmit = true }: { canSu
               value={form.learningObjectives}
               onChange={e => setForm(prev => ({ ...prev, learningObjectives: e.target.value }))}
             />
-            {formErrors.learningObjectives && <span className="mt-1 block text-xs text-rose-700">{formErrors.learningObjectives}</span>}
+            {formErrors.learningObjectives && <span className="mt-1 block text-xs text-[var(--status-error-text)]">{formErrors.learningObjectives}</span>}
           </label>
 
           <div className="grid gap-4 md:grid-cols-2">
-            <label className="text-sm font-medium text-slate-700">
+            <label className="text-sm font-medium text-[var(--text-secondary)]">
               Special requirements (optional)
               <textarea
                 rows={2}
@@ -457,7 +457,7 @@ export default function CollegeCustomRequestsPanel({ canSubmit = true }: { canSu
                 onChange={e => setForm(prev => ({ ...prev, specialRequirements: e.target.value }))}
               />
             </label>
-            <label className="text-sm font-medium text-slate-700">
+            <label className="text-sm font-medium text-[var(--text-secondary)]">
               Additional notes (optional)
               <textarea
                 rows={2}
@@ -532,8 +532,8 @@ export default function CollegeCustomRequestsPanel({ canSubmit = true }: { canSu
             role={notice.tone === 'error' ? 'alert' : 'status'}
             className={`rounded-xl border p-4 text-sm ${
               notice.tone === 'error'
-                ? 'border-rose-200 bg-rose-50 text-rose-900'
-                : 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                ? 'border-rose-500/40 bg-[var(--status-error-bg)] text-[var(--status-error-text)]'
+                : 'border-emerald-500/40 bg-[var(--status-success-bg)] text-[var(--status-success-text)]'
             }`}
           >
             {notice.text}
@@ -541,35 +541,35 @@ export default function CollegeCustomRequestsPanel({ canSubmit = true }: { canSu
         )}
 
         <section className={panel + ' p-6'}>
-          <p className="text-xs font-semibold tracking-wider text-teal-800 uppercase">
+          <p className="text-xs font-semibold tracking-wider text-[var(--accent-primary)] uppercase">
             {exposureTypeLabel(selected.exposureType)} · {selected.departmentName}
           </p>
-          <h2 className="mt-1 text-2xl font-bold text-slate-900">{selected.title}</h2>
-          <p className="mt-1 text-sm text-slate-600">
+          <h2 className="mt-1 text-2xl font-bold text-[var(--text-primary)]">{selected.title}</h2>
+          <p className="mt-1 text-sm text-[var(--text-muted)]">
             Target industry: <strong>{selected.industryName ?? `Industry #${selected.industryId}`}</strong>
           </p>
-          {selected.description && <p className="mt-3 text-sm text-slate-700">{selected.description}</p>}
+          {selected.description && <p className="mt-3 text-sm text-[var(--text-secondary)]">{selected.description}</p>}
 
-          <dl className="mt-4 grid gap-4 border-t border-slate-100 pt-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+          <dl className="mt-4 grid gap-4 border-t border-[var(--border-subtle)] pt-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
             <div>
-              <dt className="text-slate-500">Students</dt>
+              <dt className="text-[var(--text-muted)]">Students</dt>
               <dd className="mt-0.5 font-medium">{selected.participantCount}</dd>
             </div>
             <div>
-              <dt className="text-slate-500">Preferred Dates</dt>
+              <dt className="text-[var(--text-muted)]">Preferred Dates</dt>
               <dd className="mt-0.5 font-medium">{selected.preferredStartDate} to {selected.preferredEndDate}</dd>
             </div>
             <div>
-              <dt className="text-slate-500">Requested By</dt>
+              <dt className="text-[var(--text-muted)]">Requested By</dt>
               <dd className="mt-0.5 font-medium">{selected.requestedByName ?? '—'}</dd>
             </div>
             <div>
-              <dt className="text-slate-500">Updated</dt>
+              <dt className="text-[var(--text-muted)]">Updated</dt>
               <dd className="mt-0.5 font-medium">{dateTime(selected.updatedAt)}</dd>
             </div>
           </dl>
 
-          <div className="mt-4 space-y-2 border-t border-slate-100 pt-4 text-sm">
+          <div className="mt-4 space-y-2 border-t border-[var(--border-subtle)] pt-4 text-sm">
             <p><strong>Learning objectives:</strong> {selected.learningObjectives}</p>
             {selected.specialRequirements && (
               <p><strong>Special requirements:</strong> {selected.specialRequirements}</p>
@@ -583,23 +583,23 @@ export default function CollegeCustomRequestsPanel({ canSubmit = true }: { canSu
         {selected.proposedStartAt && (
           <section className={panel + ' space-y-3 p-5'}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-lg font-semibold text-slate-900">Industry Schedule Proposal</h3>
+              <h3 className="text-lg font-semibold text-[var(--text-primary)]">Industry Schedule Proposal</h3>
               {selected.collegeScheduleResponse && <Status value={selected.collegeScheduleResponse} />}
             </div>
             <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
               <div>
-                <dt className="text-slate-500">Proposed Window</dt>
+                <dt className="text-[var(--text-muted)]">Proposed Window</dt>
                 <dd className="font-medium">{dateTime(selected.proposedStartAt)} – {dateTime(selected.proposedEndAt ?? '')}</dd>
               </div>
               <div>
-                <dt className="text-slate-500">Delivery & Location</dt>
+                <dt className="text-[var(--text-muted)]">Delivery & Location</dt>
                 <dd className="font-medium">
                   {humanize(selected.proposedDeliveryMode ?? '')}
                   {selected.proposedLocation ? ` · ${selected.proposedLocation}` : ''}
                 </dd>
               </div>
               <div>
-                <dt className="text-slate-500">Capacity & Pricing</dt>
+                <dt className="text-[var(--text-muted)]">Capacity & Pricing</dt>
                 <dd className="font-medium">
                   {selected.proposedCapacity} seats ·{' '}
                   {selected.proposedPricingType === 'PAID'
@@ -609,14 +609,14 @@ export default function CollegeCustomRequestsPanel({ canSubmit = true }: { canSu
               </div>
               {selected.scheduleProposalNotes && (
                 <div>
-                  <dt className="text-slate-500">Notes</dt>
+                  <dt className="text-[var(--text-muted)]">Notes</dt>
                   <dd className="font-medium">{selected.scheduleProposalNotes}</dd>
                 </div>
               )}
             </dl>
 
             {canSubmit && hasPendingProposal && (
-              <div className="space-y-3 border-t border-slate-100 pt-3">
+              <div className="space-y-3 border-t border-[var(--border-subtle)] pt-3">
                 <input
                   className={field}
                   placeholder="Schedule response remarks (required if declining)…"
@@ -634,7 +634,7 @@ export default function CollegeCustomRequestsPanel({ canSubmit = true }: { canSu
                   </button>
                   <button
                     type="button"
-                    className="inline-flex items-center gap-2 rounded-lg border border-rose-200 px-3 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50"
+                    className="inline-flex items-center gap-2 rounded-lg border border-rose-500/40 px-3 py-2 text-sm font-semibold text-[var(--status-error-text)] hover:bg-[var(--status-error-bg)]"
                     disabled={busyAction !== null}
                     onClick={() => void handleScheduleResponse(selected.id, 'DECLINE')}
                   >
@@ -647,7 +647,7 @@ export default function CollegeCustomRequestsPanel({ canSubmit = true }: { canSu
         )}
 
         {selected.status === 'SCHEDULED' && (
-          <section className="rounded-xl border border-emerald-200 bg-emerald-50 p-5 text-sm text-emerald-950">
+          <section className="rounded-xl border border-emerald-500/40 bg-[var(--status-success-bg)] p-5 text-sm text-[var(--status-success-text)]">
             <div className="flex items-center gap-2 font-semibold">
               <CalendarCheck size={17} /> Exposure Scheduled
             </div>
@@ -655,7 +655,7 @@ export default function CollegeCustomRequestsPanel({ canSubmit = true }: { canSu
               {formatCustomScheduleSummary(selected)}
               {selected.scheduledAt ? ` (${dateTime(selected.scheduledAt)})` : ''}
             </p>
-            <p className="mt-1 text-xs text-emerald-900">
+            <p className="mt-1 text-xs text-[var(--status-success-text)]">
               Scheduling creates or links an industry opportunity and session; create a college booking separately from Bookings or Opportunities when ready.
             </p>
           </section>
@@ -663,7 +663,7 @@ export default function CollegeCustomRequestsPanel({ canSubmit = true }: { canSu
 
         {canSubmit && canModifyActive && (
           <section className={panel + ' space-y-3 p-5'}>
-            <h3 className="text-sm font-semibold text-slate-900">Cancel or withdraw request</h3>
+            <h3 className="text-sm font-semibold text-[var(--text-primary)]">Cancel or withdraw request</h3>
             <input
               className={field}
               placeholder="Optional reason…"
@@ -681,7 +681,7 @@ export default function CollegeCustomRequestsPanel({ canSubmit = true }: { canSu
               </button>
               <button
                 type="button"
-                className="rounded-lg border border-rose-200 px-3 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50"
+                className="rounded-lg border border-rose-500/40 px-3 py-2 text-sm font-semibold text-[var(--status-error-text)] hover:bg-[var(--status-error-bg)]"
                 disabled={busyAction !== null}
                 onClick={() => void handleCancelOrWithdraw(selected.id, 'cancel')}
               >
@@ -693,19 +693,19 @@ export default function CollegeCustomRequestsPanel({ canSubmit = true }: { canSu
 
         {selected.history.length > 0 && (
           <section className={panel + ' p-5'}>
-            <h3 className="text-lg font-semibold text-slate-900">Status History</h3>
+            <h3 className="text-lg font-semibold text-[var(--text-primary)]">Status History</h3>
             <ul className="mt-3 space-y-2 text-sm">
               {selected.history.map(entry => (
-                <li key={entry.id} className="rounded-lg border border-slate-200 p-3">
+                <li key={entry.id} className="rounded-lg border border-[var(--border-subtle)] p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-semibold">{humanize(entry.eventType)}</span>
-                    <span className="text-xs text-slate-500">{dateTime(entry.occurredAt)}</span>
+                    <span className="text-xs text-[var(--text-muted)]">{dateTime(entry.occurredAt)}</span>
                   </div>
-                  <p className="mt-1 text-xs text-slate-600">
+                  <p className="mt-1 text-xs text-[var(--text-muted)]">
                     {entry.actorName}
                     {entry.fromStatus ? ` · ${humanize(entry.fromStatus)} -> ${humanize(entry.toStatus)}` : ` · ${humanize(entry.toStatus)}`}
                   </p>
-                  {entry.remarks && <p className="mt-1 text-xs text-slate-700">{entry.remarks}</p>}
+                  {entry.remarks && <p className="mt-1 text-xs text-[var(--text-secondary)]">{entry.remarks}</p>}
                 </li>
               ))}
             </ul>
@@ -719,8 +719,8 @@ export default function CollegeCustomRequestsPanel({ canSubmit = true }: { canSu
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-slate-900">Custom exposure requests</h2>
-          <p className="text-sm text-slate-600">
+          <h2 className="text-xl font-bold text-[var(--text-primary)]">Custom exposure requests</h2>
+          <p className="text-sm text-[var(--text-muted)]">
             Request tailored industrial visits, training cohorts, or equipment sessions from verified industries.
           </p>
         </div>
@@ -736,8 +736,8 @@ export default function CollegeCustomRequestsPanel({ canSubmit = true }: { canSu
           role={notice.tone === 'error' ? 'alert' : 'status'}
           className={`rounded-xl border p-4 text-sm ${
             notice.tone === 'error'
-              ? 'border-rose-200 bg-rose-50 text-rose-900'
-              : 'border-emerald-200 bg-emerald-50 text-emerald-900'
+              ? 'border-rose-500/40 bg-[var(--status-error-bg)] text-[var(--status-error-text)]'
+              : 'border-emerald-500/40 bg-[var(--status-success-bg)] text-[var(--status-success-text)]'
           }`}
         >
           {notice.text}
@@ -771,8 +771,8 @@ export default function CollegeCustomRequestsPanel({ canSubmit = true }: { canSu
               {requestsResult.data.items.map(req => (
                 <tr key={req.id}>
                   <td>
-                    <p className="font-semibold text-slate-900">{req.title}</p>
-                    <p className="text-xs text-slate-500">{exposureTypeLabel(req.exposureType)}</p>
+                    <p className="font-semibold text-[var(--text-primary)]">{req.title}</p>
+                    <p className="text-xs text-[var(--text-muted)]">{exposureTypeLabel(req.exposureType)}</p>
                   </td>
                   <td>{req.industryName ?? `Industry #${req.industryId}`}</td>
                   <td>{req.departmentName}</td>

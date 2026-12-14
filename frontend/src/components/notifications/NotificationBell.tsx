@@ -25,7 +25,31 @@ export default function NotificationBell({ notificationsPath }: { notificationsP
 
   const mountedRef = useRef(true)
   const inFlightRef = useRef(false)
+  const containerRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
   const portal = inferPortalFromPath(notificationsPath)
+
+  useEffect(() => {
+    if (!open) return
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        setOpen(false)
+        triggerRef.current?.focus()
+      }
+    }
+    function onPointerDown(event: MouseEvent) {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+        setOpen(false)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('mousedown', onPointerDown)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('mousedown', onPointerDown)
+    }
+  }, [open])
 
   useEffect(() => {
     mountedRef.current = true
@@ -89,18 +113,19 @@ export default function NotificationBell({ notificationsPath }: { notificationsP
   }
 
   return (
-    <div className="relative">
+    <div ref={containerRef} className="relative">
       <button
+        ref={triggerRef}
         type="button"
         aria-label="Notifications"
         aria-expanded={open}
         aria-haspopup="true"
         onClick={() => setOpen(current => !current)}
-        className="relative rounded-lg p-2 text-slate-700 hover:bg-slate-100"
+        className="relative rounded-lg p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-surface-secondary)] expo-focus-transition"
       >
         <Bell size={19} aria-hidden="true" />
         {unreadCount !== null && unreadCount > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 rounded-full bg-teal-700 px-1.5 py-0.5 text-[10px] font-bold text-white">
+          <span className="absolute -top-0.5 -right-0.5 rounded-full bg-gradient-to-br from-[#B68B35] to-[#E8C779] px-1.5 py-0.5 text-[10px] font-bold text-[#080808]">
             {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         )}
@@ -108,25 +133,22 @@ export default function NotificationBell({ notificationsPath }: { notificationsP
 
       {open && (
         <div
-          className="absolute right-0 z-20 mt-2 w-80 rounded-xl border border-slate-200 bg-white p-3 shadow-lg"
-          onKeyDown={event => {
-            if (event.key === 'Escape') setOpen(false)
-          }}
+          className="expo-modal-in absolute right-0 z-30 mt-2 w-[min(20rem,calc(100vw-1.5rem))] rounded-xl border border-[var(--border-gold)]/45 bg-[var(--bg-surface)] p-3 text-[var(--text-primary)] shadow-[var(--shadow-lg)]"
         >
-          <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-            <span className="text-sm font-semibold text-slate-900">Notifications</span>
+          <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-2">
+            <span className="text-sm font-semibold text-[var(--text-primary)]">Notifications</span>
             <Link
               to={notificationsPath}
               onClick={() => setOpen(false)}
-              className="text-xs font-semibold text-teal-700 hover:underline"
+              className="text-xs font-semibold text-[var(--accent-primary)] hover:underline"
             >
               View history
             </Link>
           </div>
 
           {unavailable ? (
-            <div className="mt-3 flex items-start gap-2 rounded-lg bg-amber-50 p-2.5 text-xs text-amber-950">
-              <ShieldAlert size={14} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
+            <div className="mt-3 flex items-start gap-2 rounded-lg bg-[var(--status-warning-bg)] p-2.5 text-xs text-[var(--status-warning-text)]">
+              <ShieldAlert size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
               <p>Live notifications are unavailable right now.</p>
             </div>
           ) : recent.length > 0 ? (
@@ -137,18 +159,20 @@ export default function NotificationBell({ notificationsPath }: { notificationsP
                   <li
                     key={item.id}
                     className={`rounded-lg border p-2 text-xs ${
-                      item.read ? 'border-slate-100 bg-white' : 'border-teal-200 bg-teal-50/50'
+                      item.read
+                        ? 'border-[var(--border-subtle)] bg-[var(--bg-surface)]'
+                        : 'border-blue-400/40 bg-blue-500/10'
                     }`}
                   >
-                    <p className="font-semibold text-slate-900">{item.title}</p>
-                    <p className="mt-0.5 text-slate-600">{item.description}</p>
+                    <p className="font-semibold text-[var(--text-primary)]">{item.title}</p>
+                    <p className="mt-0.5 text-[var(--text-secondary)]">{item.description}</p>
                     <div className="mt-1 flex items-center justify-between gap-2">
-                      <span className="text-[11px] text-slate-400">{dateTime(item.createdAt)}</span>
+                      <span className="text-[11px] text-[var(--text-muted)]">{dateTime(item.createdAt)}</span>
                       {safeRoute && (
                         <Link
                           to={safeRoute}
                           onClick={() => void handleRecentClick(item)}
-                          className="text-[11px] font-semibold text-teal-700 hover:underline"
+                          className="text-[11px] font-semibold text-[#2563EB] hover:underline dark:text-[#38BDF8]"
                         >
                           {item.targetLabel ?? 'Open'}
                         </Link>
@@ -159,7 +183,7 @@ export default function NotificationBell({ notificationsPath }: { notificationsP
               })}
             </ul>
           ) : (
-            <p className="py-4 text-center text-xs text-slate-500">No recent notifications.</p>
+            <p className="py-4 text-center text-xs text-[var(--text-muted)]">No recent notifications.</p>
           )}
         </div>
       )}

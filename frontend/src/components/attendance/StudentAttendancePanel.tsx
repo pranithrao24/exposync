@@ -50,7 +50,7 @@ function PendingNotice({ message }: { message: string }) {
   return (
     <div
       role="status"
-      className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
+      className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-[var(--status-warning-bg)] p-4 text-sm text-[var(--status-warning-text)]"
     >
       <ShieldAlert size={18} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
       <p>{message}</p>
@@ -225,21 +225,21 @@ function StudentAttendanceDetail({
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-block rounded-full bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-900">
+              <span className="inline-block rounded-full bg-[#B68B35]/15 px-2.5 py-1 text-xs font-semibold text-[var(--accent-primary)]">
                 {exposureTypeLabel(detail.exposureType)}
               </span>
               <Status value={detail.attendanceStatus} />
               <Status value={detail.windowStatus} />
             </div>
             <h3 className="mt-3 text-xl font-bold">{detail.opportunityTitle}</h3>
-            <p className="mt-1 text-sm text-slate-600">
+            <p className="mt-1 text-sm text-[var(--text-muted)]">
               {detail.industryName ?? `Industry #${detail.industryId}`} · Ref {detail.bookingReference}
               {detail.location ? ` · ${detail.location}` : ''}
             </p>
           </div>
-          <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm">
-            <p className="text-xs text-slate-500">Attendance state</p>
-            <p className="mt-1 font-semibold text-slate-900">
+          <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)] px-4 py-3 text-sm">
+            <p className="text-xs text-[var(--text-muted)]">Attendance state</p>
+            <p className="mt-1 font-semibold text-[var(--text-primary)]">
               {detail.bookingStatus === 'COMPLETED'
                 ? 'Completed (read-only history)'
                 : liveMutationEligibility.eligible
@@ -249,23 +249,23 @@ function StudentAttendanceDetail({
           </div>
         </div>
 
-        <dl className="mt-5 grid gap-4 border-t border-slate-100 pt-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+        <dl className="mt-5 grid gap-4 border-t border-[var(--border-subtle)] pt-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <dt className="text-slate-500">Session schedule</dt>
+            <dt className="text-[var(--text-muted)]">Session schedule</dt>
             <dd className="mt-1 font-medium">
               {detail.sessionStartAt ? dateTime(detail.sessionStartAt) : detail.sessionTitle ?? '—'}
             </dd>
           </div>
           <div>
-            <dt className="text-slate-500">Verification method</dt>
+            <dt className="text-[var(--text-muted)]">Verification method</dt>
             <dd className="mt-1 font-medium">{detail.methodUsed ? humanize(detail.methodUsed) : '—'}</dd>
           </div>
           <div>
-            <dt className="text-slate-500">Check-in timestamp</dt>
+            <dt className="text-[var(--text-muted)]">Check-in timestamp</dt>
             <dd className="mt-1 font-medium">{detail.checkInAt ? dateTime(detail.checkInAt) : 'Not checked in'}</dd>
           </div>
           <div>
-            <dt className="text-slate-500">Check-out / verification</dt>
+            <dt className="text-[var(--text-muted)]">Check-out / verification</dt>
             <dd className="mt-1 font-medium">
               {detail.verifiedAt
                 ? `Verified ${dateTime(detail.verifiedAt)}`
@@ -278,7 +278,7 @@ function StudentAttendanceDetail({
       </section>
 
       {qrActionError && (
-        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">
+        <div role="alert" className="rounded-xl border border-rose-500/40 bg-[var(--status-error-bg)] p-4 text-sm text-[var(--status-error-text)]">
           {qrActionError}
         </div>
       )}
@@ -445,11 +445,11 @@ export default function StudentAttendancePanel({
         <div className="space-y-4">
           <section className={panel + ' flex flex-wrap items-start justify-between gap-4 p-5'}>
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
                 Selected booking · {selectedBookingContext.bookingReference}
               </p>
               <h3 className="mt-1 text-lg font-semibold">{selectedBookingContext.opportunityTitle}</h3>
-              <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-600">
+              <p className="mt-1 flex items-center gap-1.5 text-sm text-[var(--text-muted)]">
                 <Calendar size={14} aria-hidden="true" />
                 <span>
                   {selectedBookingContext.sessionStartAt
@@ -469,7 +469,7 @@ export default function StudentAttendancePanel({
           </section>
 
           {contextQrError && (
-            <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">
+            <div role="alert" className="rounded-xl border border-rose-500/40 bg-[var(--status-error-bg)] p-4 text-sm text-[var(--status-error-text)]">
               {contextQrError}
             </div>
           )}
@@ -506,7 +506,7 @@ export default function StudentAttendancePanel({
         <section className={panel + ' flex flex-wrap items-center justify-between gap-4 p-5'}>
           <div>
             <h3 className="text-base font-semibold">Confirmed sessions & QR check-in</h3>
-            <p className="mt-1 text-sm text-slate-600">
+            <p className="mt-1 text-sm text-[var(--text-muted)]">
               Cancelled, rejected, expired or unsettled bookings are excluded from live QR attendance. Historical records remain viewable after booking completion.
             </p>
           </div>
@@ -572,10 +572,10 @@ export default function StudentAttendancePanel({
               { allowCompletedRead: true },
             )
             return (
-              <tr key={item.id} className="hover:bg-slate-50">
+              <tr key={item.id} className="hover:bg-[var(--bg-surface-secondary)]">
                 <td className="min-w-44">
-                  <p className="font-semibold text-slate-900">{item.opportunityTitle}</p>
-                  <p className="text-xs text-slate-500">{item.industryName ?? `Industry #${item.industryId}`}</p>
+                  <p className="font-semibold text-[var(--text-primary)]">{item.opportunityTitle}</p>
+                  <p className="text-xs text-[var(--text-muted)]">{item.industryName ?? `Industry #${item.industryId}`}</p>
                 </td>
                 <td>{exposureTypeLabel(item.exposureType)}</td>
                 <td className="whitespace-nowrap">

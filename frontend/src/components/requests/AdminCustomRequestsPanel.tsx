@@ -77,25 +77,25 @@ export default function AdminCustomRequestsPanel() {
           <Status value={selected.status} />
         </div>
         <section className={panel + ' p-6'}>
-          <p className="text-xs font-semibold tracking-wider text-teal-800 uppercase">
+          <p className="text-xs font-semibold tracking-wider text-[var(--accent-primary)] uppercase">
             {exposureTypeLabel(selected.exposureType)} · {selected.departmentName} · Read-only Oversight
           </p>
-          <h2 className="mt-1 text-2xl font-bold text-slate-900">{selected.title}</h2>
-          <p className="mt-1 text-sm text-slate-600">
+          <h2 className="mt-1 text-2xl font-bold text-[var(--text-primary)]">{selected.title}</h2>
+          <p className="mt-1 text-sm text-[var(--text-muted)]">
             {selected.collegeName ?? `College #${selected.collegeId}`} {'->'}{' '}
             {selected.industryName ?? `Industry #${selected.industryId}`}
           </p>
-          <dl className="mt-4 grid gap-4 border-t border-slate-100 pt-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+          <dl className="mt-4 grid gap-4 border-t border-[var(--border-subtle)] pt-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
             <div>
-              <dt className="text-slate-500">Students</dt>
+              <dt className="text-[var(--text-muted)]">Students</dt>
               <dd className="mt-0.5 font-medium">{selected.participantCount}</dd>
             </div>
             <div>
-              <dt className="text-slate-500">Preferred Dates</dt>
+              <dt className="text-[var(--text-muted)]">Preferred Dates</dt>
               <dd className="mt-0.5 font-medium">{selected.preferredStartDate} to {selected.preferredEndDate}</dd>
             </div>
             <div>
-              <dt className="text-slate-500">Schedule Result</dt>
+              <dt className="text-[var(--text-muted)]">Schedule Result</dt>
               <dd className="mt-0.5 font-medium">
                 {selected.resultingSessionId
                   ? `Opp #${selected.resultingOpportunityId} / Session #${selected.resultingSessionId}`
@@ -103,20 +103,20 @@ export default function AdminCustomRequestsPanel() {
               </dd>
             </div>
             <div>
-              <dt className="text-slate-500">Updated</dt>
+              <dt className="text-[var(--text-muted)]">Updated</dt>
               <dd className="mt-0.5 font-medium">{dateTime(selected.updatedAt)}</dd>
             </div>
           </dl>
-          <div className="mt-4 space-y-2 border-t border-slate-100 pt-4 text-sm">
+          <div className="mt-4 space-y-2 border-t border-[var(--border-subtle)] pt-4 text-sm">
             <p><strong>Learning objectives:</strong> {selected.learningObjectives}</p>
             {selected.reviewerRemarks && (
               <p><strong>Reviewer remarks:</strong> {selected.reviewerRemarks}</p>
             )}
           </div>
           {selected.history.length > 0 && (
-            <div className="mt-4 border-t border-slate-100 pt-4">
-              <h3 className="text-sm font-semibold text-slate-900">History</h3>
-              <ul className="mt-2 space-y-1 text-xs text-slate-600">
+            <div className="mt-4 border-t border-[var(--border-subtle)] pt-4">
+              <h3 className="text-sm font-semibold text-[var(--text-primary)]">History</h3>
+              <ul className="mt-2 space-y-1 text-xs text-[var(--text-muted)]">
                 {selected.history.map(item => (
                   <li key={item.id}>
                     <strong>{humanize(item.eventType)}</strong> by {item.actorName} · {dateTime(item.occurredAt)}
@@ -133,7 +133,7 @@ export default function AdminCustomRequestsPanel() {
   if (failed) {
     return (
       <div className={panel + ' p-6 text-sm'}>
-        <p className="text-rose-700">Unable to load custom exposure requests.</p>
+        <p className="text-[var(--status-error-text)]">Unable to load custom exposure requests.</p>
         <button type="button" className={secondary + ' mt-3'} onClick={() => setRevision(r => r + 1)}>
           <RotateCcw size={15} /> Retry
         </button>
@@ -143,19 +143,19 @@ export default function AdminCustomRequestsPanel() {
 
   return (
     <div className="space-y-6">
-      <p className="text-sm text-slate-600">
+      <p className="text-sm text-[var(--text-muted)]">
         Read-only cross-organization oversight of college custom exposure requests.
       </p>
 
       {result?.status === 'unavailable' && (
-        <div role="status" className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+        <div role="status" className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-[var(--status-warning-bg)] p-4 text-sm text-[var(--status-warning-text)]">
           <ShieldAlert size={18} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
           <p>{result.reason}</p>
         </div>
       )}
 
       {detailError && (
-        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">
+        <div role="alert" className="rounded-xl border border-rose-500/40 bg-[var(--status-error-bg)] p-4 text-sm text-[var(--status-error-text)]">
           {detailError}
         </div>
       )}
@@ -185,8 +185,8 @@ export default function AdminCustomRequestsPanel() {
               {result.data.items.map(req => (
                 <tr key={req.id}>
                   <td>
-                    <p className="font-semibold text-slate-900">{req.title}</p>
-                    <p className="text-xs text-slate-500">{exposureTypeLabel(req.exposureType)}</p>
+                    <p className="font-semibold text-[var(--text-primary)]">{req.title}</p>
+                    <p className="text-xs text-[var(--text-muted)]">{exposureTypeLabel(req.exposureType)}</p>
                   </td>
                   <td>{req.collegeName ?? `College #${req.collegeId}`}</td>
                   <td>{req.industryName ?? `Industry #${req.industryId}`}</td>

@@ -45,7 +45,7 @@ function PendingNotice({ message }: { message: string }) {
   return (
     <div
       role="status"
-      className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
+      className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-[var(--status-warning-bg)] p-4 text-sm text-[var(--status-warning-text)]"
     >
       <ShieldAlert size={18} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
       <p>{message}</p>
@@ -133,35 +133,35 @@ export default function CollegeAttendancePanel({
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-block rounded-full bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-900">
+                <span className="inline-block rounded-full bg-[#B68B35]/15 px-2.5 py-1 text-xs font-semibold text-[var(--accent-primary)]">
                   {exposureTypeLabel(selectedRecord.exposureType)}
                 </span>
                 <Status value={selectedRecord.attendanceStatus} />
               </div>
               <h3 className="mt-3 text-xl font-bold">{selectedRecord.studentName}</h3>
-              <p className="mt-1 text-sm text-slate-600">
+              <p className="mt-1 text-sm text-[var(--text-muted)]">
                 {selectedRecord.departmentName ?? 'Unassigned department'}
                 {selectedRecord.rollNumber ? ` · Roll ${selectedRecord.rollNumber}` : ''}
               </p>
             </div>
-            <span className="font-mono text-xs font-semibold text-slate-600">
+            <span className="font-mono text-xs font-semibold text-[var(--text-muted)]">
               Ref {selectedRecord.bookingReference}
             </span>
           </div>
 
-          <dl className="mt-5 grid gap-4 border-t border-slate-100 pt-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
+          <dl className="mt-5 grid gap-4 border-t border-[var(--border-subtle)] pt-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
             <div>
-              <dt className="text-slate-500">Opportunity</dt>
+              <dt className="text-[var(--text-muted)]">Opportunity</dt>
               <dd className="mt-1 font-medium">{selectedRecord.opportunityTitle}</dd>
             </div>
             <div>
-              <dt className="text-slate-500">Host industry</dt>
+              <dt className="text-[var(--text-muted)]">Host industry</dt>
               <dd className="mt-1 font-medium">
                 {selectedRecord.industryName ?? `Industry #${selectedRecord.industryId}`}
               </dd>
             </div>
             <div>
-              <dt className="text-slate-500">Scheduled session</dt>
+              <dt className="text-[var(--text-muted)]">Scheduled session</dt>
               <dd className="mt-1 font-medium">
                 {selectedRecord.sessionStartAt
                   ? dateTime(selectedRecord.sessionStartAt)
@@ -169,19 +169,19 @@ export default function CollegeAttendancePanel({
               </dd>
             </div>
             <div>
-              <dt className="text-slate-500">Check-in time</dt>
+              <dt className="text-[var(--text-muted)]">Check-in time</dt>
               <dd className="mt-1 font-medium">
                 {selectedRecord.checkInAt ? dateTime(selectedRecord.checkInAt) : 'Not checked in'}
               </dd>
             </div>
             <div>
-              <dt className="text-slate-500">Check-out time</dt>
+              <dt className="text-[var(--text-muted)]">Check-out time</dt>
               <dd className="mt-1 font-medium">
                 {selectedRecord.checkOutAt ? dateTime(selectedRecord.checkOutAt) : 'Not checked out'}
               </dd>
             </div>
             <div>
-              <dt className="text-slate-500">Verification & method</dt>
+              <dt className="text-[var(--text-muted)]">Verification & method</dt>
               <dd className="mt-1 font-medium">
                 {selectedRecord.methodUsed ? humanize(selectedRecord.methodUsed) : '—'}
                 {selectedRecord.verifiedAt ? ` · Verified ${dateTime(selectedRecord.verifiedAt)}` : ''}
@@ -195,8 +195,8 @@ export default function CollegeAttendancePanel({
 
   return (
     <div className="space-y-6">
-      <section className={panel + ' p-4 text-sm text-slate-700'}>
-        <p className="font-semibold text-slate-900">Read-only college attendance monitoring</p>
+      <section className={panel + ' p-4 text-sm text-[var(--text-secondary)]'}>
+        <p className="font-semibold text-[var(--text-primary)]">Read-only college attendance monitoring</p>
         <p className="mt-1">
           {collegeAdmin
             ? 'Review student attendance across your institution departments and confirmed or completed industry bookings.'
@@ -208,7 +208,7 @@ export default function CollegeAttendancePanel({
       {selectedBookingContext && (
         <section className={panel + ' flex flex-wrap items-center justify-between gap-3 p-4 text-sm'}>
           <div>
-            <span className="font-semibold text-slate-900">
+            <span className="font-semibold text-[var(--text-primary)]">
               Booking attendance scope: {selectedBookingContext.bookingReference}
             </span>{' '}
             · {selectedBookingContext.opportunityTitle}
@@ -331,15 +331,15 @@ export default function CollegeAttendancePanel({
           }
         >
           {!!records.length && records.map(item => (
-            <tr key={item.id} className="hover:bg-slate-50">
+            <tr key={item.id} className="hover:bg-[var(--bg-surface-secondary)]">
               <td className="min-w-40">
-                <p className="font-semibold text-slate-900">{item.studentName}</p>
-                <p className="text-xs text-slate-500">{item.rollNumber ?? item.studentEmail}</p>
+                <p className="font-semibold text-[var(--text-primary)]">{item.studentName}</p>
+                <p className="text-xs text-[var(--text-muted)]">{item.rollNumber ?? item.studentEmail}</p>
               </td>
               <td>{item.departmentName ?? 'Unassigned'}</td>
               <td className="min-w-44">
                 <p className="font-medium">{item.opportunityTitle}</p>
-                <p className="text-xs text-slate-500">{item.industryName ?? `Industry #${item.industryId}`}</p>
+                <p className="text-xs text-[var(--text-muted)]">{item.industryName ?? `Industry #${item.industryId}`}</p>
               </td>
               <td>{exposureTypeLabel(item.exposureType)}</td>
               <td className="whitespace-nowrap">

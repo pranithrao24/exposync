@@ -1,8 +1,530 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: "Outfit";
+  src: url("./assets/fonts/outfit-latin-wght-normal.woff2") format("woff2-variations");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "DM Sans";
+  src: url("./assets/fonts/dm-sans-latin-wght-normal.woff2") format("woff2-variations");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
+
+:root {
+  /* Royal Black & Gold signature palette */
+  --color-obsidian: #080808;
+  --color-midnight: #101010;
+  --color-royal-gold: #B68B35;
+  --color-champagne-gold: #E8C779;
+  --color-premium-ivory: #F5E6C8;
+  --color-emerald: #10B981;
+  --color-amber: #F59E0B;
+  --color-rose: #F43F5E;
+  --color-info: #0284C7;
+
+  /* Signature gradients */
+  --gradient-metallic-gold: linear-gradient(115deg, #B68B35, #E8C779, #F5E6C8, #B68B35);
+  --gradient-royal-midnight: linear-gradient(135deg, #080808, #211B10, #101010);
+  --gradient-golden-aurora: radial-gradient(ellipse at top right, rgba(182, 139, 53, 0.20), transparent 65%);
+
+  /* Semantic surfaces — Royal Ivory (light) */
+  --bg-page: #FAF7F0;
+  --bg-nav: #080808;
+  --bg-surface: #FFFFFF;
+  --bg-surface-secondary: #F2EDE3;
+  --bg-surface-elevated: #FFFDF8;
+  --glass-surface: rgba(255, 253, 248, 0.86);
+  --glass-border: rgba(182, 139, 53, 0.30);
+
+  /* Semantic text — Royal Ivory (light) */
+  --text-primary: #211B12;
+  --text-secondary: #574A36;
+  --text-muted: #716553;
+
+  /* Brand accents — Royal Ivory (light) */
+  --accent-primary: #805B16;
+  --accent-gold: #B68B35;
+  --accent-highlight: #E8C779;
+
+  /* Borders (light) */
+  --border-subtle: #D8CBB4;
+  --border-strong: #B8A586;
+  --border-gold: #B68B35;
+
+  /* Buttons (light) */
+  --btn-primary-bg: #B68B35;
+  --btn-primary-hover: #9C7427;
+  --btn-primary-text: #080808;
+  --btn-secondary-bg: #FFFFFF;
+  --btn-secondary-hover: #F2EDE3;
+  --btn-secondary-text: #211B12;
+  --btn-secondary-border: #B68B35;
+
+  /* Status tokens (light — kept distinct from brand gold) */
+  --status-success-bg: #ECFDF5;
+  --status-success-text: #065F46;
+  --status-warning-bg: #FFFBEB;
+  --status-warning-text: #92400E;
+  --status-error-bg: #FFF1F2;
+  --status-error-text: #9F1239;
+  --status-info-bg: #EFF6FF;
+  --status-info-text: #1E40AF;
+  --status-disabled-bg: #EDE7DC;
+  --status-disabled-text: #716553;
+
+  /* Typography */
+  --font-heading: "Outfit", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-body: "DM Sans", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+
+  /* Focus, shadows, radii, spacing & motion */
+  --focus-ring: #805B16;
+  --shadow-sm: 0 1px 2px 0 rgb(33 27 18 / 0.06);
+  --shadow-md: 0 6px 16px -3px rgb(33 27 18 / 0.10);
+  --shadow-lg: 0 16px 34px -8px rgb(33 27 18 / 0.16);
+  --shadow-gold: 0 10px 26px -6px rgba(182, 139, 53, 0.34);
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --space-card: 1.5rem;
+  --duration-button: 180ms;
+  --duration-hover: 260ms;
+  --duration-entrance: 360ms;
+  --duration-modal: 250ms;
+  --duration-sidebar: 220ms;
+  --duration-flip: 460ms;
+}
+
+.dark,
+[data-theme="dark"] {
+  /* Semantic surfaces — Royal Midnight (dark) */
+  --bg-page: #101010;
+  --bg-nav: #080808;
+  --bg-surface: #171717;
+  --bg-surface-secondary: #242424;
+  --bg-surface-elevated: #1C1C1C;
+  --glass-surface: rgba(23, 23, 23, 0.80);
+  --glass-border: rgba(232, 199, 121, 0.24);
+
+  /* Semantic text — Royal Midnight (dark) */
+  --text-primary: #FAF7F0;
+  --text-secondary: #D4C5AA;
+  --text-muted: #B9AD98;
+
+  /* Brand accents — Royal Midnight (dark) */
+  --accent-primary: #E8C779;
+  --accent-gold: #B68B35;
+  --accent-highlight: #E8C779;
+
+  /* Borders (dark) */
+  --border-subtle: #353535;
+  --border-strong: #55462B;
+  --border-gold: #E8C779;
+
+  /* Buttons (dark) */
+  --btn-primary-bg: #B68B35;
+  --btn-primary-hover: #E8C779;
+  --btn-primary-text: #080808;
+  --btn-secondary-bg: #171717;
+  --btn-secondary-hover: #242424;
+  --btn-secondary-text: #FAF7F0;
+  --btn-secondary-border: #55462B;
+
+  /* Status tokens (dark — kept distinct from brand gold) */
+  --status-success-bg: rgb(16 185 129 / 0.16);
+  --status-success-text: #6EE7B7;
+  --status-warning-bg: rgb(245 158 11 / 0.18);
+  --status-warning-text: #FCD34D;
+  --status-error-bg: rgb(244 63 94 / 0.18);
+  --status-error-text: #FDA4AF;
+  --status-info-bg: rgb(56 189 248 / 0.16);
+  --status-info-text: #7DD3FC;
+  --status-disabled-bg: #242424;
+  --status-disabled-text: #8E8371;
+
+  --focus-ring: #E8C779;
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.45);
+  --shadow-md: 0 8px 20px -4px rgb(0 0 0 / 0.55);
+  --shadow-lg: 0 18px 36px -8px rgb(0 0 0 / 0.70);
+  --shadow-gold: 0 10px 28px -6px rgba(232, 199, 121, 0.24);
+}
+
 @layer base {
+  html {
+    font-family: var(--font-body);
+    background-color: var(--bg-page);
+    color: var(--text-primary);
+    scroll-behavior: smooth;
+    scroll-padding-top: 5rem;
+  }
+
+  body {
+    background-color: var(--bg-page);
+    color: var(--text-primary);
+    -webkit-font-smoothing: antialiased;
+    transition: background-color var(--duration-button) ease, color var(--duration-button) ease;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-heading);
+    letter-spacing: -0.02em;
+  }
+
   :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-    outline: 2px solid #0f766e;
+    outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
+    transition: outline-offset 120ms ease;
+  }
+}
+
+/* Signature surfaces & typography helpers */
+.expo-eyebrow {
+  font-family: var(--font-heading);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent-primary);
+}
+
+.expo-editorial-title {
+  font-family: var(--font-heading);
+  font-size: clamp(2rem, 4vw, 3.5rem);
+  line-height: 1.08;
+  font-weight: 700;
+}
+
+.expo-metric-value {
+  font-variant-numeric: tabular-nums;
+}
+
+.expo-glass {
+  background: var(--glass-surface);
+  border: 1px solid var(--glass-border);
+  backdrop-filter: blur(12px);
+}
+
+.expo-bg-midnight {
+  background: var(--gradient-royal-midnight);
+}
+
+.expo-bg-aurora {
+  background-image: var(--gradient-golden-aurora);
+}
+
+.expo-pattern-grid {
+  background-image:
+    linear-gradient(to right, rgba(182, 139, 53, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(182, 139, 53, 0.08) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+
+/* Signature Royal Gold buttons */
+.expo-btn-gold {
+  position: relative;
+  overflow: hidden;
+  background-image: var(--gradient-metallic-gold);
+  background-size: 180% 100%;
+  background-position: 0% 50%;
+  color: var(--btn-primary-text);
+  box-shadow: var(--shadow-sm);
+  transition:
+    background-position var(--duration-button) ease,
+    transform var(--duration-button) ease,
+    box-shadow var(--duration-button) ease;
+}
+
+.expo-btn-gold::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(105deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+  transform: translateX(-140%);
+  pointer-events: none;
+}
+
+.expo-btn-gold:hover:not(:disabled),
+.expo-btn-gold:focus-visible:not(:disabled) {
+  background-position: 100% 50%;
+  transform: scale(1.015);
+  box-shadow: var(--shadow-gold);
+}
+
+.expo-btn-gold:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.expo-btn-gold:hover:not(:disabled)::after,
+.expo-btn-gold:focus-visible:not(:disabled)::after {
+  transform: translateX(260%);
+  transition: transform 520ms ease;
+}
+
+.expo-btn-gold:disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.expo-btn-outline-gold {
+  border: 1px solid var(--btn-secondary-border);
+  background-color: var(--btn-secondary-bg);
+  color: var(--btn-secondary-text);
+  transition:
+    background-color var(--duration-button) ease,
+    border-color var(--duration-button) ease,
+    color var(--duration-button) ease,
+    transform var(--duration-button) ease;
+}
+
+.expo-btn-outline-gold:hover:not(:disabled) {
+  background-color: var(--btn-secondary-hover);
+  border-color: var(--accent-primary);
+}
+
+.expo-btn-outline-gold:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.expo-btn-destructive {
+  background-color: #BE123C;
+  color: #FFFFFF;
+  transition: background-color var(--duration-button) ease;
+}
+
+.expo-btn-destructive:hover:not(:disabled) {
+  background-color: #9F1239;
+}
+
+/* Motion keyframes & utilities */
+@keyframes expoFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes expoSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes expoSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes expoSheetIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes expoSlidePanelIn {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes expoToastIn {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes expoShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+@keyframes expoFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+@keyframes expoModalIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.expo-fade-in {
+  animation: expoFadeIn var(--duration-entrance) ease-out both;
+}
+
+.expo-slide-up {
+  animation: expoSlideUp var(--duration-entrance) cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.expo-slide-in {
+  animation: expoSlideIn var(--duration-sidebar) cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.expo-sheet-in {
+  animation: expoSheetIn var(--duration-modal) cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.expo-slide-panel-in {
+  animation: expoSlidePanelIn 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.expo-toast-in {
+  animation: expoToastIn 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.expo-float {
+  animation: expoFloat 6s ease-in-out infinite;
+}
+
+.expo-modal-in {
+  animation: expoModalIn var(--duration-modal) cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.expo-hover-lift {
+  transition:
+    transform var(--duration-hover) ease,
+    box-shadow var(--duration-hover) ease,
+    border-color var(--duration-hover) ease;
+}
+
+.expo-hover-lift:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+.expo-card-glow {
+  transition:
+    transform var(--duration-hover) ease,
+    box-shadow var(--duration-hover) ease,
+    border-color var(--duration-hover) ease;
+}
+
+.expo-card-glow:hover {
+  transform: translateY(-3px);
+  border-color: var(--border-gold);
+  box-shadow: var(--shadow-gold);
+}
+
+.expo-tilt-card {
+  transition:
+    transform var(--duration-hover) cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow var(--duration-hover) ease,
+    border-color var(--duration-hover) ease;
+}
+
+.expo-tilt-card:hover {
+  transform: perspective(900px) rotateX(1.5deg) translateY(-3px);
+  border-color: var(--border-gold);
+  box-shadow: var(--shadow-gold);
+}
+
+.expo-subtle-scale {
+  transition: transform var(--duration-button) ease;
+}
+
+.expo-subtle-scale:hover {
+  transform: scale(1.015);
+}
+
+.expo-focus-transition {
+  transition:
+    border-color var(--duration-button) ease,
+    box-shadow var(--duration-button) ease,
+    background-color var(--duration-button) ease;
+}
+
+.expo-skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--bg-surface-secondary) 25%,
+    var(--border-subtle) 50%,
+    var(--bg-surface-secondary) 75%
+  );
+  background-size: 200% 100%;
+  animation: expoShimmer 1.4s ease-in-out infinite;
+  border-radius: var(--radius-sm);
+}
+
+/* 3D Flashcard flip primitives */
+.expo-flip-scene {
+  perspective: 1200px;
+}
+
+.expo-flip-card {
+  transform-style: preserve-3d;
+  transition: transform var(--duration-flip) cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.expo-flip-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .expo-hover-lift:hover,
+  .expo-card-glow:hover,
+  .expo-tilt-card:hover,
+  .expo-subtle-scale:hover,
+  .expo-btn-gold:hover:not(:disabled),
+  .expo-btn-gold:focus-visible:not(:disabled),
+  .expo-btn-gold:active:not(:disabled),
+  .expo-btn-outline-gold:active:not(:disabled) {
+    transform: none;
+  }
+
+  .expo-btn-gold::after {
+    display: none;
+  }
+
+  .expo-skeleton {
+    animation: none;
+    background: var(--bg-surface-secondary);
   }
 }

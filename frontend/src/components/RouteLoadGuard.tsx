@@ -71,12 +71,12 @@ class ChunkErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryStat
           role="alert"
           className={
             this.props.compact
-              ? 'rounded-xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-950'
-              : 'mx-auto my-12 max-w-lg rounded-xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-950'
+              ? 'rounded-xl border border-rose-500/40 bg-[var(--status-error-bg)] p-6 text-sm text-[var(--status-error-text)]'
+              : 'mx-auto my-12 max-w-lg rounded-xl border border-rose-500/40 bg-[var(--status-error-bg)] p-6 text-sm text-[var(--status-error-text)]'
           }
         >
           <h2 className="text-base font-semibold">This section could not be loaded</h2>
-          <p className="mt-2 text-rose-900">
+          <p className="mt-2 text-[var(--status-error-text)]">
             A network or bundle update issue interrupted loading this view. Retry loading the module or return home.
           </p>
           <div className="mt-4 flex flex-wrap gap-3">
@@ -90,7 +90,7 @@ class ChunkErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryStat
             {!this.props.compact && (
               <Link
                 to="/"
-                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+                className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-secondary)]"
               >
                 Return to ExpoSync
               </Link>
@@ -123,8 +123,8 @@ export function RouteLoadGuard({
             aria-live="polite"
             className={
               compact
-                ? 'rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600'
-                : 'p-8 text-sm text-slate-600'
+                ? 'rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 text-sm text-[var(--text-muted)]'
+                : 'p-8 text-sm text-[var(--text-muted)]'
             }
           >
             {label}

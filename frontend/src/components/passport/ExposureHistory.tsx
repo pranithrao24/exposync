@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { ArrowLeft, Award, Calendar, CheckCircle2, ClipboardCheck, FolderKanban } from 'lucide-react'
+import { Award, Calendar, CheckCircle2, ClipboardCheck, FolderKanban } from 'lucide-react'
+import { SlideOverPanel } from '../ui/SlideOverPanel'
 import {
   Filters,
   Pagination,
@@ -41,93 +42,15 @@ export default function ExposureHistory({
   const [selectedEntry, setSelectedEntry] = useState<PassportExposureEntry | null>(null)
   const dateRangeError = validatePassportDateRange(filters.dateFrom, filters.dateTo)
 
-  if (selectedEntry) {
-    return (
-      <section className={panel + ' space-y-5 p-6'}>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <button
-            type="button"
-            className={secondary + ' inline-flex items-center gap-2'}
-            onClick={() => setSelectedEntry(null)}
-          >
-            <ArrowLeft size={15} aria-hidden="true" />
-            Back to exposure history
-          </button>
-          {selectedEntry.certificateSerialNumber && onOpenCertificates && (
-            <button type="button" className={secondary} onClick={onOpenCertificates}>
-              View certificate ({selectedEntry.certificateSerialNumber})
-            </button>
-          )}
-        </div>
-
-        <div className="border-b border-slate-200 pb-4">
-          <p className="text-xs font-semibold tracking-wide text-teal-700 uppercase">
-            {exposureTypeLabel(selectedEntry.exposureType)}
-          </p>
-          <h3 className="mt-1 text-xl font-bold text-slate-900">{selectedEntry.opportunityTitle}</h3>
-          <p className="mt-1 text-sm text-slate-600">
-            Partner Industry: <strong className="text-slate-900">{selectedEntry.industryName}</strong> · Completed {dateTime(selectedEntry.completionDate)}
-          </p>
-        </div>
-
-        <dl className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
-          <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-            <dt className="flex items-center gap-1.5 font-semibold text-slate-800">
-              <CheckCircle2 size={15} className="text-teal-700" aria-hidden="true" />
-              Verified attendance
-            </dt>
-            <dd className="mt-1 text-slate-700">{selectedEntry.attendanceSummary ?? '—'}</dd>
-            <dd className="mt-1 text-xs text-slate-500">
-              Verified hours: {selectedEntry.verifiedHours ?? '—'}
-            </dd>
-          </div>
-          <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-            <dt className="flex items-center gap-1.5 font-semibold text-slate-800">
-              <FolderKanban size={15} className="text-teal-700" aria-hidden="true" />
-              Project completion
-            </dt>
-            <dd className="mt-1 text-slate-700">{selectedEntry.projectTitle ?? 'Not applicable'}</dd>
-            {selectedEntry.projectStatus && (
-              <dd className="mt-1 text-xs text-slate-500">{selectedEntry.projectStatus}</dd>
-            )}
-          </div>
-          <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-            <dt className="flex items-center gap-1.5 font-semibold text-slate-800">
-              <ClipboardCheck size={15} className="text-teal-700" aria-hidden="true" />
-              Published assessment
-            </dt>
-            <dd className="mt-1 text-slate-700">{selectedEntry.assessmentTitle ?? 'Not applicable'}</dd>
-            {selectedEntry.assessmentResultLabel && (
-              <dd className="mt-1 text-xs font-medium text-slate-700">{selectedEntry.assessmentResultLabel}</dd>
-            )}
-          </div>
-        </dl>
-
-        {selectedEntry.skills.length > 0 && (
-          <div>
-            <h4 className="text-sm font-semibold text-slate-900">Verified skills & competencies</h4>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {selectedEntry.skills.map(skill => (
-                <span key={skill} className="rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-xs font-medium text-teal-900">
-                  {skill}
-                </span>
-              ))}
-            </div>
-          </div>
-        )}
-      </section>
-    )
-  }
-
   return (
     <section className={panel + ' space-y-5 p-6'}>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h3 className="flex items-center gap-2 text-lg font-semibold text-slate-900">
-            <Calendar size={18} className="text-teal-700" aria-hidden="true" />
+          <h3 className="flex items-center gap-2 text-lg font-semibold text-[var(--text-primary)]">
+            <Calendar size={18} className="text-[var(--accent-primary)]" aria-hidden="true" />
             Chronological verified exposure history
           </h3>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-[var(--text-muted)]">
             Verified industrial engagements linked with attendance, project evaluations, assessments and certificates.
           </p>
         </div>
@@ -158,7 +81,7 @@ export default function ExposureHistory({
 
       <div className="grid gap-3 md:grid-cols-3">
         <label className="text-sm">
-          <span className="mb-1 block font-medium text-slate-700">Partner industry</span>
+          <span className="mb-1 block font-medium text-[var(--text-secondary)]">Partner industry</span>
           <input
             type="text"
             value={filters.industryName}
@@ -170,7 +93,7 @@ export default function ExposureHistory({
           />
         </label>
         <label className="text-sm">
-          <span className="mb-1 block font-medium text-slate-700">Completed from</span>
+          <span className="mb-1 block font-medium text-[var(--text-secondary)]">Completed from</span>
           <input
             type="date"
             value={filters.dateFrom}
@@ -181,7 +104,7 @@ export default function ExposureHistory({
           />
         </label>
         <label className="text-sm">
-          <span className="mb-1 block font-medium text-slate-700">Completed to</span>
+          <span className="mb-1 block font-medium text-[var(--text-secondary)]">Completed to</span>
           <input
             type="date"
             value={filters.dateTo}
@@ -194,7 +117,7 @@ export default function ExposureHistory({
       </div>
 
       {dateRangeError && (
-        <p role="alert" className="text-xs font-medium text-rose-700">
+        <p role="alert" className="text-xs font-medium text-[var(--status-error-text)]">
           {dateRangeError}
         </p>
       )}
@@ -233,17 +156,17 @@ export default function ExposureHistory({
                 <tr key={item.id}>
                   <td>{dateTime(item.completionDate)}</td>
                   <td>
-                    <p className="font-semibold text-slate-900">{item.opportunityTitle}</p>
-                    <p className="text-xs text-slate-500">{item.industryName}</p>
+                    <p className="font-semibold text-[var(--text-primary)]">{item.opportunityTitle}</p>
+                    <p className="text-xs text-[var(--text-muted)]">{item.industryName}</p>
                   </td>
                   <td>{exposureTypeLabel(item.exposureType)}</td>
-                  <td className="text-xs text-slate-700">
+                  <td className="text-xs text-[var(--text-secondary)]">
                     <p>{item.attendanceSummary ?? 'Verified'}</p>
-                    <p className="text-slate-500">Hours: {item.verifiedHours ?? '—'}</p>
+                    <p className="text-[var(--text-muted)]">Hours: {item.verifiedHours ?? '—'}</p>
                   </td>
-                  <td className="text-xs text-slate-700">
+                  <td className="text-xs text-[var(--text-secondary)]">
                     <p>{item.projectTitle ?? 'No project'}</p>
-                    <p className="text-slate-500">{item.assessmentResultLabel ?? 'No assessment'}</p>
+                    <p className="text-[var(--text-muted)]">{item.assessmentResultLabel ?? 'No assessment'}</p>
                   </td>
                   <td>
                     {item.certificateStatus ? (
@@ -280,15 +203,86 @@ export default function ExposureHistory({
             }}
             onPage={page => onFilterChange(current => ({ ...current, page }))}
           />
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-[var(--text-muted)]">
             Showing page {filters.page + 1} of {Math.max(1, totalPages)}
           </p>
         </>
       ) : (
-        <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-sm text-slate-600">
+        <div className="rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface-secondary)] p-8 text-center text-sm text-[var(--text-muted)]">
           Verified exposure records, attendance logs, approved assessments and earned certificates will populate chronologically once verified exposure records are available.
         </div>
       )}
+
+      <SlideOverPanel
+        open={selectedEntry !== null}
+        title={selectedEntry?.opportunityTitle ?? 'Exposure details'}
+        subtitle={selectedEntry ? `${selectedEntry.industryName} · Completed ${dateTime(selectedEntry.completionDate)}` : undefined}
+        onClose={() => setSelectedEntry(null)}
+      >
+        {selectedEntry && (
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-4">
+              <span className="rounded-full border border-[#B68B35]/45 bg-[#B68B35]/15 px-3 py-1 text-xs font-semibold text-[var(--accent-primary)]">
+                {exposureTypeLabel(selectedEntry.exposureType)}
+              </span>
+              {selectedEntry.certificateSerialNumber && onOpenCertificates && (
+                <button type="button" className={secondary + ' text-xs'} onClick={onOpenCertificates}>
+                  View certificate ({selectedEntry.certificateSerialNumber})
+                </button>
+              )}
+            </div>
+
+            <dl className="grid gap-3 text-sm">
+              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)] p-4">
+                <dt className="flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
+                  <CheckCircle2 size={15} className="text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                  Verified attendance
+                </dt>
+                <dd className="mt-1 text-[var(--text-secondary)]">{selectedEntry.attendanceSummary ?? '—'}</dd>
+                <dd className="mt-1 text-xs text-[var(--text-muted)]">
+                  Verified hours: {selectedEntry.verifiedHours ?? '—'}
+                </dd>
+              </div>
+              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)] p-4">
+                <dt className="flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
+                  <FolderKanban size={15} className="text-[var(--accent-primary)]" aria-hidden="true" />
+                  Project completion
+                </dt>
+                <dd className="mt-1 text-[var(--text-secondary)]">{selectedEntry.projectTitle ?? 'Not applicable'}</dd>
+                {selectedEntry.projectStatus && (
+                  <dd className="mt-1 text-xs text-[var(--text-muted)]">{selectedEntry.projectStatus}</dd>
+                )}
+              </div>
+              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)] p-4">
+                <dt className="flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
+                  <ClipboardCheck size={15} className="text-[var(--accent-primary)]" aria-hidden="true" />
+                  Published assessment
+                </dt>
+                <dd className="mt-1 text-[var(--text-secondary)]">{selectedEntry.assessmentTitle ?? 'Not applicable'}</dd>
+                {selectedEntry.assessmentResultLabel && (
+                  <dd className="mt-1 text-xs font-medium text-[var(--text-secondary)]">{selectedEntry.assessmentResultLabel}</dd>
+                )}
+              </div>
+            </dl>
+
+            {selectedEntry.skills.length > 0 && (
+              <div>
+                <h4 className="text-sm font-semibold text-[var(--text-primary)]">Verified skills &amp; competencies</h4>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {selectedEntry.skills.map(skill => (
+                    <span
+                      key={skill}
+                      className="rounded-full border border-[#B68B35]/40 bg-[#B68B35]/15 px-3 py-1 text-xs font-medium text-[var(--accent-primary)]"
+                    >
+                      {skill}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </SlideOverPanel>
     </section>
   )
 }

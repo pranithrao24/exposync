@@ -126,12 +126,12 @@ export default function NotificationsPanel({
 
   return (
     <div className="space-y-6">
-      <div role="status" className="rounded-xl border border-slate-200 bg-slate-100 p-4 text-sm text-slate-800">
+      <div role="status" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)] p-4 text-sm text-[var(--text-primary)]">
         In-app notifications track verification updates, bookings, attendance, project submissions, assessments, certificates, messages and subscriptions across authorized workflows.
       </div>
 
       {actionMessage && (
-        <div role="status" className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+        <div role="status" className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-[var(--status-warning-bg)] p-4 text-sm text-[var(--status-warning-text)]">
           <ShieldAlert size={18} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
           <p>{actionMessage}</p>
         </div>
@@ -140,7 +140,7 @@ export default function NotificationsPanel({
       <Loading result={resource}>
         <div className="space-y-5">
           {serviceResult?.status === 'unavailable' && (
-            <div role="status" className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+            <div role="status" className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-[var(--status-warning-bg)] p-4 text-sm text-[var(--status-warning-text)]">
               <ShieldAlert size={18} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
               <p>{serviceResult.reason}</p>
             </div>
@@ -161,7 +161,7 @@ export default function NotificationsPanel({
                   }
                   options={[...NOTIFICATION_TYPES]}
                 />
-                <label className="flex items-center gap-2 pb-2 text-sm font-medium text-slate-700">
+                <label className="flex items-center gap-2 pb-2 text-sm font-medium text-[var(--text-secondary)]">
                   <input
                     type="checkbox"
                     checked={filters.unreadOnly}
@@ -193,14 +193,14 @@ export default function NotificationsPanel({
                   {serviceResult.data.items.length > 0
                     ? serviceResult.data.items.map(item => (
                       <tr key={item.id}>
-                        <td className="whitespace-nowrap text-xs font-medium text-slate-600">
+                        <td className="whitespace-nowrap text-xs font-medium text-[var(--text-muted)]">
                           {humanize(item.type)}
                         </td>
                         <td>
-                          <p className="font-semibold text-slate-900">{item.title}</p>
-                          <p className="text-xs text-slate-600">{item.description}</p>
+                          <p className="font-semibold text-[var(--text-primary)]">{item.title}</p>
+                          <p className="text-xs text-[var(--text-muted)]">{item.description}</p>
                         </td>
-                        <td className="whitespace-nowrap text-xs text-slate-500">
+                        <td className="whitespace-nowrap text-xs text-[var(--text-muted)]">
                           {dateTime(item.createdAt)}
                         </td>
                         <td>
@@ -244,8 +244,8 @@ export default function NotificationsPanel({
                 />
               </>
             ) : (
-              <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-sm text-slate-600">
-                <Bell size={22} className="mb-2 text-slate-400" aria-hidden="true" />
+              <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface-secondary)] p-8 text-center text-sm text-[var(--text-muted)]">
+                <Bell size={22} className="mb-2 text-[var(--text-muted)]" aria-hidden="true" />
                 Notification alerts for all 15 platform events will appear once Developer 1 completes backend notification APIs.
               </div>
             )}

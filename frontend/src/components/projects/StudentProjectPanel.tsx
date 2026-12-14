@@ -72,7 +72,7 @@ function UnavailableNotice({ message }: { message: string }) {
   return (
     <div
       role="status"
-      className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
+      className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-[var(--status-warning-bg)] p-4 text-sm text-[var(--status-warning-text)]"
     >
       <ShieldAlert size={18} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
       <p>{message}</p>
@@ -179,8 +179,8 @@ function StudentProjectDetailView({
           role={notice.tone === 'error' ? 'alert' : 'status'}
           className={`rounded-xl border p-4 text-sm ${
             notice.tone === 'error'
-              ? 'border-rose-200 bg-rose-50 text-rose-900'
-              : 'border-emerald-200 bg-emerald-50 text-emerald-900'
+              ? 'border-rose-500/40 bg-[var(--status-error-bg)] text-[var(--status-error-text)]'
+              : 'border-emerald-500/40 bg-[var(--status-success-bg)] text-[var(--status-success-text)]'
           }`}
         >
           {notice.text}
@@ -188,43 +188,43 @@ function StudentProjectDetailView({
       )}
 
       <section className={panel + ' p-6'}>
-        <p className="text-xs font-semibold tracking-wider text-teal-800 uppercase">
+        <p className="text-xs font-semibold tracking-wider text-[var(--accent-primary)] uppercase">
           {exposureTypeLabel(project.exposureType)} · {humanize(project.mode)}
           {project.teamName ? ` · ${project.teamName}` : ''}
         </p>
-        <h2 className="mt-1 text-2xl font-bold text-slate-900">{project.title}</h2>
-        <p className="mt-1 text-sm text-slate-600">{project.industryName}</p>
-        <p className="mt-4 text-sm leading-6 text-slate-700">{project.description}</p>
+        <h2 className="mt-1 text-2xl font-bold text-[var(--text-primary)]">{project.title}</h2>
+        <p className="mt-1 text-sm text-[var(--text-muted)]">{project.industryName}</p>
+        <p className="mt-4 text-sm leading-6 text-[var(--text-secondary)]">{project.description}</p>
 
-        <dl className="mt-5 grid gap-4 border-t border-slate-100 pt-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+        <dl className="mt-5 grid gap-4 border-t border-[var(--border-subtle)] pt-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <dt className="text-slate-500">Timeline</dt>
-            <dd className="mt-0.5 font-medium text-slate-900">{project.startDate} to {project.deadline}</dd>
+            <dt className="text-[var(--text-muted)]">Timeline</dt>
+            <dd className="mt-0.5 font-medium text-[var(--text-primary)]">{project.startDate} to {project.deadline}</dd>
           </div>
           <div>
-            <dt className="text-slate-500">Mentor</dt>
-            <dd className="mt-0.5 font-medium text-slate-900">{project.mentorName ?? 'Not assigned'}</dd>
+            <dt className="text-[var(--text-muted)]">Mentor</dt>
+            <dd className="mt-0.5 font-medium text-[var(--text-primary)]">{project.mentorName ?? 'Not assigned'}</dd>
           </div>
           <div>
-            <dt className="text-slate-500">Capacity</dt>
-            <dd className="mt-0.5 font-medium text-slate-900">{project.enrolledCount}/{project.capacity}</dd>
+            <dt className="text-[var(--text-muted)]">Capacity</dt>
+            <dd className="mt-0.5 font-medium text-[var(--text-primary)]">{project.enrolledCount}/{project.capacity}</dd>
           </div>
           <div>
-            <dt className="text-slate-500">Progress</dt>
-            <dd className="mt-0.5 font-medium text-slate-900">{project.progressPercent}%</dd>
+            <dt className="text-[var(--text-muted)]">Progress</dt>
+            <dd className="mt-0.5 font-medium text-[var(--text-primary)]">{project.progressPercent}%</dd>
           </div>
         </dl>
 
-        <div className="mt-5 grid gap-4 border-t border-slate-100 pt-4 text-sm md:grid-cols-2">
+        <div className="mt-5 grid gap-4 border-t border-[var(--border-subtle)] pt-4 text-sm md:grid-cols-2">
           <div>
-            <h3 className="font-semibold text-slate-900">Objectives</h3>
-            <p className="mt-1 whitespace-pre-line text-slate-700">{project.objectives}</p>
+            <h3 className="font-semibold text-[var(--text-primary)]">Objectives</h3>
+            <p className="mt-1 whitespace-pre-line text-[var(--text-secondary)]">{project.objectives}</p>
           </div>
           <div>
-            <h3 className="font-semibold text-slate-900">Requirements & Instructions</h3>
-            <p className="mt-1 text-slate-700">{project.requirements || 'None specified.'}</p>
+            <h3 className="font-semibold text-[var(--text-primary)]">Requirements & Instructions</h3>
+            <p className="mt-1 text-[var(--text-secondary)]">{project.requirements || 'None specified.'}</p>
             {project.submissionInstructions && (
-              <p className="mt-2 text-slate-600">{project.submissionInstructions}</p>
+              <p className="mt-2 text-[var(--text-muted)]">{project.submissionInstructions}</p>
             )}
           </div>
         </div>
@@ -232,16 +232,16 @@ function StudentProjectDetailView({
 
       {project.milestones.length > 0 && (
         <section className={panel + ' p-5'}>
-          <h3 className="text-lg font-semibold text-slate-900">Milestones</h3>
+          <h3 className="text-lg font-semibold text-[var(--text-primary)]">Milestones</h3>
           <ul className="mt-3 space-y-2.5">
             {project.milestones.map(m => (
-              <li key={m.id} className="rounded-lg border border-slate-200 p-3 text-sm">
+              <li key={m.id} className="rounded-lg border border-[var(--border-subtle)] p-3 text-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-semibold text-slate-900">#{m.sequenceNo} {m.title}</p>
+                  <p className="font-semibold text-[var(--text-primary)]">#{m.sequenceNo} {m.title}</p>
                   <Status value={m.status} />
                 </div>
-                {m.description && <p className="mt-1 text-slate-600">{m.description}</p>}
-                {m.dueDate && <p className="mt-1 text-xs text-slate-500">Due: {m.dueDate}</p>}
+                {m.description && <p className="mt-1 text-[var(--text-muted)]">{m.description}</p>}
+                {m.dueDate && <p className="mt-1 text-xs text-[var(--text-muted)]">Due: {m.dueDate}</p>}
               </li>
             ))}
           </ul>
@@ -250,8 +250,8 @@ function StudentProjectDetailView({
 
       {!enrolled && project.status === 'ACTIVE' && (
         <form onSubmit={handleApply} className={panel + ' space-y-4 p-6'}>
-          <h3 className="text-lg font-semibold text-slate-900">Apply for this project</h3>
-          <label className="block text-sm font-medium text-slate-700">
+          <h3 className="text-lg font-semibold text-[var(--text-primary)]">Apply for this project</h3>
+          <label className="block text-sm font-medium text-[var(--text-secondary)]">
             Motivation & relevant background *
             <textarea
               rows={3}
@@ -261,11 +261,11 @@ function StudentProjectDetailView({
               onChange={e => setApplyForm(prev => ({ ...prev, motivation: e.target.value }))}
             />
             {applyErrors.motivation && (
-              <span className="mt-1 block text-xs text-rose-700">{applyErrors.motivation}</span>
+              <span className="mt-1 block text-xs text-[var(--status-error-text)]">{applyErrors.motivation}</span>
             )}
           </label>
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="text-sm font-medium text-slate-700">
+            <label className="text-sm font-medium text-[var(--text-secondary)]">
               Preferred team name (optional)
               <input
                 className={field + ' mt-1'}
@@ -273,7 +273,7 @@ function StudentProjectDetailView({
                 onChange={e => setApplyForm(prev => ({ ...prev, preferredTeamName: e.target.value }))}
               />
             </label>
-            <label className="text-sm font-medium text-slate-700">
+            <label className="text-sm font-medium text-[var(--text-secondary)]">
               Linked booking ID (optional)
               <input
                 type="number"
@@ -283,7 +283,7 @@ function StudentProjectDetailView({
                 onChange={e => setApplyForm(prev => ({ ...prev, bookingId: e.target.value }))}
               />
               {applyErrors.bookingId && (
-                <span className="mt-1 block text-xs text-rose-700">{applyErrors.bookingId}</span>
+                <span className="mt-1 block text-xs text-[var(--status-error-text)]">{applyErrors.bookingId}</span>
               )}
             </label>
           </div>
@@ -295,9 +295,9 @@ function StudentProjectDetailView({
 
       {canSubmit && (
         <form onSubmit={handleSubmitDeliverable} className={panel + ' space-y-4 p-6'}>
-          <h3 className="text-lg font-semibold text-slate-900">Submit deliverable</h3>
+          <h3 className="text-lg font-semibold text-[var(--text-primary)]">Submit deliverable</h3>
           {requireMilestone && (
-            <label className="block text-sm font-medium text-slate-700">
+            <label className="block text-sm font-medium text-[var(--text-secondary)]">
               Milestone *
               <select
                 className={field + ' mt-1'}
@@ -314,11 +314,11 @@ function StudentProjectDetailView({
                   ))}
               </select>
               {subErrors.milestoneId && (
-                <span className="mt-1 block text-xs text-rose-700">{subErrors.milestoneId}</span>
+                <span className="mt-1 block text-xs text-[var(--status-error-text)]">{subErrors.milestoneId}</span>
               )}
             </label>
           )}
-          <label className="block text-sm font-medium text-slate-700">
+          <label className="block text-sm font-medium text-[var(--text-secondary)]">
             Text summary (optional if providing URL or file)
             <textarea
               rows={3}
@@ -327,11 +327,11 @@ function StudentProjectDetailView({
               onChange={e => setSubForm(prev => ({ ...prev, textContent: e.target.value }))}
             />
             {subErrors.textContent && (
-              <span className="mt-1 block text-xs text-rose-700">{subErrors.textContent}</span>
+              <span className="mt-1 block text-xs text-[var(--status-error-text)]">{subErrors.textContent}</span>
             )}
           </label>
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="text-sm font-medium text-slate-700">
+            <label className="text-sm font-medium text-[var(--text-secondary)]">
               Repository URL
               <input
                 type="url"
@@ -341,10 +341,10 @@ function StudentProjectDetailView({
                 onChange={e => setSubForm(prev => ({ ...prev, repositoryUrl: e.target.value }))}
               />
               {subErrors.repositoryUrl && (
-                <span className="mt-1 block text-xs text-rose-700">{subErrors.repositoryUrl}</span>
+                <span className="mt-1 block text-xs text-[var(--status-error-text)]">{subErrors.repositoryUrl}</span>
               )}
             </label>
-            <label className="text-sm font-medium text-slate-700">
+            <label className="text-sm font-medium text-[var(--text-secondary)]">
               Demonstration URL
               <input
                 type="url"
@@ -354,25 +354,25 @@ function StudentProjectDetailView({
                 onChange={e => setSubForm(prev => ({ ...prev, demonstrationUrl: e.target.value }))}
               />
               {subErrors.demonstrationUrl && (
-                <span className="mt-1 block text-xs text-rose-700">{subErrors.demonstrationUrl}</span>
+                <span className="mt-1 block text-xs text-[var(--status-error-text)]">{subErrors.demonstrationUrl}</span>
               )}
             </label>
           </div>
-          <label className="block text-sm font-medium text-slate-700">
+          <label className="block text-sm font-medium text-[var(--text-secondary)]">
             Attachment (PDF, JPG, JPEG, PNG · max 2 MB)
             <input
               type="file"
               accept={SUBMISSION_FILE_ACCEPT}
-              className="mt-1 block w-full text-sm text-slate-700"
+              className="mt-1 block w-full text-sm text-[var(--text-secondary)]"
               onChange={e =>
                 setSubForm(prev => ({ ...prev, attachment: e.target.files?.[0] ?? null }))
               }
             />
             {subErrors.attachment && (
-              <span className="mt-1 block text-xs text-rose-700">{subErrors.attachment}</span>
+              <span className="mt-1 block text-xs text-[var(--status-error-text)]">{subErrors.attachment}</span>
             )}
           </label>
-          <label className="block text-sm font-medium text-slate-700">
+          <label className="block text-sm font-medium text-[var(--text-secondary)]">
             Notes (optional)
             <input
               className={field + ' mt-1'}
@@ -388,17 +388,17 @@ function StudentProjectDetailView({
 
       {enrolled && (
         <section className={panel + ' p-5'}>
-          <h3 className="text-lg font-semibold text-slate-900">
+          <h3 className="text-lg font-semibold text-[var(--text-primary)]">
             Submission History ({project.submissions.length})
           </h3>
           {project.submissions.length === 0 ? (
-            <p className="mt-3 text-sm text-slate-500">No submissions recorded yet.</p>
+            <p className="mt-3 text-sm text-[var(--text-muted)]">No submissions recorded yet.</p>
           ) : (
             <div className="mt-3 space-y-3">
               {project.submissions.map(sub => (
-                <div key={sub.id} className="rounded-lg border border-slate-200 p-4 text-sm">
+                <div key={sub.id} className="rounded-lg border border-[var(--border-subtle)] p-4 text-sm">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="font-semibold text-slate-900">
+                    <p className="font-semibold text-[var(--text-primary)]">
                       Revision #{sub.revision}
                       {sub.milestoneTitle ? ` · ${sub.milestoneTitle}` : ''}
                     </p>
@@ -416,14 +416,14 @@ function StudentProjectDetailView({
                       )}
                     </div>
                   </div>
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="mt-1 text-xs text-[var(--text-muted)]">
                     {sub.submittedByName} · {dateTime(sub.submittedAt)}
                   </p>
-                  {sub.textContent && <p className="mt-2 whitespace-pre-line text-slate-700">{sub.textContent}</p>}
+                  {sub.textContent && <p className="mt-2 whitespace-pre-line text-[var(--text-secondary)]">{sub.textContent}</p>}
                   {sub.feedback.length > 0 && (
-                    <ul className="mt-3 space-y-1.5 border-t border-slate-100 pt-2">
+                    <ul className="mt-3 space-y-1.5 border-t border-[var(--border-subtle)] pt-2">
                       {sub.feedback.map(fb => (
-                        <li key={fb.id} className="rounded bg-slate-50 p-2 text-xs">
+                        <li key={fb.id} className="rounded bg-[var(--bg-surface-secondary)] p-2 text-xs">
                           <span className="font-semibold">{fb.authorName}:</span> {fb.comment}
                         </li>
                       ))}
@@ -554,8 +554,8 @@ export default function StudentProjectPanel() {
           role={notice.tone === 'error' ? 'alert' : 'status'}
           className={`rounded-xl border p-4 text-sm ${
             notice.tone === 'error'
-              ? 'border-rose-200 bg-rose-50 text-rose-900'
-              : 'border-emerald-200 bg-emerald-50 text-emerald-900'
+              ? 'border-rose-500/40 bg-[var(--status-error-bg)] text-[var(--status-error-text)]'
+              : 'border-emerald-500/40 bg-[var(--status-success-bg)] text-[var(--status-success-text)]'
           }`}
         >
           {notice.text}
@@ -564,7 +564,7 @@ export default function StudentProjectPanel() {
 
       {failed ? (
         <div className={panel + ' p-6 text-sm'}>
-          <p className="text-rose-700">Unable to load project data.</p>
+          <p className="text-[var(--status-error-text)]">Unable to load project data.</p>
           <button type="button" className={secondary + ' mt-3'} onClick={() => setRevision(r => r + 1)}>
             <RotateCcw size={15} /> Retry
           </button>
@@ -590,13 +590,13 @@ export default function StudentProjectPanel() {
                   {requestsResult.data.items.map(req => (
                     <tr key={req.id}>
                       <td>
-                        <p className="font-semibold text-slate-900">{req.projectTitle}</p>
-                        <p className="text-xs text-slate-500">{exposureTypeLabel(req.exposureType)}</p>
+                        <p className="font-semibold text-[var(--text-primary)]">{req.projectTitle}</p>
+                        <p className="text-xs text-[var(--text-muted)]">{exposureTypeLabel(req.exposureType)}</p>
                       </td>
                       <td>{req.industryName}</td>
                       <td className="whitespace-nowrap">{dateTime(req.createdAt)}</td>
                       <td><Status value={req.status} /></td>
-                      <td className="max-w-xs text-xs text-slate-600">{req.reviewerRemarks ?? '—'}</td>
+                      <td className="max-w-xs text-xs text-[var(--text-muted)]">{req.reviewerRemarks ?? '—'}</td>
                       <td>
                         {(req.status === 'SUBMITTED' || req.status === 'NOMINATED') && (
                           <button
@@ -653,8 +653,8 @@ export default function StudentProjectPanel() {
                   {projectsResult.data.items.map(project => (
                     <tr key={project.id}>
                       <td>
-                        <p className="font-semibold text-slate-900">{project.title}</p>
-                        <p className="text-xs text-slate-500">{exposureTypeLabel(project.exposureType)}</p>
+                        <p className="font-semibold text-[var(--text-primary)]">{project.title}</p>
+                        <p className="text-xs text-[var(--text-muted)]">{exposureTypeLabel(project.exposureType)}</p>
                       </td>
                       <td>{project.industryName}</td>
                       <td>{humanize(project.mode)}</td>

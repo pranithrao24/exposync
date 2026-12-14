@@ -37,22 +37,22 @@ function VerificationQueue({ scope }: { scope: 'organizations' | 'students' }) {
     }
   }
 
-  return <section className="mt-8 rounded-lg border border-slate-200 bg-white p-6">
+  return <section className="mt-8 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6">
     <h2 className="text-xl font-semibold">Pending {scope}</h2>
-    <p className="mt-2 text-sm text-slate-600">Only applicants who verified their email appear here. Confirm their identity and affiliation before approving.</p>
-    {error && <p role="alert" className="mt-3 text-red-700">{error}</p>}
+    <p className="mt-2 text-sm text-[var(--text-muted)]">Only applicants who verified their email appear here. Confirm their identity and affiliation before approving.</p>
+    {error && <p role="alert" className="mt-3 text-[var(--status-error-text)]">{error}</p>}
     {!pending && !error && <p role="status" className="mt-4">Loading registrations…</p>}
     {pending?.length === 0 && <p className="mt-4">No registrations awaiting approval.</p>}
-    <ul className="mt-4 divide-y divide-slate-200">
+    <ul className="mt-4 divide-y divide-[var(--border-subtle)]">
       {pending?.map(row => <li className="py-4" key={row.id}>
         <p className="font-semibold">{row.name}</p>
-        <p className="break-all text-sm text-slate-600">{row.email} · {row.kind.toLowerCase()}</p>
+        <p className="break-all text-sm text-[var(--text-muted)]">{row.email} · {row.kind.toLowerCase()}</p>
         {selected === row.id
           ? <div className="mt-3 flex flex-wrap gap-3">
-            <button disabled={busy} onClick={() => void approve(row.id)} className="rounded bg-teal-700 px-3 py-2 text-white">Confirm identity and affiliation</button>
+            <button disabled={busy} onClick={() => void approve(row.id)} className="rounded bg-[#B68B35] px-3 py-2 text-white">Confirm identity and affiliation</button>
             <button disabled={busy} onClick={() => setSelected(null)} className="rounded border px-3 py-2">Cancel</button>
           </div>
-          : <button disabled={busy} onClick={() => setSelected(row.id)} className="mt-2 text-teal-800 underline">Review approval</button>}
+          : <button disabled={busy} onClick={() => setSelected(row.id)} className="mt-2 text-[var(--accent-primary)] underline">Review approval</button>}
       </li>)}
     </ul>
   </section>
@@ -95,31 +95,31 @@ function GoogleAccountLink({ portal }: { portal: Portal }) {
     }
   }
 
-  return <section className="mt-8 rounded-lg border border-slate-200 bg-white p-6">
+  return <section className="mt-8 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6">
     <h2 className="text-xl font-semibold">Link Google account</h2>
-    <p className="mt-2 text-sm text-slate-600">Confirm your password, then sign in to Google to link that identity to this account.</p>
-    {!enabled && <p className="mt-3 text-sm text-slate-600">Google Sign-In is not configured.</p>}
-    {enabled && browserOrigin !== window.location.origin && <p role="alert" className="mt-3 text-sm text-amber-800">
+    <p className="mt-2 text-sm text-[var(--text-muted)]">Confirm your password, then sign in to Google to link that identity to this account.</p>
+    {!enabled && <p className="mt-3 text-sm text-[var(--text-muted)]">Google Sign-In is not configured.</p>}
+    {enabled && browserOrigin !== window.location.origin && <p role="alert" className="mt-3 text-sm text-[var(--status-warning-text)]">
       Open the configured app origin to link Google: <a className="underline" href={`${browserOrigin}/portals/${portal}`}>{browserOrigin}</a>.
     </p>}
     <form className="mt-4 flex flex-wrap items-end gap-3" onSubmit={event => void submit(event)}>
       <label className="min-w-64 flex-1">Current password
-        <input className="mt-1 w-full rounded border border-slate-300 px-3 py-2" type="password"
+        <input className="mt-1 w-full rounded border border-[var(--border-strong)] px-3 py-2" type="password"
           autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} required />
       </label>
-      <button className="rounded bg-teal-700 px-4 py-2 font-semibold text-white disabled:opacity-50"
+      <button className="rounded bg-[#B68B35] px-4 py-2 font-semibold text-white disabled:opacity-50"
         disabled={!enabled || browserOrigin !== window.location.origin || busy}>
         {busy ? 'Connecting to Google…' : 'Link Google'}
       </button>
     </form>
-    {error && <p role="alert" className="mt-3 text-red-700">{error}</p>}
+    {error && <p role="alert" className="mt-3 text-[var(--status-error-text)]">{error}</p>}
   </section>
 }
 
 export function GoogleConnection({ portal, googleLinked, passwordAvailable }: {
   portal: Portal; googleLinked: boolean; passwordAvailable: boolean
 }) {
-  if (googleLinked) return <section className="mt-8 rounded-lg border border-slate-200 bg-white p-6">
+  if (googleLinked) return <section className="mt-8 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6">
     <h2 className="text-xl font-semibold">Google account connected</h2>
   </section>
   return googleLinked === false && passwordAvailable === true ? <GoogleAccountLink portal={portal} /> : null
@@ -159,7 +159,7 @@ export function PortalShell({ portal }: { portal: Portal }) {
   if (errorKey === key) return <p role="alert" className="p-8">The server could not authorize this portal.</p>
   if (authorizedKey !== key) return <p role="status" className="p-8">Checking portal access…</p>
 
-  return <div className="min-h-dvh bg-slate-100 text-slate-900">
+  return <div className="min-h-dvh bg-[var(--bg-surface-secondary)] text-[var(--text-primary)]">
     <header className="border-b border-slate-700 bg-slate-950 px-6 py-4 text-white">
       <nav className="mx-auto flex max-w-5xl items-center justify-between" aria-label="Portal">
         <Link to="/" className="font-semibold">ExpoSync</Link>
@@ -168,7 +168,7 @@ export function PortalShell({ portal }: { portal: Portal }) {
     </header>
     <main className="mx-auto max-w-5xl px-6 py-10">
       <h1 className="text-3xl font-semibold">{titles[portal]} portal</h1>
-      <p className="mt-2 text-slate-600">Signed in as {account.roles.map(role => role.toLowerCase().replaceAll('_', ' ')).join(', ')}.</p>
+      <p className="mt-2 text-[var(--text-muted)]">Signed in as {account.roles.map(role => role.toLowerCase().replaceAll('_', ' ')).join(', ')}.</p>
       <GoogleConnection portal={portal} googleLinked={account.googleLinked} passwordAvailable={account.passwordAvailable} />
       {portal === 'college' && <VerificationQueue scope="students" />}
     </main>

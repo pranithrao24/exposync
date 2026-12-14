@@ -60,7 +60,7 @@ function PendingApiNotice({ message }: { message: string }) {
   return (
     <div
       role="status"
-      className="mb-5 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
+      className="mb-5 flex items-start gap-3 rounded-xl border border-amber-500/40 bg-[var(--status-warning-bg)] p-4 text-sm text-[var(--status-warning-text)]"
     >
       <ShieldAlert size={18} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
       <p>{message}</p>
@@ -283,7 +283,7 @@ function OpportunityFormView({
             <h2 className="text-lg font-semibold">
               {mode === 'create' ? 'Create industrial opportunity' : 'Edit industrial opportunity'}
             </h2>
-            <p className="mt-1 text-sm text-slate-600">
+            <p className="mt-1 text-sm text-[var(--text-muted)]">
               Configure exposure type, delivery details, free or paid pricing, and participant eligibility.
             </p>
           </div>
@@ -306,7 +306,7 @@ function OpportunityFormView({
               required
             />
             {visibleError('title') && (
-              <span role="alert" className="mt-1 block text-xs text-rose-800">{visibleError('title')}</span>
+              <span role="alert" className="mt-1 block text-xs text-[var(--status-error-text)]">{visibleError('title')}</span>
             )}
           </label>
 
@@ -326,10 +326,10 @@ function OpportunityFormView({
               ))}
             </select>
             {selectedExposure && (
-              <span className="mt-1 block text-xs text-slate-600">{selectedExposure.description}</span>
+              <span className="mt-1 block text-xs text-[var(--text-muted)]">{selectedExposure.description}</span>
             )}
             {visibleError('exposureType') && (
-              <span role="alert" className="mt-1 block text-xs text-rose-800">{visibleError('exposureType')}</span>
+              <span role="alert" className="mt-1 block text-xs text-[var(--status-error-text)]">{visibleError('exposureType')}</span>
             )}
           </label>
 
@@ -364,7 +364,7 @@ function OpportunityFormView({
               required
             />
             {visibleError('description') && (
-              <span role="alert" className="mt-1 block text-xs text-rose-800">{visibleError('description')}</span>
+              <span role="alert" className="mt-1 block text-xs text-[var(--status-error-text)]">{visibleError('description')}</span>
             )}
           </label>
 
@@ -397,7 +397,7 @@ function OpportunityFormView({
               placeholder={values.deliveryMode === 'REMOTE' ? 'Optional for remote' : 'Plant, lab, or site address'}
             />
             {visibleError('location') && (
-              <span role="alert" className="mt-1 block text-xs text-rose-800">{visibleError('location')}</span>
+              <span role="alert" className="mt-1 block text-xs text-[var(--status-error-text)]">{visibleError('location')}</span>
             )}
           </label>
 
@@ -439,7 +439,7 @@ function OpportunityFormView({
                   placeholder="500.00"
                 />
                 {visibleError('basePrice') && (
-                  <span role="alert" className="mt-1 block text-xs text-rose-800">{visibleError('basePrice')}</span>
+                  <span role="alert" className="mt-1 block text-xs text-[var(--status-error-text)]">{visibleError('basePrice')}</span>
                 )}
               </label>
               <label className="block text-sm font-medium">
@@ -455,13 +455,13 @@ function OpportunityFormView({
                   aria-invalid={Boolean(visibleError('currency'))}
                 />
                 {visibleError('currency') && (
-                  <span role="alert" className="mt-1 block text-xs text-rose-800">{visibleError('currency')}</span>
+                  <span role="alert" className="mt-1 block text-xs text-[var(--status-error-text)]">{visibleError('currency')}</span>
                 )}
               </label>
             </div>
           ) : (
             <div className="flex items-end">
-              <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+              <p className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)] px-3 py-2 text-xs text-[var(--text-muted)]">
                 Free exposure program (no fee charged to participating colleges).
               </p>
             </div>
@@ -482,7 +482,7 @@ function OpportunityFormView({
               placeholder="Allowed departments, academic years, or safety prerequisites."
             />
             {visibleError('eligibilityCriteria') && (
-              <span role="alert" className="mt-1 block text-xs text-rose-800">{visibleError('eligibilityCriteria')}</span>
+              <span role="alert" className="mt-1 block text-xs text-[var(--status-error-text)]">{visibleError('eligibilityCriteria')}</span>
             )}
           </label>
 
@@ -501,17 +501,17 @@ function OpportunityFormView({
               placeholder="Protective footwear, lab safety briefing, or age/equipment restrictions."
             />
             {visibleError('safetyNotes') && (
-              <span role="alert" className="mt-1 block text-xs text-rose-800">{visibleError('safetyNotes')}</span>
+              <span role="alert" className="mt-1 block text-xs text-[var(--status-error-text)]">{visibleError('safetyNotes')}</span>
             )}
           </label>
         </div>
 
         {validationNotice && (
-          <p role="status" className={`text-sm ${hasErrors ? 'text-rose-800' : 'text-teal-800'}`}>
+          <p role="status" className={`text-sm ${hasErrors ? 'text-[var(--status-error-text)]' : 'text-[var(--accent-primary)]'}`}>
             {validationNotice}
           </p>
         )}
-        {submitError && <p role="alert" className="text-sm text-rose-800">{submitError}</p>}
+        {submitError && <p role="alert" className="text-sm text-[var(--status-error-text)]">{submitError}</p>}
 
         <div className="flex flex-wrap items-center gap-3">
           <button type="submit" className={button} disabled={writeDisabled}>
@@ -655,8 +655,8 @@ function ScheduledSessionsView({
             </select>
           </label>
           {selectedOpportunity && (
-            <div className="text-sm text-slate-600">
-              <span className="font-medium text-slate-800">{exposureTypeLabel(selectedOpportunity.exposureType)}</span>
+            <div className="text-sm text-[var(--text-muted)]">
+              <span className="font-medium text-[var(--text-primary)]">{exposureTypeLabel(selectedOpportunity.exposureType)}</span>
               {' · '}
               <Status value={selectedOpportunity.status} />
             </div>
@@ -762,7 +762,7 @@ function ScheduledSessionsView({
                 placeholder="e.g. Morning Batch A"
               />
               {visibleError('title') && (
-                <span role="alert" className="mt-1 block text-xs text-rose-800">{visibleError('title')}</span>
+                <span role="alert" className="mt-1 block text-xs text-[var(--status-error-text)]">{visibleError('title')}</span>
               )}
             </label>
 
@@ -779,7 +779,7 @@ function ScheduledSessionsView({
                 aria-invalid={Boolean(visibleError('startAt'))}
               />
               {visibleError('startAt') && (
-                <span role="alert" className="mt-1 block text-xs text-rose-800">{visibleError('startAt')}</span>
+                <span role="alert" className="mt-1 block text-xs text-[var(--status-error-text)]">{visibleError('startAt')}</span>
               )}
             </label>
 
@@ -796,7 +796,7 @@ function ScheduledSessionsView({
                 aria-invalid={Boolean(visibleError('endAt'))}
               />
               {visibleError('endAt') && (
-                <span role="alert" className="mt-1 block text-xs text-rose-800">{visibleError('endAt')}</span>
+                <span role="alert" className="mt-1 block text-xs text-[var(--status-error-text)]">{visibleError('endAt')}</span>
               )}
             </label>
 
@@ -816,7 +816,7 @@ function ScheduledSessionsView({
                 aria-invalid={Boolean(visibleError('capacity'))}
               />
               {visibleError('capacity') && (
-                <span role="alert" className="mt-1 block text-xs text-rose-800">{visibleError('capacity')}</span>
+                <span role="alert" className="mt-1 block text-xs text-[var(--status-error-text)]">{visibleError('capacity')}</span>
               )}
             </label>
 
@@ -873,7 +873,7 @@ function ScheduledSessionsView({
                     placeholder="250.00"
                   />
                   {visibleError('price') && (
-                    <span role="alert" className="mt-1 block text-xs text-rose-800">{visibleError('price')}</span>
+                    <span role="alert" className="mt-1 block text-xs text-[var(--status-error-text)]">{visibleError('price')}</span>
                   )}
                 </label>
                 <label className="block text-sm font-medium">
@@ -889,7 +889,7 @@ function ScheduledSessionsView({
                     aria-invalid={Boolean(visibleError('currency'))}
                   />
                   {visibleError('currency') && (
-                    <span role="alert" className="mt-1 block text-xs text-rose-800">{visibleError('currency')}</span>
+                    <span role="alert" className="mt-1 block text-xs text-[var(--status-error-text)]">{visibleError('currency')}</span>
                   )}
                 </label>
               </div>
@@ -897,11 +897,11 @@ function ScheduledSessionsView({
           </div>
 
           {validationNotice && (
-            <p role="status" className={`text-sm ${hasErrors ? 'text-rose-800' : 'text-teal-800'}`}>
+            <p role="status" className={`text-sm ${hasErrors ? 'text-[var(--status-error-text)]' : 'text-[var(--accent-primary)]'}`}>
               {validationNotice}
             </p>
           )}
-          {submitError && <p role="alert" className="text-sm text-rose-800">{submitError}</p>}
+          {submitError && <p role="alert" className="text-sm text-[var(--status-error-text)]">{submitError}</p>}
 
           <div className="flex flex-wrap items-center gap-3">
             <button type="submit" className={button} disabled={writeDisabled}>
@@ -980,14 +980,14 @@ export default function IndustryOpportunitiesPanel({ editable }: { editable: boo
         )}
       </div>
 
-      {banner && <p role="status" className="text-sm font-medium text-teal-800">{banner}</p>}
+      {banner && <p role="status" className="text-sm font-medium text-[var(--accent-primary)]">{banner}</p>}
 
       {tab === 'directory' && (
         <div className="space-y-5">
           {serviceResponse?.status === 'unavailable' && <PendingApiNotice message={serviceResponse.reason} />}
 
           <section className={panel + ' p-4'}>
-            <h2 className="text-sm font-semibold text-slate-800">Supported industrial exposure types</h2>
+            <h2 className="text-sm font-semibold text-[var(--text-primary)]">Supported industrial exposure types</h2>
             <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
               {EXPOSURE_TYPES.map(item => (
                 <button
@@ -1002,12 +1002,12 @@ export default function IndustryOpportunitiesPanel({ editable }: { editable: boo
                   }
                   className={`rounded-lg border p-3 text-left text-xs transition-colors ${
                     filters.exposureType === item.value
-                      ? 'border-teal-600 bg-teal-50 text-teal-950'
-                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300'
+                      ? 'border-[var(--border-gold)] bg-[#B68B35]/15 text-[var(--text-primary)]'
+                      : 'border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)] text-[var(--text-secondary)] hover:border-[var(--border-gold)]/60'
                   }`}
                 >
                   <p className="font-semibold">{item.label}</p>
-                  <p className="mt-1 text-slate-600">{item.description}</p>
+                  <p className="mt-1 text-[var(--text-muted)]">{item.description}</p>
                 </button>
               ))}
             </div>
@@ -1062,10 +1062,10 @@ export default function IndustryOpportunitiesPanel({ editable }: { editable: boo
               }
             >
               {!!opportunities.length && opportunities.map(item => (
-                <tr key={item.id} className="hover:bg-slate-50">
+                <tr key={item.id} className="hover:bg-[var(--bg-surface-secondary)]">
                   <td className="min-w-52">
-                    <p className="font-semibold text-slate-900">{item.title}</p>
-                    {item.location && <p className="text-xs text-slate-500">{item.location}</p>}
+                    <p className="font-semibold text-[var(--text-primary)]">{item.title}</p>
+                    {item.location && <p className="text-xs text-[var(--text-muted)]">{item.location}</p>}
                   </td>
                   <td>{exposureTypeLabel(item.exposureType)}</td>
                   <td>{humanize(item.deliveryMode)}</td>

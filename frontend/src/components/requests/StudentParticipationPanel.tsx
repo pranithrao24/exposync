@@ -49,7 +49,7 @@ function PendingNotice({ message }: { message: string }) {
   return (
     <div
       role="status"
-      className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
+      className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-[var(--status-warning-bg)] p-4 text-sm text-[var(--status-warning-text)]"
     >
       <ShieldAlert size={18} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
       <p>{message}</p>
@@ -131,19 +131,19 @@ function ParticipationDetailView({
         Back to participation requests
       </button>
 
-      {withdrawError && <p role="alert" className="text-sm text-rose-800">{withdrawError}</p>}
+      {withdrawError && <p role="alert" className="text-sm text-[var(--status-error-text)]">{withdrawError}</p>}
 
       <section className={panel + ' p-6'}>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-block rounded-full bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-900">
+              <span className="inline-block rounded-full bg-[#B68B35]/15 px-2.5 py-1 text-xs font-semibold text-[var(--accent-primary)]">
                 {exposureTypeLabel(request.exposureType)}
               </span>
               <Status value={request.status} />
             </div>
-            <h3 className="mt-3 text-xl font-bold text-slate-900">{request.opportunityTitle}</h3>
-            <p className="mt-1 text-sm text-slate-600">
+            <h3 className="mt-3 text-xl font-bold text-[var(--text-primary)]">{request.opportunityTitle}</h3>
+            <p className="mt-1 text-sm text-[var(--text-muted)]">
               {request.industryName ?? `Industry #${request.industryId}`}
               {request.sessionTitle ? ` · ${request.sessionTitle}` : ''}
             </p>
@@ -162,19 +162,19 @@ function ParticipationDetailView({
           )}
         </div>
 
-        <dl className="mt-5 grid gap-4 border-t border-slate-100 pt-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
+        <dl className="mt-5 grid gap-4 border-t border-[var(--border-subtle)] pt-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
           <div>
-            <dt className="text-slate-500">Submitted</dt>
+            <dt className="text-[var(--text-muted)]">Submitted</dt>
             <dd className="mt-1 font-medium">{dateTime(request.createdAt)}</dd>
           </div>
           <div>
-            <dt className="text-slate-500">Session schedule</dt>
+            <dt className="text-[var(--text-muted)]">Session schedule</dt>
             <dd className="mt-1 font-medium">
               {request.sessionStartAt ? dateTime(request.sessionStartAt) : 'Not assigned'}
             </dd>
           </div>
           <div>
-            <dt className="text-slate-500">Acknowledgments</dt>
+            <dt className="text-[var(--text-muted)]">Acknowledgments</dt>
             <dd className="mt-1 font-medium">
               {request.eligibilityConfirmed ? 'Eligibility confirmed' : 'Eligibility unconfirmed'} ·{' '}
               {request.safetyAcknowledged ? 'Safety acknowledged' : 'Safety unacknowledged'}
@@ -182,19 +182,19 @@ function ParticipationDetailView({
           </div>
         </dl>
 
-        <div className="mt-5 space-y-4 border-t border-slate-100 pt-4 text-sm">
+        <div className="mt-5 space-y-4 border-t border-[var(--border-subtle)] pt-4 text-sm">
           <div>
-            <h4 className="font-semibold text-slate-800">Reason for participation</h4>
-            <p className="mt-1 whitespace-pre-line text-slate-700">{request.reason}</p>
+            <h4 className="font-semibold text-[var(--text-primary)]">Reason for participation</h4>
+            <p className="mt-1 whitespace-pre-line text-[var(--text-secondary)]">{request.reason}</p>
           </div>
           <div>
-            <h4 className="font-semibold text-slate-800">Learning objectives</h4>
-            <p className="mt-1 whitespace-pre-line text-slate-700">{request.learningObjectives}</p>
+            <h4 className="font-semibold text-[var(--text-primary)]">Learning objectives</h4>
+            <p className="mt-1 whitespace-pre-line text-[var(--text-secondary)]">{request.learningObjectives}</p>
           </div>
           {request.additionalNotes && (
             <div>
-              <h4 className="font-semibold text-slate-800">Additional notes</h4>
-              <p className="mt-1 whitespace-pre-line text-slate-700">{request.additionalNotes}</p>
+              <h4 className="font-semibold text-[var(--text-primary)]">Additional notes</h4>
+              <p className="mt-1 whitespace-pre-line text-[var(--text-secondary)]">{request.additionalNotes}</p>
             </div>
           )}
         </div>
@@ -204,14 +204,14 @@ function ParticipationDetailView({
         <h4 className="text-base font-semibold">Reviewer remarks</h4>
         {request.reviewerRemarks ? (
           <div className="mt-2 space-y-1 text-sm">
-            <p className="text-slate-700">{request.reviewerRemarks}</p>
-            <p className="text-xs text-slate-500">
+            <p className="text-[var(--text-secondary)]">{request.reviewerRemarks}</p>
+            <p className="text-xs text-[var(--text-muted)]">
               {request.reviewedByName ?? 'Reviewer'}
               {request.reviewedAt ? ` · ${dateTime(request.reviewedAt)}` : ''}
             </p>
           </div>
         ) : (
-          <p className="mt-2 text-sm text-slate-600">No reviewer remarks recorded yet.</p>
+          <p className="mt-2 text-sm text-[var(--text-muted)]">No reviewer remarks recorded yet.</p>
         )}
       </section>
 
@@ -219,12 +219,12 @@ function ParticipationDetailView({
         <dialog
           open
           aria-labelledby="withdraw-request-title"
-          className="fixed inset-0 z-50 m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl backdrop:bg-slate-950/50"
+          className="fixed inset-0 z-50 m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-xl backdrop:bg-slate-950/50"
         >
-          <h2 id="withdraw-request-title" className="text-lg font-semibold text-slate-900">
+          <h2 id="withdraw-request-title" className="text-lg font-semibold text-[var(--text-primary)]">
             Withdraw participation request
           </h2>
-          <p className="mt-2 text-sm text-slate-600">
+          <p className="mt-2 text-sm text-[var(--text-muted)]">
             Withdraw your submitted request for <strong>{request.opportunityTitle}</strong>? You may re-apply later if seats remain available.
           </p>
           <div className="mt-5 flex justify-end gap-2">
@@ -367,20 +367,20 @@ function ParticipationRequestForm({
             <h3 className="text-lg font-semibold">Selected opportunity & host industry</h3>
             {selectedOpportunity ? (
               <div className="mt-2 space-y-1 text-sm">
-                <p className="font-semibold text-slate-900">{selectedOpportunity.title}</p>
-                <p className="text-slate-600">
+                <p className="font-semibold text-[var(--text-primary)]">{selectedOpportunity.title}</p>
+                <p className="text-[var(--text-muted)]">
                   {selectedOpportunity.industryName ?? `Industry #${selectedOpportunity.industryId}`} ·{' '}
                   {exposureTypeLabel(selectedOpportunity.exposureType)} · {humanize(selectedOpportunity.deliveryMode)}
                 </p>
                 {selectedOpportunity.eligibilityCriteria && (
-                  <p className="text-xs text-slate-600">Eligibility: {selectedOpportunity.eligibilityCriteria}</p>
+                  <p className="text-xs text-[var(--text-muted)]">Eligibility: {selectedOpportunity.eligibilityCriteria}</p>
                 )}
                 {selectedOpportunity.safetyNotes && (
-                  <p className="text-xs text-slate-600">Safety: {selectedOpportunity.safetyNotes}</p>
+                  <p className="text-xs text-[var(--text-muted)]">Safety: {selectedOpportunity.safetyNotes}</p>
                 )}
               </div>
             ) : (
-              <p className="mt-2 text-sm text-slate-600">
+              <p className="mt-2 text-sm text-[var(--text-muted)]">
                 No opportunity selected yet. Browse Opportunities to pick a program and scheduled session once listings are available.
               </p>
             )}
@@ -402,16 +402,16 @@ function ParticipationRequestForm({
         <h3 className="text-base font-semibold">Authenticated student context</h3>
         <dl className="mt-3 grid gap-4 text-sm sm:grid-cols-3">
           <div>
-            <dt className="text-slate-500">Account ID</dt>
+            <dt className="text-[var(--text-muted)]">Account ID</dt>
             <dd className="mt-1 font-medium">#{accountId}</dd>
           </div>
           <div>
-            <dt className="text-slate-500">College</dt>
+            <dt className="text-[var(--text-muted)]">College</dt>
             <dd className="mt-1 font-medium">{collegeName ?? 'Unavailable'}</dd>
           </div>
           <div>
-            <dt className="text-slate-500">Department & roll number</dt>
-            <dd className="mt-1 text-slate-600">Pending Student Profile API</dd>
+            <dt className="text-[var(--text-muted)]">Department & roll number</dt>
+            <dd className="mt-1 text-[var(--text-muted)]">Pending Student Profile API</dd>
           </div>
         </dl>
       </section>
@@ -440,7 +440,7 @@ function ParticipationRequestForm({
             ))}
           </select>
           {visibleError('sessionId') && (
-            <span role="alert" className="mt-1 block text-xs text-rose-800">{visibleError('sessionId')}</span>
+            <span role="alert" className="mt-1 block text-xs text-[var(--status-error-text)]">{visibleError('sessionId')}</span>
           )}
         </label>
 
@@ -459,7 +459,7 @@ function ParticipationRequestForm({
             placeholder="Explain why you want to participate and how this aligns with your coursework."
           />
           {visibleError('reason') && (
-            <span role="alert" className="mt-1 block text-xs text-rose-800">{visibleError('reason')}</span>
+            <span role="alert" className="mt-1 block text-xs text-[var(--status-error-text)]">{visibleError('reason')}</span>
           )}
         </label>
 
@@ -478,7 +478,7 @@ function ParticipationRequestForm({
             placeholder="List the practical skills or industry exposure goals you plan to gain."
           />
           {visibleError('learningObjectives') && (
-            <span role="alert" className="mt-1 block text-xs text-rose-800">{visibleError('learningObjectives')}</span>
+            <span role="alert" className="mt-1 block text-xs text-[var(--status-error-text)]">{visibleError('learningObjectives')}</span>
           )}
         </label>
 
@@ -497,11 +497,11 @@ function ParticipationRequestForm({
             placeholder="Relevant prerequisite courses, lab experience or schedule notes."
           />
           {visibleError('additionalNotes') && (
-            <span role="alert" className="mt-1 block text-xs text-rose-800">{visibleError('additionalNotes')}</span>
+            <span role="alert" className="mt-1 block text-xs text-[var(--status-error-text)]">{visibleError('additionalNotes')}</span>
           )}
         </label>
 
-        <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
+        <div className="space-y-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)] p-4">
           <label className="flex items-start gap-3 text-sm">
             <input
               type="checkbox"
@@ -514,7 +514,7 @@ function ParticipationRequestForm({
             <span>I confirm that I meet the department, academic year and prerequisite eligibility requirements.</span>
           </label>
           {visibleError('eligibilityConfirmed') && (
-            <p role="alert" className="text-xs text-rose-800">{visibleError('eligibilityConfirmed')}</p>
+            <p role="alert" className="text-xs text-[var(--status-error-text)]">{visibleError('eligibilityConfirmed')}</p>
           )}
 
           <label className="flex items-start gap-3 text-sm">
@@ -529,16 +529,16 @@ function ParticipationRequestForm({
             <span>I acknowledge the workplace safety instructions and PPE guidelines for this exposure program.</span>
           </label>
           {visibleError('safetyAcknowledged') && (
-            <p role="alert" className="text-xs text-rose-800">{visibleError('safetyAcknowledged')}</p>
+            <p role="alert" className="text-xs text-[var(--status-error-text)]">{visibleError('safetyAcknowledged')}</p>
           )}
         </div>
 
         {validationNotice && (
-          <p role="status" className={`text-sm ${hasErrors || !selectedOpportunity ? 'text-rose-800' : 'text-teal-800'}`}>
+          <p role="status" className={`text-sm ${hasErrors || !selectedOpportunity ? 'text-[var(--status-error-text)]' : 'text-[var(--accent-primary)]'}`}>
             {validationNotice}
           </p>
         )}
-        {submitError && <p role="alert" className="text-sm text-rose-800">{submitError}</p>}
+        {submitError && <p role="alert" className="text-sm text-[var(--status-error-text)]">{submitError}</p>}
 
         <div className="flex flex-wrap items-center gap-3">
           <button type="submit" className={button} disabled={writeDisabled}>
@@ -676,10 +676,10 @@ export default function StudentParticipationPanel({
               }
             >
               {!!requests.length && requests.map(item => (
-                <tr key={item.id} className="hover:bg-slate-50">
+                <tr key={item.id} className="hover:bg-[var(--bg-surface-secondary)]">
                   <td className="min-w-48">
-                    <p className="font-semibold text-slate-900">{item.opportunityTitle}</p>
-                    <p className="text-xs text-slate-500">{item.industryName ?? `Industry #${item.industryId}`}</p>
+                    <p className="font-semibold text-[var(--text-primary)]">{item.opportunityTitle}</p>
+                    <p className="text-xs text-[var(--text-muted)]">{item.industryName ?? `Industry #${item.industryId}`}</p>
                   </td>
                   <td>{exposureTypeLabel(item.exposureType)}</td>
                   <td>{item.sessionTitle ?? 'Flexible'}</td>
@@ -703,7 +703,7 @@ export default function StudentParticipationPanel({
 
           <section className={panel + ' p-5'}>
             <h3 className="text-base font-semibold">College-managed bookings</h3>
-            <p className="mt-1 text-sm text-slate-600">
+            <p className="mt-1 text-sm text-[var(--text-muted)]">
               Approved participation requests can be allocated by your college into scheduled bookings under the Bookings tab.
             </p>
           </section>

@@ -9,6 +9,20 @@ import {
 import { Link, NavLink, Navigate, useLocation, useNavigate } from 'react-router'
 import NotificationBell from '../../components/notifications/NotificationBell'
 import { RouteLoadGuard } from '../../components/RouteLoadGuard'
+import {
+  MobileDrawerBackdrop,
+  PortalWelcomeBanner,
+} from '../../components/ui/DashboardChrome'
+import {
+  floatingSidebarClass,
+  sidebarLogoClass,
+  sidebarNavItemClass,
+  topBarAvatarClass,
+  topBarClass,
+  useMobileDrawerEscape,
+} from '../../components/ui/dashboardChromeStyles'
+import { MetricCard } from '../../components/ui/MetricCard'
+import { ThemeToggle } from '../../components/ui/ThemeToggle'
 
 const IndustryAssessmentPanel = lazy(() => import('../../components/assessments/IndustryAssessmentPanel'))
 const IndustryAttendancePanel = lazy(() => import('../../components/attendance/IndustryAttendancePanel'))
@@ -110,19 +124,44 @@ function ActivityTable({ events }: { events: Activity[] }) {
 }
 
 function OverviewPanel({ result }: { result: ReturnType<typeof useAdminData<Overview>> }) {
+  const roleText = result.data?.industryRole ?? ''
+  const banner = result.data?.canManageStaff
+    ? {
+        eyebrow: 'Industry Administration',
+        heading: 'Shape the future of industry-ready talent.',
+        description: 'Publish industrial exposure opportunities, coordinate staff invitations, approve bookings, and issue verified certificates.',
+      }
+    : roleText.includes('MENTOR') && !roleText.includes('SUPERVISOR')
+      ? {
+          eyebrow: 'Industry Mentorship',
+          heading: 'Inspire, guide and develop emerging talent.',
+          description: 'Review assigned live project submissions, evaluate participant skills, and provide structured mentor feedback.',
+        }
+      : {
+          eyebrow: 'Industry Supervision',
+          heading: 'Manage meaningful practical experiences.',
+          description: 'Oversee assigned exposure sessions, verify participant attendance via QR passes, and monitor operational readiness.',
+        }
+
   return <Loading result={result}>
     {result.data && <>
+      <PortalWelcomeBanner eyebrow={banner.eyebrow} heading={banner.heading} description={banner.description} />
       {result.data.canManageStaff ? <>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {[
-            { title: 'Active supervisors', value: result.data.activeSupervisors ?? 0, icon: Users },
-            { title: 'Active mentors', value: result.data.activeMentors ?? 0, icon: Users },
-            { title: 'Pending invitations', value: result.data.pendingInvitations ?? 0, icon: BriefcaseBusiness },
-          ].map(item => <div key={item.title} className={panel + ' p-5'}>
-            <span className="inline-grid rounded-lg bg-teal-50 p-2.5 text-teal-800"><item.icon size={19} /></span>
-            <p className="mt-4 text-sm font-medium text-slate-600">{item.title}</p>
-            <p className="mt-1 text-3xl font-bold tabular-nums">{item.value.toLocaleString()}</p>
-          </div>)}
+            { title: 'Active supervisors', value: result.data.activeSupervisors ?? 0, icon: Users, accent: 'gold' as const },
+            { title: 'Active mentors', value: result.data.activeMentors ?? 0, icon: Users, accent: 'emerald' as const },
+            { title: 'Pending invitations', value: result.data.pendingInvitations ?? 0, icon: BriefcaseBusiness, accent: 'amber' as const },
+          ].map((item, idx) => (
+            <MetricCard
+              key={item.title}
+              index={idx}
+              label={item.title}
+              value={item.value}
+              icon={item.icon}
+              accent={item.accent}
+            />
+          ))}
         </div>
         <section className="mt-7">
           <h2 className="mb-3 text-lg font-semibold">Recent industry activity</h2>
@@ -130,7 +169,7 @@ function OverviewPanel({ result }: { result: ReturnType<typeof useAdminData<Over
         </section>
       </> : <section className={panel + ' p-6'}>
         <h2 className="text-lg font-semibold">Your industry account</h2>
-        <p className="mt-2 text-sm text-slate-600">
+        <p className="mt-2 text-sm text-[var(--text-muted)]">
           You are signed in as an industry {result.data.industryRole.split(', ').map(humanize).join(' / ')}.
           Staff administration is available to industry administrators.
         </p>
@@ -175,7 +214,7 @@ function ProfilePanel({ revision, saved, editable }: { revision: number; saved: 
       onSubmit={event => void submit(event)}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div><h2 className="text-lg font-semibold">Organization details</h2>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-[var(--text-muted)]">
             Industry name and verification status are managed by Platform Admin.
             {editable ? '' : ' Only an industry administrator can edit profile details.'}
           </p></div>
@@ -210,8 +249,8 @@ function ProfilePanel({ revision, saved, editable }: { revision: number; saved: 
         <input className={field + ' mt-1'} name="website" type="url" maxLength={255}
           defaultValue={result.data.website ?? ''} disabled={!editable || busy} placeholder="https://example.com" />
       </label>
-      {message && <p role="status" className="text-sm text-teal-800">{message}</p>}
-      {error && <p role="alert" className="text-sm text-rose-800">{error}</p>}
+      {message && <p role="status" className="text-sm text-[var(--accent-primary)]">{message}</p>}
+      {error && <p role="alert" className="text-sm text-[var(--status-error-text)]">{error}</p>}
       {editable && <button className={button} disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</button>}
     </form>}
   </Loading>
@@ -267,11 +306,11 @@ function StaffPanel() {
       </label>
       <button className={button + ' self-end'} disabled={busy}>{busy ? 'Sending…' : 'Invite staff member'}</button>
     </form>
-    <p className="mb-4 text-sm text-slate-600">
+    <p className="mb-4 text-sm text-[var(--text-muted)]">
       Existing accounts can only join the same industry and must accept while signed in. Invitations expire after 24 hours.
     </p>
-    {message && <p role="status" className="mb-3 text-sm text-teal-800">{message}</p>}
-    {error && <p role="alert" className="mb-3 text-sm text-rose-800">{error}</p>}
+    {message && <p role="status" className="mb-3 text-sm text-[var(--accent-primary)]">{message}</p>}
+    {error && <p role="alert" className="mb-3 text-sm text-[var(--status-error-text)]">{error}</p>}
     <Filters onSearch={setSearch}>
       <SelectFilter label="Role" value={role} options={['INDUSTRY_SUPERVISOR', 'INDUSTRY_MENTOR']} onChange={setRole} />
       <SelectFilter label="Status" value={status} options={['INVITED', 'ACTIVE', 'INACTIVE']} onChange={setStatus} />
@@ -312,8 +351,8 @@ function StaffRow({ member, changed }: { member: StaffMember; changed: () => voi
 
   return <tr>
     <td className="min-w-48"><p className="font-medium">{member.name}</p>
-      <p className="text-xs text-slate-500">{member.email}</p>
-      {error && <p role="alert" className="mt-1 text-xs text-rose-800">{error}</p>}
+      <p className="text-xs text-[var(--text-muted)]">{member.email}</p>
+      {error && <p role="alert" className="mt-1 text-xs text-[var(--status-error-text)]">{error}</p>}
     </td>
     <td>{humanize(member.role)}</td>
     <td><Status value={member.status} /></td>
@@ -335,10 +374,10 @@ function AccountSettings({ overview, account }: {
     <section className={panel + ' p-5'}>
       <h2 className="text-lg font-semibold">Industry account</h2>
       <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
-        <div><dt className="text-slate-500">Name</dt><dd className="mt-1 font-medium">{overview?.accountName ?? '—'}</dd></div>
-        <div><dt className="text-slate-500">Email</dt><dd className="mt-1 break-all font-medium">{overview?.accountEmail ?? '—'}</dd></div>
-        <div><dt className="text-slate-500">Industry</dt><dd className="mt-1 font-medium">{overview?.industryName ?? '—'}</dd></div>
-        <div><dt className="text-slate-500">Roles</dt><dd className="mt-1 font-medium">{account.roles.map(humanize).join(', ')}</dd></div>
+        <div><dt className="text-[var(--text-muted)]">Name</dt><dd className="mt-1 font-medium">{overview?.accountName ?? '—'}</dd></div>
+        <div><dt className="text-[var(--text-muted)]">Email</dt><dd className="mt-1 break-all font-medium">{overview?.accountEmail ?? '—'}</dd></div>
+        <div><dt className="text-[var(--text-muted)]">Industry</dt><dd className="mt-1 font-medium">{overview?.industryName ?? '—'}</dd></div>
+        <div><dt className="text-[var(--text-muted)]">Roles</dt><dd className="mt-1 font-medium">{account.roles.map(humanize).join(', ')}</dd></div>
       </dl>
     </section>
     <GoogleConnection portal="industry" googleLinked={account.googleLinked} passwordAvailable={account.passwordAvailable} />
@@ -351,6 +390,7 @@ function IndustryDashboardContent({ account }: { account: NonNullable<ReturnType
   const navigate = useNavigate()
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
+  useMobileDrawerEscape(mobileOpen, () => setMobileOpen(false))
   const [logoutError, setLogoutError] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
   const [revision, setRevision] = useState(0)
@@ -468,51 +508,56 @@ function IndustryDashboardContent({ account }: { account: NonNullable<ReturnType
     default: content = <OverviewPanel result={overviewResult} />
   }
 
-  return <div className="min-h-dvh bg-slate-50 text-slate-900 lg:flex">
-    <a href="#industry-content" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:bg-white focus:p-3">Skip to content</a>
-    <aside id="industry-sidebar" className={`${mobileOpen ? 'block' : 'hidden'} bg-slate-950 text-white lg:sticky lg:top-0 lg:block lg:h-dvh lg:shrink-0 lg:overflow-y-auto ${collapsed ? 'lg:w-20' : 'lg:w-64'}`}>
-      <div className="flex h-20 items-center justify-between px-5">
+  return <div className="min-h-dvh bg-[var(--bg-page)] text-[var(--text-primary)] lg:flex">
+    <a href="#industry-content" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:bg-[var(--bg-surface)] focus:p-3">Skip to content</a>
+    <MobileDrawerBackdrop open={mobileOpen} onClose={() => setMobileOpen(false)} />
+    <aside id="industry-sidebar" className={floatingSidebarClass(mobileOpen, collapsed)}>
+      <div className="flex h-20 items-center justify-between border-b border-[#55462B]/40 px-5">
         <Link to={root} aria-label="ExpoSync industry dashboard" onClick={() => setMobileOpen(false)} className="flex items-center gap-3">
-          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-teal-400 text-slate-950"><Building2 size={20} /></span>
+          <span className={sidebarLogoClass}><Building2 size={20} /></span>
           <span className={`text-lg font-bold tracking-tight ${collapsed ? 'lg:hidden' : ''}`}>ExpoSync</span>
         </Link>
-        <button type="button" className="rounded p-2 hover:bg-white/10 lg:hidden" aria-label="Close navigation" onClick={() => setMobileOpen(false)}><X size={20} /></button>
+        <button type="button" className="rounded p-2 text-[#D4C5AA] hover:bg-[#B68B35]/15 lg:hidden" aria-label="Close navigation" onClick={() => setMobileOpen(false)}><X size={20} /></button>
       </div>
-      <nav aria-label="Industry portal" className="space-y-1 px-3 pb-5">
+      <nav aria-label="Industry portal" className="space-y-1 px-3 py-4">
         {visibleSections.map(item => <NavLink to={item.key ? root + '/' + item.key : root} key={item.key} end
           aria-label={item.title} title={collapsed ? item.title : undefined} onClick={() => setMobileOpen(false)}
-          className={({ isActive }) => `flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium ${isActive ? 'bg-teal-400/15 text-teal-200' : 'text-slate-300 hover:bg-white/10 hover:text-white'} ${collapsed ? 'lg:justify-center' : ''}`}>
+          className={({ isActive }) => sidebarNavItemClass(isActive, collapsed)}>
           <item.icon size={19} className="shrink-0" /><span className={collapsed ? 'lg:hidden' : ''}>{item.title}</span>
         </NavLink>)}
       </nav>
     </aside>
     <div className="min-w-0 flex-1">
-      <header className="flex min-h-16 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 sm:px-8">
-        <div className="flex min-w-0 items-center gap-3">
-          <button type="button" className="rounded-lg p-2 text-slate-700 hover:bg-slate-100 lg:hidden" aria-label="Open navigation"
+      <header className={topBarClass}>
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+          <button type="button" className="shrink-0 rounded-lg p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-surface-secondary)] lg:hidden" aria-label="Open navigation"
             aria-controls="industry-sidebar" aria-expanded={mobileOpen} onClick={() => setMobileOpen(!mobileOpen)}><Menu size={20} /></button>
-          <button type="button" className="hidden rounded-lg p-2 text-slate-700 hover:bg-slate-100 lg:block"
+          <button type="button" className="hidden shrink-0 rounded-lg p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-surface-secondary)] lg:block"
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-controls="industry-sidebar" aria-expanded={!collapsed}
             onClick={() => setCollapsed(!collapsed)}><PanelLeftClose size={20} /></button>
-          <span className="truncate text-sm font-semibold text-slate-700">{overviewResult.data?.industryName ?? 'Industry portal'}</span>
+          <span className="truncate text-sm font-semibold text-[var(--text-secondary)]">{overviewResult.data?.industryName ?? 'Industry portal'}</span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <ThemeToggle compact />
           <NotificationBell notificationsPath={root + '/notifications'} />
           <details
             className="relative"
             onKeyDown={event => {
-              if (event.key === 'Escape') event.currentTarget.removeAttribute('open')
+              if (event.key === 'Escape') {
+                event.currentTarget.removeAttribute('open')
+                event.currentTarget.querySelector('summary')?.focus()
+              }
             }}
           >
-          <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-2 py-1 text-sm font-semibold hover:bg-slate-100">
-            <span className="grid size-8 place-items-center rounded-full bg-teal-100 text-xs text-teal-900">IN</span>
+          <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-2 py-1 text-sm font-semibold hover:bg-[var(--bg-surface-secondary)]">
+            <span className={topBarAvatarClass}>IN</span>
             <span className="hidden max-w-40 truncate sm:inline">{overviewResult.data?.accountName ?? 'Industry account'}</span><ChevronDown size={15} />
           </summary>
-          <div className={panel + ' absolute right-0 z-10 mt-2 w-48 p-1'}>
+          <div className={panel + ' expo-modal-in absolute right-0 z-30 mt-2 w-48 border-[var(--border-gold)]/45 p-1 shadow-[var(--shadow-lg)]'}>
             <Link to={root + '/settings'} onClick={event => event.currentTarget.closest('details')?.removeAttribute('open')}
-              className="block rounded px-3 py-2 text-sm hover:bg-slate-50">Account settings</Link>
+              className="block rounded px-3 py-2 text-sm text-[var(--text-primary)] hover:bg-[var(--bg-surface-secondary)]">Account settings</Link>
             <button type="button" onClick={() => void signOut()} disabled={signingOut}
-              className="flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm hover:bg-slate-50">
+              className="flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm text-[var(--text-primary)] hover:bg-[var(--bg-surface-secondary)]">
               <LogOut size={15} /> {signingOut ? 'Signing out…' : 'Sign out'}
             </button>
           </div>
@@ -520,9 +565,9 @@ function IndustryDashboardContent({ account }: { account: NonNullable<ReturnType
         </div>
       </header>
       <main id="industry-content" className="mx-auto w-full max-w-[94rem] px-4 py-7 sm:px-8">
-        <nav aria-label="Breadcrumb" className="mb-3 flex items-center gap-2 text-sm text-slate-500">
+        <nav aria-label="Breadcrumb" className="mb-3 flex items-center gap-2 text-sm text-[var(--text-muted)]">
           <Link to={root} className="hover:underline">Industry portal</Link><ChevronRight size={14} />
-          <span aria-current="page" className="font-medium text-slate-800">{section.title}</span>
+          <span aria-current="page" className="font-medium text-[var(--text-primary)]">{section.title}</span>
         </nav>
         <h1 className="mb-6 text-3xl font-bold tracking-tight">{section.title}</h1>
         {logoutError && <div className="mb-4 flex flex-wrap items-center gap-3" role="alert">

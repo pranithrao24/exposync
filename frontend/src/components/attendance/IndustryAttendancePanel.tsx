@@ -85,7 +85,7 @@ function PendingNotice({ message }: { message: string }) {
   return (
     <div
       role="status"
-      className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
+      className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-[var(--status-warning-bg)] p-4 text-sm text-[var(--status-warning-text)]"
     >
       <ShieldAlert size={18} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
       <p>{message}</p>
@@ -149,7 +149,7 @@ function AttendanceAuditModal({
         event.preventDefault()
         if (!busy) close()
       }}
-      className="m-auto w-[calc(100%-2rem)] max-w-md max-h-[90dvh] overflow-y-auto rounded-xl border border-slate-200 p-6 text-slate-900 shadow-2xl backdrop:bg-slate-950/50"
+      className="m-auto w-[calc(100%-2rem)] max-w-md max-h-[90dvh] overflow-y-auto rounded-xl border border-[var(--border-subtle)] p-6 text-[var(--text-primary)] shadow-2xl backdrop:bg-slate-950/50"
     >
       <h2 id="attendance-action-title" className="text-lg font-bold">
         {config.kind === 'manual'
@@ -158,7 +158,7 @@ function AttendanceAuditModal({
             ? 'Approve correction request'
             : 'Reject correction request'}
       </h2>
-      <p className="mt-1 text-sm text-slate-600">
+      <p className="mt-1 text-sm text-[var(--text-muted)]">
         {config.participant.studentName} · Ref {config.participant.bookingReference}
       </p>
 
@@ -195,11 +195,11 @@ function AttendanceAuditModal({
             placeholder="Describe the verification basis or supervisor instruction"
           />
           {touched && validation.reason && (
-            <span role="alert" className="mt-1 block text-xs text-rose-800">{validation.reason}</span>
+            <span role="alert" className="mt-1 block text-xs text-[var(--status-error-text)]">{validation.reason}</span>
           )}
         </label>
 
-        {error && <p role="alert" className="text-sm text-rose-800">{error}</p>}
+        {error && <p role="alert" className="text-sm text-[var(--status-error-text)]">{error}</p>}
 
         <div className="flex justify-end gap-2">
           <button type="button" className={secondary} disabled={busy} onClick={close}>
@@ -241,19 +241,19 @@ function FinalizeAttendanceDialog({
         event.preventDefault()
         if (!busy) onCancel()
       }}
-      className="m-auto w-[calc(100%-2rem)] max-w-lg max-h-[90dvh] overflow-y-auto rounded-xl border border-slate-200 p-6 text-slate-900 shadow-2xl backdrop:bg-slate-950/50"
+      className="m-auto w-[calc(100%-2rem)] max-w-lg max-h-[90dvh] overflow-y-auto rounded-xl border border-[var(--border-subtle)] p-6 text-[var(--text-primary)] shadow-2xl backdrop:bg-slate-950/50"
     >
       <h2 id="finalize-attendance-title" className="text-lg font-bold">Finalize session attendance</h2>
-      <p className="mt-2 text-sm text-slate-700">
+      <p className="mt-2 text-sm text-[var(--text-secondary)]">
         You are about to permanently finalize attendance for <span className="font-semibold">{sessionLabel}</span>.
       </p>
-      <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-slate-600">
+      <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-[var(--text-muted)]">
         <li>Attendance becomes immutable once finalized and active session/participant QR tokens are revoked.</li>
         <li>Remaining expected participants without check-in are marked absent.</li>
         <li>Participants with completed check-out are promoted to verified attendance; incomplete check-ins are preserved for audit without verification.</li>
         <li>Confirmed bookings on this session with settled eligibility transition to completed.</li>
       </ul>
-      {error && <p role="alert" className="mt-3 text-sm text-rose-800">{error}</p>}
+      {error && <p role="alert" className="mt-3 text-sm text-[var(--status-error-text)]">{error}</p>}
       <div className="mt-5 flex justify-end gap-2">
         <button type="button" className={secondary} disabled={busy} onClick={onCancel}>
           Cancel
@@ -501,36 +501,36 @@ export default function IndustryAttendancePanel({
                 )}
               </div>
               <h3 className="mt-3 text-xl font-bold">{inspectedItem.studentName}</h3>
-              <p className="mt-1 text-sm text-slate-600">
+              <p className="mt-1 text-sm text-[var(--text-muted)]">
                 {inspectedItem.collegeName ?? 'College'} · {inspectedItem.departmentName ?? 'Department'} · Ref {inspectedItem.bookingReference}
               </p>
             </div>
-            <p className="text-sm text-slate-600">{inspectedItem.opportunityTitle}</p>
+            <p className="text-sm text-[var(--text-muted)]">{inspectedItem.opportunityTitle}</p>
           </div>
 
-          <dl className="mt-5 grid gap-4 border-t border-slate-100 pt-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+          <dl className="mt-5 grid gap-4 border-t border-[var(--border-subtle)] pt-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
             <div>
-              <dt className="text-slate-500">Verification method</dt>
+              <dt className="text-[var(--text-muted)]">Verification method</dt>
               <dd className="mt-1 font-medium">{inspectedItem.methodUsed ? humanize(inspectedItem.methodUsed) : '—'}</dd>
             </div>
             <div>
-              <dt className="text-slate-500">Check-in</dt>
+              <dt className="text-[var(--text-muted)]">Check-in</dt>
               <dd className="mt-1 font-medium">{inspectedItem.checkInAt ? dateTime(inspectedItem.checkInAt) : '—'}</dd>
             </div>
             <div>
-              <dt className="text-slate-500">Check-out</dt>
+              <dt className="text-[var(--text-muted)]">Check-out</dt>
               <dd className="mt-1 font-medium">{inspectedItem.checkOutAt ? dateTime(inspectedItem.checkOutAt) : '—'}</dd>
             </div>
             <div>
-              <dt className="text-slate-500">Verified at</dt>
+              <dt className="text-[var(--text-muted)]">Verified at</dt>
               <dd className="mt-1 font-medium">{inspectedItem.verifiedAt ? dateTime(inspectedItem.verifiedAt) : '—'}</dd>
             </div>
           </dl>
 
           {inspectedItem.correctionReason && (
-            <div className="mt-4 border-t border-slate-100 pt-4 text-sm">
-              <p className="font-semibold text-slate-800">Latest audit / correction remarks</p>
-              <p className="mt-1 text-slate-700">{inspectedItem.correctionReason}</p>
+            <div className="mt-4 border-t border-[var(--border-subtle)] pt-4 text-sm">
+              <p className="font-semibold text-[var(--text-primary)]">Latest audit / correction remarks</p>
+              <p className="mt-1 text-[var(--text-secondary)]">{inspectedItem.correctionReason}</p>
             </div>
           )}
         </section>
@@ -567,7 +567,7 @@ export default function IndustryAttendancePanel({
       {selectedBookingContext && (
         <section className={panel + ' flex flex-wrap items-center justify-between gap-3 p-4 text-sm'}>
           <div>
-            <span className="font-semibold text-slate-900">
+            <span className="font-semibold text-[var(--text-primary)]">
               Booking context: {selectedBookingContext.bookingReference}
             </span>{' '}
             · {selectedBookingContext.opportunityTitle}
@@ -580,9 +580,9 @@ export default function IndustryAttendancePanel({
         </section>
       )}
 
-      {notice && <p role="status" className="text-sm font-medium text-teal-800">{notice}</p>}
+      {notice && <p role="status" className="text-sm font-medium text-[var(--accent-primary)]">{notice}</p>}
       {actionError && (
-        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">
+        <div role="alert" className="rounded-xl border border-rose-500/40 bg-[var(--status-error-bg)] p-4 text-sm text-[var(--status-error-text)]">
           {actionError}
         </div>
       )}
@@ -640,12 +640,12 @@ export default function IndustryAttendancePanel({
         </div>
 
         {selectedSessionId && (
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-4">
             <div className="flex flex-wrap items-center gap-2 text-sm">
-              <span className="font-medium text-slate-700">Attendance window:</span>
+              <span className="font-medium text-[var(--text-secondary)]">Attendance window:</span>
               <Status value={windowStatus} />
               {selectedSession && (
-                <span className="text-xs text-slate-500">
+                <span className="text-xs text-[var(--text-muted)]">
                   · Session state: {humanize(selectedSession.state)}
                 </span>
               )}
@@ -790,14 +790,14 @@ export default function IndustryAttendancePanel({
           {!!rosterItems.length && rosterItems.map(item => {
             const rowLocked = isFinalized || (selectedSessionId ? windowStatus === 'NOT_OPENED' : false)
             return (
-              <tr key={item.id} className="hover:bg-slate-50">
+              <tr key={item.id} className="hover:bg-[var(--bg-surface-secondary)]">
                 <td className="min-w-44">
-                  <p className="font-semibold text-slate-900">{item.studentName}</p>
-                  <p className="text-xs text-slate-500">{item.rollNumber ?? item.studentEmail}</p>
+                  <p className="font-semibold text-[var(--text-primary)]">{item.studentName}</p>
+                  <p className="text-xs text-[var(--text-muted)]">{item.rollNumber ?? item.studentEmail}</p>
                 </td>
                 <td>
                   <p>{item.collegeName ?? '—'}</p>
-                  {item.departmentName && <p className="text-xs text-slate-500">{item.departmentName}</p>}
+                  {item.departmentName && <p className="text-xs text-[var(--text-muted)]">{item.departmentName}</p>}
                 </td>
                 <td className="font-mono text-xs font-semibold">{item.bookingReference}</td>
                 <td className="whitespace-nowrap">{item.checkInAt ? dateTime(item.checkInAt) : '—'}</td>
@@ -805,7 +805,7 @@ export default function IndustryAttendancePanel({
                 <td>
                   <Status value={item.attendanceStatus} />
                   {item.correctionStatus && (
-                    <p className="mt-1 text-xs text-slate-600">Correction: {item.correctionStatus}</p>
+                    <p className="mt-1 text-xs text-[var(--text-muted)]">Correction: {item.correctionStatus}</p>
                   )}
                 </td>
                 <td>

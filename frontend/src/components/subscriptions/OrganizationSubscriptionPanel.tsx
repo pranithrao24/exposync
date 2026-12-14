@@ -46,7 +46,7 @@ function PendingNotice({ message }: { message: string }) {
   return (
     <div
       role="status"
-      className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
+      className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-[var(--status-warning-bg)] p-4 text-sm text-[var(--status-warning-text)]"
     >
       <ShieldAlert size={18} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
       <p>{message}</p>
@@ -319,14 +319,14 @@ export default function OrganizationSubscriptionPanel({
   return (
     <div className="space-y-6">
       {!canManage && (
-        <div role="status" className="rounded-xl border border-slate-200 bg-slate-100 p-4 text-sm text-slate-800">
+        <div role="status" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)] p-4 text-sm text-[var(--text-primary)]">
           Read-only access: subscription upgrades, renewals, payments, and cancellations require organization administrator permissions.
         </div>
       )}
 
       {actionMessage && (
         actionTone === 'success' ? (
-          <div role="status" className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950">
+          <div role="status" className="flex items-start gap-3 rounded-xl border border-emerald-500/40 bg-[var(--status-success-bg)] p-4 text-sm text-[var(--status-success-text)]">
             <ShieldCheck size={18} className="mt-0.5 shrink-0 text-emerald-700" aria-hidden="true" />
             <p>{actionMessage}</p>
           </div>
@@ -337,7 +337,7 @@ export default function OrganizationSubscriptionPanel({
 
       {resource.failed ? (
         <div role="alert" className={panel + ' flex flex-wrap items-center justify-between gap-4 p-6'}>
-          <span className="text-sm text-rose-700">Failed to load subscription details.</span>
+          <span className="text-sm text-[var(--status-error-text)]">Failed to load subscription details.</span>
           <button type="button" className={secondary + ' inline-flex items-center gap-2'} onClick={resource.retry}>
             <RefreshCw size={15} aria-hidden="true" />
             Retry
@@ -359,7 +359,7 @@ export default function OrganizationSubscriptionPanel({
             )}
 
             {entitlements && (
-              <section className="rounded-xl border border-teal-200 bg-teal-50/70 p-4 text-sm text-teal-950">
+              <section className="rounded-xl border border-[var(--border-gold)]/50 bg-[#B68B35]/15/70 p-4 text-sm text-[var(--text-primary)]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="font-semibold">
                     Access policy:{' '}
@@ -369,25 +369,25 @@ export default function OrganizationSubscriptionPanel({
                         ? 'Active entitlement access'
                         : 'Restricted'}
                   </p>
-                  <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-medium text-teal-900">
+                  <span className="rounded-full bg-[var(--bg-surface)] px-2.5 py-0.5 text-xs font-medium text-[var(--accent-primary)]">
                     Effective access: {entitlements.effectiveAccess ? 'Enabled' : 'Disabled'}
                   </span>
                 </div>
-                <p className="mt-1 text-xs text-teal-900">{entitlements.enforcementPolicy}</p>
+                <p className="mt-1 text-xs text-[var(--accent-primary)]">{entitlements.enforcementPolicy}</p>
               </section>
             )}
 
             {pendingCheckout && (
-              <section className={panel + ' border-amber-300 bg-amber-50/40 p-6 space-y-3'}>
+              <section className={panel + ' border-amber-300 bg-[var(--status-warning-bg)]/40 p-6 space-y-3'}>
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <p className="text-xs font-semibold tracking-wide text-amber-800 uppercase">
+                    <p className="text-xs font-semibold tracking-wide text-[var(--status-warning-text)] uppercase">
                       Pending upgrade / renewal checkout
                     </p>
-                    <h2 className="mt-1 text-lg font-bold text-slate-900">
+                    <h2 className="mt-1 text-lg font-bold text-[var(--text-primary)]">
                       {pendingCheckout.planName} ({pendingCheckout.currency} {pendingCheckout.priceAmount})
                     </h2>
-                    <p className="font-mono text-xs text-slate-600">{pendingCheckout.subscriptionReference}</p>
+                    <p className="font-mono text-xs text-[var(--text-muted)]">{pendingCheckout.subscriptionReference}</p>
                   </div>
                   <Status value={pendingCheckout.status} />
                 </div>
@@ -410,34 +410,34 @@ export default function OrganizationSubscriptionPanel({
             <section className={panel + ' space-y-5 p-6'}>
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
-                  <h2 className="text-lg font-semibold text-slate-900">Current organization subscription</h2>
-                  <p className="mt-1 text-sm text-slate-600">
+                  <h2 className="text-lg font-semibold text-[var(--text-primary)]">Current organization subscription</h2>
+                  <p className="mt-1 text-sm text-[var(--text-muted)]">
                     Existing platform workflows remain accessible under the documented prototype entitlement policy. Paid plan upgrades use Razorpay Test Mode without real financial charges.
                   </p>
                 </div>
-                {current ? <Status value={current.status} /> : <span className="text-xs font-medium text-slate-500">Status: Free initial access</span>}
+                {current ? <Status value={current.status} /> : <span className="text-xs font-medium text-[var(--text-muted)]">Status: Free initial access</span>}
               </div>
 
               <dl className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                  <dt className="text-xs text-slate-500">Active plan</dt>
-                  <dd className="mt-1 font-semibold text-slate-900">
+                <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)] p-4">
+                  <dt className="text-xs text-[var(--text-muted)]">Active plan</dt>
+                  <dd className="mt-1 font-semibold text-[var(--text-primary)]">
                     {current?.planName ?? entitlements?.planName ?? 'Free initial access'}
                   </dd>
                 </div>
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                  <dt className="text-xs text-slate-500">Validity period</dt>
-                  <dd className="mt-1 font-medium text-slate-900">
+                <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)] p-4">
+                  <dt className="text-xs text-[var(--text-muted)]">Validity period</dt>
+                  <dd className="mt-1 font-medium text-[var(--text-primary)]">
                     {current
                       ? `${dateTime(current.startsAt)} – ${current.expiresAt ? dateTime(current.expiresAt) : 'Ongoing'}`
                       : 'Ongoing'}
                   </dd>
                 </div>
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                  <dt className="text-xs text-slate-500">
+                <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)] p-4">
+                  <dt className="text-xs text-[var(--text-muted)]">
                     {portal === 'industry' ? 'Opportunity usage' : 'Monthly booking usage'}
                   </dt>
-                  <dd className="mt-1 font-medium text-slate-900">
+                  <dd className="mt-1 font-medium text-[var(--text-primary)]">
                     {portal === 'industry'
                       ? formatSubscriptionQuota(
                         entitlements?.usedOpportunities ?? current?.usedOpportunities,
@@ -449,9 +449,9 @@ export default function OrganizationSubscriptionPanel({
                       )}
                   </dd>
                 </div>
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                  <dt className="text-xs text-slate-500">Staff / coordinator seats</dt>
-                  <dd className="mt-1 font-medium text-slate-900">
+                <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)] p-4">
+                  <dt className="text-xs text-[var(--text-muted)]">Staff / coordinator seats</dt>
+                  <dd className="mt-1 font-medium text-[var(--text-primary)]">
                     {formatSubscriptionQuota(
                       entitlements?.usedStaffSeats ?? current?.usedStaffSeats,
                       entitlements?.maxStaffSeats ?? current?.maxStaffSeats,
@@ -485,7 +485,7 @@ export default function OrganizationSubscriptionPanel({
                     <button
                       type="button"
                       disabled={apiUnavailable || paymentBusy}
-                      className="rounded-lg border border-rose-300 bg-white px-4 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+                      className="rounded-lg border border-rose-300 bg-[var(--bg-surface)] px-4 py-2 text-sm font-semibold text-[var(--status-error-text)] hover:bg-[var(--status-error-bg)] disabled:opacity-50"
                       onClick={openCancelDialog}
                     >
                       Cancel subscription
@@ -497,11 +497,11 @@ export default function OrganizationSubscriptionPanel({
 
             <section className={panel + ' space-y-4 p-6'}>
               <div>
-                <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900">
-                  <CreditCard size={18} className="text-teal-700" aria-hidden="true" />
+                <h2 className="flex items-center gap-2 text-lg font-semibold text-[var(--text-primary)]">
+                  <CreditCard size={18} className="text-[var(--accent-primary)]" aria-hidden="true" />
                   Available subscription plans
                 </h2>
-                <p className="mt-1 text-xs text-slate-600">
+                <p className="mt-1 text-xs text-[var(--text-muted)]">
                   Authoritative plan tiers, quotas and billing options loaded from the backend catalog.
                 </p>
               </div>
@@ -512,26 +512,26 @@ export default function OrganizationSubscriptionPanel({
                     const isCurrent = current?.planId === plan.id && current.status === 'ACTIVE'
                     const actionType = current ? 'UPGRADE' : 'ACTIVATE'
                     return (
-                      <article key={plan.id} className="flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50 p-5">
+                      <article key={plan.id} className="flex flex-col justify-between rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)] p-5">
                         <div>
                           <div className="flex items-start justify-between gap-2">
-                            <h3 className="font-semibold text-slate-900">{plan.name}</h3>
+                            <h3 className="font-semibold text-[var(--text-primary)]">{plan.name}</h3>
                             {plan.freeTier && <Status value="ACTIVE" />}
                           </div>
                           {plan.description && (
-                            <p className="mt-1 text-xs text-slate-600">{plan.description}</p>
+                            <p className="mt-1 text-xs text-[var(--text-muted)]">{plan.description}</p>
                           )}
-                          <p className="mt-2 text-xl font-bold text-slate-900">
+                          <p className="mt-2 text-xl font-bold text-[var(--text-primary)]">
                             {plan.freeTier ? 'Free' : `${plan.currency} ${plan.priceAmount}`}
-                            <span className="text-xs font-normal text-slate-500"> / {humanize(plan.billingInterval)}</span>
+                            <span className="text-xs font-normal text-[var(--text-muted)]"> / {humanize(plan.billingInterval)}</span>
                           </p>
-                          <p className="mt-1 text-xs text-slate-600">
+                          <p className="mt-1 text-xs text-[var(--text-muted)]">
                             {portal === 'industry'
                               ? `Opportunities: ${plan.maxOpportunities ?? 'Unlimited'}`
                               : `Bookings/mo: ${plan.maxBookingsPerMonth ?? 'Unlimited'}`}{' '}
                             · Staff seats: {plan.maxStaffSeats ?? 'Unlimited'}
                           </p>
-                          <ul className="mt-3 list-disc space-y-1 pl-4 text-xs text-slate-700">
+                          <ul className="mt-3 list-disc space-y-1 pl-4 text-xs text-[var(--text-secondary)]">
                             {plan.features.map(feature => (
                               <li key={feature}>{feature}</li>
                             ))}
@@ -556,14 +556,14 @@ export default function OrganizationSubscriptionPanel({
                   })}
                 </div>
               ) : (
-                <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-sm text-slate-600">
+                <div className="rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface-secondary)] p-8 text-center text-sm text-[var(--text-muted)]">
                   No subscription plans are available right now.
                 </div>
               )}
             </section>
 
             <section className={panel + ' space-y-4 p-6'}>
-              <h2 className="text-lg font-semibold text-slate-900">Subscription history</h2>
+              <h2 className="text-lg font-semibold text-[var(--text-primary)]">Subscription history</h2>
               <Table
                 headers={['Reference', 'Plan', 'Status', 'Start', 'End', 'Payment ref', 'Amount']}
                 empty="No subscription history has been recorded yet."
@@ -587,7 +587,7 @@ export default function OrganizationSubscriptionPanel({
             </section>
 
             <section className={panel + ' space-y-4 p-6'}>
-              <h2 className="text-lg font-semibold text-slate-900">Subscription payment transactions (Test Mode)</h2>
+              <h2 className="text-lg font-semibold text-[var(--text-primary)]">Subscription payment transactions (Test Mode)</h2>
               {paymentsResult?.status === 'available' ? (
                 <>
                   <Table
@@ -598,12 +598,12 @@ export default function OrganizationSubscriptionPanel({
                       <tr key={tx.id}>
                         <td>
                           <p className="font-mono text-xs">{tx.paymentReference}</p>
-                          <p className="text-xs text-slate-500">Attempt #{tx.attemptNumber}</p>
+                          <p className="text-xs text-[var(--text-muted)]">Attempt #{tx.attemptNumber}</p>
                         </td>
                         <td>{tx.planName}</td>
                         <td>{tx.currency} {tx.amount}</td>
                         <td><Status value={tx.paymentStatus} /></td>
-                        <td className="text-xs text-slate-600">{tx.failureReason ?? tx.reconciliationReason ?? '—'}</td>
+                        <td className="text-xs text-[var(--text-muted)]">{tx.failureReason ?? tx.reconciliationReason ?? '—'}</td>
                         <td>
                           {canRetrySubscriptionPayment(tx, canManage) ? (
                             <button
@@ -629,7 +629,7 @@ export default function OrganizationSubscriptionPanel({
                               Resume checkout
                             </button>
                           ) : (
-                            <span className="text-xs text-slate-500">—</span>
+                            <span className="text-xs text-[var(--text-muted)]">—</span>
                           )}
                         </td>
                       </tr>
@@ -646,7 +646,7 @@ export default function OrganizationSubscriptionPanel({
                   />
                 </>
               ) : (
-                <p className="text-sm text-slate-600">
+                <p className="text-sm text-[var(--text-muted)]">
                   {paymentsResult?.status === 'unavailable'
                     ? paymentsResult.reason
                     : 'Payment history unavailable.'}
