@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { authorized } from '../context/authSession'
+import { localDateTimeInputToUtcIso } from '../utils/dateTimeInput'
 import type {
   CollegeDepartmentOption,
   CollegeScheduleResponseAction,
@@ -431,8 +432,8 @@ export async function proposeCustomRequestSchedule(
       'post',
       `/industry/custom-requests/${requestId}/propose-schedule`,
       {
-        startAt: values.startAt,
-        endAt: values.endAt,
+        startAt: localDateTimeInputToUtcIso(values.startAt) ?? values.startAt,
+        endAt: localDateTimeInputToUtcIso(values.endAt) ?? values.endAt,
         deliveryMode: values.deliveryMode,
         location: values.deliveryMode === 'REMOTE' ? values.location.trim() || null : values.location.trim(),
         capacity: Number(values.capacity),
@@ -460,8 +461,8 @@ export async function confirmCustomRequestSchedule(
       ? {
           opportunityTitle: values.opportunityTitle?.trim() || null,
           sessionTitle: values.sessionTitle?.trim() || null,
-          startAt: values.startAt || null,
-          endAt: values.endAt || null,
+          startAt: values.startAt ? (localDateTimeInputToUtcIso(values.startAt) ?? values.startAt) : null,
+          endAt: values.endAt ? (localDateTimeInputToUtcIso(values.endAt) ?? values.endAt) : null,
           deliveryMode: values.deliveryMode || null,
           location: values.location?.trim() || null,
           capacity: values.capacity ? Number(values.capacity) : null,

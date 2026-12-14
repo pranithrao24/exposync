@@ -1,5 +1,6 @@
 import { EXPOSURE_TYPES } from './opportunity'
 import type { ExposureType, FieldErrors } from './opportunity'
+import { isEndAfterStart, isValidDateTimeInput } from '../utils/dateTimeInput'
 
 export type RequestServiceResult<T> =
   | { status: 'available'; data: T }
@@ -361,10 +362,16 @@ export function validateCustomRequestScheduleForm(
   minCapacity: number,
 ): FieldErrors<Record<keyof CustomRequestScheduleFormValues, string>> {
   const errors: FieldErrors<Record<keyof CustomRequestScheduleFormValues, string>> = {}
-  if (!values.startAt.trim()) errors.startAt = 'Select a start date and time.'
+  if (!values.startAt.trim()) {
+    errors.startAt = 'Select a start date and time.'
+  } else if (!isValidDateTimeInput(values.startAt)) {
+    errors.startAt = 'Enter a valid start date and time.'
+  }
   if (!values.endAt.trim()) {
     errors.endAt = 'Select an end date and time.'
-  } else if (values.startAt && values.endAt <= values.startAt) {
+  } else if (!isValidDateTimeInput(values.endAt)) {
+    errors.endAt = 'Enter a valid end date and time.'
+  } else if (values.startAt && isValidDateTimeInput(values.startAt) && !isEndAfterStart(values.startAt, values.endAt)) {
     errors.endAt = 'End time must be after the start time.'
   }
 

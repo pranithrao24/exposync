@@ -48,6 +48,7 @@ import {
   secondary,
 } from '../admin/AdminComponents'
 import { dateTime, humanize } from '../admin/adminData'
+import { utcIsoToLocalDateTimeInput } from '../../utils/dateTimeInput'
 
 type ViewTab = 'directory' | 'create' | 'edit' | 'sessions'
 
@@ -164,8 +165,8 @@ function toSessionFormValues(
   return {
     opportunityId: String(session.opportunityId),
     title: session.title,
-    startAt: session.startAt.slice(0, 16),
-    endAt: session.endAt.slice(0, 16),
+    startAt: utcIsoToLocalDateTimeInput(session.startAt),
+    endAt: utcIsoToLocalDateTimeInput(session.endAt),
     capacity: String(session.capacity),
     pricingType: session.pricingType,
     price: String(session.price),
@@ -613,7 +614,7 @@ function ScheduledSessionsView({
     setBusy(true)
     try {
       const response = editingSession
-        ? await updateOpportunitySession(selectedOpportunity.id, editingSession.id, values)
+        ? await updateOpportunitySession(selectedOpportunity.id, editingSession.id, values, editingSession)
         : await createOpportunitySession(selectedOpportunity.id, values)
       if (response.status === 'unavailable') {
         setSubmitError(response.reason)

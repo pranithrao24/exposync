@@ -36,6 +36,7 @@ import {
   DEFAULT_COLLEGE_BOOKING_FORM,
   PAYMENT_STATUSES,
   calculateEstimatedTotal,
+  filterStudentIdsByDepartment,
   validateCollegeBookingForm,
 } from '../../types/booking'
 import type {
@@ -46,9 +47,15 @@ import type {
   BookingServiceResult,
   CollegeBookingFormValues,
 } from '../../types/booking'
-import { EXPOSURE_TYPES, exposureTypeLabel } from '../../types/opportunity'
+import {
+  EXPOSURE_TYPES,
+  exposureTypeLabel,
+  filterEligibleBookingSessions,
+  resolveInitialSessionSelection,
+} from '../../types/opportunity'
 import type { Opportunity, OpportunitySession } from '../../types/opportunity'
 import type { CollegeDepartmentOption } from '../../types/request'
+import { useOpportunitySessions } from '../opportunities/useOpportunitySessions'
 import BookingConfirmationView from './BookingConfirmationView'
 
 const PaymentSummaryPanel = lazy(() => import('../payments/PaymentSummaryPanel'))
@@ -170,13 +177,27 @@ function CreateCollegeBookingForm({
   const [busy, setBusy] = useState(false)
   const submittingRef = useRef(false)
 
-  const sessionOptions = availableSessions.length > 0
-    ? availableSessions
-    : selectedSession
-      ? [selectedSession]
-      : []
+  const {
+    sessions: loadedSessions,
+    loading: sessionsLoading,
+    error: sessionsError,
+    retry: retrySessions,
+  } = useOpportunitySessions('college', selectedOpportunity, availableSessions)
 
-  const activeSession = sessionOptions.find(item => String(item.id) === values.sessionId) ?? null
+  const eligibleSessions = filterEligibleBookingSessions(loadedSessions, selectedOpportunity?.id)
+  const autoSessionId = resolveInitialSessionSelection(
+    eligibleSessions,
+    selectedSession,
+    selectedOpportunity?.id,
+  )
+  const effectiveSessionId = values.sessionId && eligibleSessions.some(item => String(item.id) === values.sessionId)
+    ? values.sessionId
+    : autoSessionId
+  const effectiveValues: CollegeBookingFormValues = effectiveSessionId === values.sessionId
+    ? values
+    : { ...values, sessionId: effectiveSessionId }
+
+  const activeSession = eligibleSessions.find(item => String(item.id) === effectiveValues.sessionId) ?? null
   const remainingCapacity = activeSession
     ? Math.max(0, activeSession.capacity - activeSession.bookedCount)
     : null
@@ -184,23 +205,31 @@ function CreateCollegeBookingForm({
   const pricingType = activeSession?.pricingType ?? selectedOpportunity?.pricingType ?? 'FREE'
   const perParticipantFee = activeSession?.price ?? selectedOpportunity?.basePrice ?? 0
   const currency = activeSession?.currency ?? selectedOpportunity?.currency ?? 'INR'
-  const numericCount = Number(values.participantCount)
+  const numericCount = Number(effectiveValues.participantCount)
   const validCount = Number.isInteger(numericCount) && numericCount > 0 ? numericCount : 0
   const estimatedTotal = pricingType === 'FREE' ? 0 : calculateEstimatedTotal(perParticipantFee, validCount)
 
-  const filteredStudents = values.departmentId
-    ? students.filter(student => String(student.departmentId ?? '') === values.departmentId)
+  const filteredStudents = effectiveValues.departmentId
+    ? students.filter(student => String(student.departmentId ?? '') === effectiveValues.departmentId)
     : students
 
   const hasDepartments = departments.length > 0
-  const errors = validateCollegeBookingForm(values, {
+  const errors = validateCollegeBookingForm(effectiveValues, {
     requireOpportunity: Boolean(selectedOpportunity),
-    requireSession: sessionOptions.length > 0,
+    requireSession: Boolean(selectedOpportunity),
     hasDepartmentOptions: hasDepartments,
     remainingSessionCapacity: remainingCapacity,
+    eligibleSessionIds: eligibleSessions.map(item => item.id),
   })
   const hasErrors = Object.keys(errors).length > 0
-  const writeDisabled = !canManageBookings || apiUnavailable || busy || !selectedOpportunity
+  const writeDisabled =
+    !canManageBookings
+    || apiUnavailable
+    || busy
+    || !selectedOpportunity
+    || sessionsLoading
+    || Boolean(sessionsError)
+    || eligibleSessions.length === 0
 
   function setField<K extends keyof CollegeBookingFormValues>(key: K, nextValue: CollegeBookingFormValues[K]) {
     setValues(prev => ({ ...prev, [key]: nextValue }))
@@ -258,7 +287,7 @@ function CreateCollegeBookingForm({
     submittingRef.current = true
     setBusy(true)
     try {
-      const response = await submitCollegeBooking(values)
+      const response = await submitCollegeBooking(effectiveValues)
       if (response.status === 'unavailable') {
         setSubmitError(response.reason)
         return
@@ -266,7 +295,7 @@ function CreateCollegeBookingForm({
       onSubmitted('College booking submitted.')
     } catch (failure) {
       if (isUncertainBookingOutcomeError(failure)) {
-        const recovery = await recoverCollegeBookingAfterUncertainOutcome(values)
+        const recovery = await recoverCollegeBookingAfterUncertainOutcome(effectiveValues)
         if (recovery.status === 'recovered') {
           onSubmitted(
             `Request timed out on the client, but booking ${recovery.booking.bookingReference} was created and confirmed in Booking History.`,
@@ -286,7 +315,7 @@ function CreateCollegeBookingForm({
           failure,
           'This request conflicts with current capacity or an existing booking.',
         )
-        const recovery = await recoverCollegeBookingAfterUncertainOutcome(values)
+        const recovery = await recoverCollegeBookingAfterUncertainOutcome(effectiveValues)
         if (recovery.status === 'recovered') {
           setSubmitError(
             `${baseMessage} A matching booking (${recovery.booking.bookingReference}, status: ${recovery.booking.bookingStatus}) already exists in Booking History.`,
@@ -356,16 +385,20 @@ function CreateCollegeBookingForm({
             <select
               className={field + ' mt-1'}
               name="sessionId"
-              value={values.sessionId}
+              value={effectiveValues.sessionId}
               onChange={event => setField('sessionId', event.target.value)}
               onBlur={() => markTouched('sessionId')}
-              disabled={!canManageBookings || sessionOptions.length === 0 || busy}
+              disabled={!canManageBookings || sessionsLoading || eligibleSessions.length === 0 || busy}
               aria-invalid={Boolean(visibleError('sessionId'))}
             >
               <option value="">
-                {sessionOptions.length ? 'Select a scheduled session' : 'No scheduled sessions loaded'}
+                {sessionsLoading
+                  ? 'Loading scheduled sessions…'
+                  : eligibleSessions.length
+                    ? 'Select a scheduled session'
+                    : 'No open scheduled sessions available'}
               </option>
-              {sessionOptions.map(session => {
+              {eligibleSessions.map(session => {
                 const seatsLeft = Math.max(0, session.capacity - session.bookedCount)
                 return (
                   <option key={session.id} value={session.id}>
@@ -374,6 +407,19 @@ function CreateCollegeBookingForm({
                 )
               })}
             </select>
+            {sessionsError && (
+              <div role="alert" className="mt-2 flex flex-wrap items-center gap-2 text-xs text-[var(--status-error-text)]">
+                <span>{sessionsError}</span>
+                <button type="button" className={secondary} onClick={retrySessions}>
+                  Retry loading sessions
+                </button>
+              </div>
+            )}
+            {!sessionsLoading && !sessionsError && selectedOpportunity && eligibleSessions.length === 0 && (
+              <span className="mt-1 block text-xs text-[var(--status-warning-text)]">
+                No open scheduled sessions with available capacity were found for this opportunity.
+              </span>
+            )}
             {activeSession && (
               <span className="mt-1 block text-xs text-[var(--text-muted)]">
                 Remaining session capacity: {remainingCapacity} of {activeSession.capacity} seats.
@@ -392,11 +438,13 @@ function CreateCollegeBookingForm({
                 name="departmentId"
                 value={values.departmentId}
                 onChange={event => {
-                  const dept = departments.find(item => String(item.id) === event.target.value)
+                  const nextDeptId = event.target.value
+                  const dept = departments.find(item => String(item.id) === nextDeptId)
                   setValues(prev => ({
                     ...prev,
-                    departmentId: event.target.value,
+                    departmentId: nextDeptId,
                     departmentName: dept?.name ?? '',
+                    selectedStudentIds: filterStudentIdsByDepartment(prev.selectedStudentIds, students, nextDeptId),
                   }))
                   setValidationNotice('')
                 }}

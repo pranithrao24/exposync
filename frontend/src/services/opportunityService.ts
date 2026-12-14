@@ -13,6 +13,7 @@ import type {
   SessionState,
 } from '../types/opportunity'
 import { buildApiQuery, isServiceUnavailableError } from './serviceHelpers'
+import { localDateTimeInputToUtcIso } from '../utils/dateTimeInput'
 
 function toOpportunityPayload(values: OpportunityFormValues) {
   return {
@@ -30,11 +31,16 @@ function toOpportunityPayload(values: OpportunityFormValues) {
   }
 }
 
-function toSessionPayload(values: SessionFormValues) {
+function toSessionPayload(
+  values: SessionFormValues,
+  originalSession?: Pick<OpportunitySession, 'startAt' | 'endAt'> | null,
+) {
+  const startAt = localDateTimeInputToUtcIso(values.startAt, originalSession?.startAt) ?? values.startAt
+  const endAt = localDateTimeInputToUtcIso(values.endAt, originalSession?.endAt) ?? values.endAt
   return {
     title: values.title.trim(),
-    startAt: values.startAt,
-    endAt: values.endAt,
+    startAt,
+    endAt,
     capacity: Number(values.capacity),
     pricingType: values.pricingType,
     price: values.pricingType === 'FREE' ? 0 : Number(values.price),
@@ -166,12 +172,13 @@ export async function updateOpportunitySession(
   opportunityId: number,
   sessionId: number,
   values: SessionFormValues,
+  originalSession?: Pick<OpportunitySession, 'startAt' | 'endAt'> | null,
 ): Promise<ServiceResult<OpportunitySession>> {
   try {
     const data = await authorized<OpportunitySession>(
       'put',
       `/industry/opportunities/${opportunityId}/sessions/${sessionId}`,
-      toSessionPayload(values),
+      toSessionPayload(values, originalSession),
     )
     return { status: 'available', data }
   } catch (failure) {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ArrowLeft, CalendarCheck, Plus, ShieldAlert } from 'lucide-react'
 import {
@@ -20,8 +20,14 @@ import {
   withdrawStudentParticipationRequest,
 } from '../../services/requestService'
 import { formatApiError } from '../../services/serviceHelpers'
-import { EXPOSURE_TYPES, exposureTypeLabel } from '../../types/opportunity'
+import {
+  EXPOSURE_TYPES,
+  exposureTypeLabel,
+  filterEligibleBookingSessions,
+  resolveInitialSessionSelection,
+} from '../../types/opportunity'
 import type { Opportunity, OpportunitySession } from '../../types/opportunity'
+import { useOpportunitySessions } from '../opportunities/useOpportunitySessions'
 import {
   DEFAULT_PARTICIPATION_FORM,
   PARTICIPATION_STATUSES,
@@ -282,21 +288,42 @@ function ParticipationRequestForm({
   const [validationNotice, setValidationNotice] = useState('')
   const [submitError, setSubmitError] = useState('')
   const [busy, setBusy] = useState(false)
+  const submittingRef = useRef(false)
 
-  const sessionOptions = availableSessions.length > 0
-    ? availableSessions
-    : selectedSession
-      ? [selectedSession]
-      : []
+  const {
+    sessions: loadedSessions,
+    loading: sessionsLoading,
+    error: sessionsError,
+    retry: retrySessions,
+  } = useOpportunitySessions('student', selectedOpportunity, availableSessions)
 
-  const errors = validateParticipationRequestForm(values, {
+  const eligibleSessions = filterEligibleBookingSessions(loadedSessions, selectedOpportunity?.id)
+  const autoSessionId = resolveInitialSessionSelection(
+    eligibleSessions,
+    selectedSession,
+    selectedOpportunity?.id,
+  )
+  const effectiveSessionId = values.sessionId && eligibleSessions.some(item => String(item.id) === values.sessionId)
+    ? values.sessionId
+    : autoSessionId
+  const effectiveValues: ParticipationRequestFormValues = effectiveSessionId === values.sessionId
+    ? values
+    : { ...values, sessionId: effectiveSessionId }
+
+  const errors = validateParticipationRequestForm(effectiveValues, {
     requireOpportunity: Boolean(selectedOpportunity),
-    requireSession: sessionOptions.length > 0,
+    requireSession: Boolean(selectedOpportunity),
     requireEligibilityAck: true,
     requireSafetyAck: true,
   })
   const hasErrors = Object.keys(errors).length > 0
-  const writeDisabled = apiUnavailable || busy || !selectedOpportunity
+  const writeDisabled =
+    apiUnavailable
+    || busy
+    || !selectedOpportunity
+    || sessionsLoading
+    || Boolean(sessionsError)
+    || eligibleSessions.length === 0
 
   function setField<K extends keyof ParticipationRequestFormValues>(
     key: K,
@@ -338,11 +365,12 @@ function ParticipationRequestForm({
     setShowAllErrors(true)
     setValidationNotice('')
     setSubmitError('')
-    if (hasErrors || writeDisabled) return
+    if (hasErrors || writeDisabled || submittingRef.current) return
 
+    submittingRef.current = true
     setBusy(true)
     try {
-      const response = await submitStudentParticipationRequest(values)
+      const response = await submitStudentParticipationRequest(effectiveValues)
       if (response.status === 'unavailable') {
         setSubmitError(response.reason)
         return
@@ -351,6 +379,7 @@ function ParticipationRequestForm({
     } catch (failure) {
       setSubmitError(formatApiError(failure, 'Participation request could not be submitted. Please try again.'))
     } finally {
+      submittingRef.current = false
       setBusy(false)
     }
   }
@@ -424,21 +453,33 @@ function ParticipationRequestForm({
           <select
             className={field + ' mt-1'}
             name="sessionId"
-            value={values.sessionId}
+            value={effectiveValues.sessionId}
             onChange={event => setField('sessionId', event.target.value)}
             onBlur={() => markTouched('sessionId')}
-            disabled={sessionOptions.length === 0 || busy}
+            disabled={sessionsLoading || eligibleSessions.length === 0 || busy}
             aria-invalid={Boolean(visibleError('sessionId'))}
           >
             <option value="">
-              {sessionOptions.length ? 'Select a scheduled session' : 'No scheduled sessions loaded'}
+              {sessionsLoading
+                ? 'Loading scheduled sessions…'
+                : eligibleSessions.length
+                  ? 'Select a scheduled session'
+                  : 'No open scheduled sessions available'}
             </option>
-            {sessionOptions.map(session => (
+            {eligibleSessions.map(session => (
               <option key={session.id} value={session.id}>
                 {session.title} ({dateTime(session.startAt)})
               </option>
             ))}
           </select>
+          {sessionsError && (
+            <div role="alert" className="mt-2 flex flex-wrap items-center gap-2 text-xs text-[var(--status-error-text)]">
+              <span>{sessionsError}</span>
+              <button type="button" className={secondary} onClick={retrySessions}>
+                Retry loading sessions
+              </button>
+            </div>
+          )}
           {visibleError('sessionId') && (
             <span role="alert" className="mt-1 block text-xs text-[var(--status-error-text)]">{visibleError('sessionId')}</span>
           )}

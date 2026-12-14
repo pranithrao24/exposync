@@ -162,6 +162,20 @@ export function calculateEstimatedTotal(perParticipantFee: number, participantCo
   return Math.round(perParticipantFee * participantCount * 100) / 100
 }
 
+export function filterStudentIdsByDepartment(
+  selectedStudentIds: number[],
+  students: ApprovedCollegeStudent[],
+  departmentId: string,
+): number[] {
+  if (!departmentId) return selectedStudentIds
+  const allowedIds = new Set(
+    students
+      .filter(student => String(student.departmentId ?? '') === departmentId)
+      .map(student => student.id),
+  )
+  return selectedStudentIds.filter(id => allowedIds.has(id))
+}
+
 export function validateCollegeBookingForm(
   values: CollegeBookingFormValues,
   options: {
@@ -169,6 +183,7 @@ export function validateCollegeBookingForm(
     requireSession: boolean
     hasDepartmentOptions: boolean
     remainingSessionCapacity: number | null
+    eligibleSessionIds?: number[]
   },
 ): FieldErrors<
   Record<
@@ -191,8 +206,15 @@ export function validateCollegeBookingForm(
     errors.opportunityId = 'Select an opportunity from the catalog before creating a booking.'
   }
 
-  if (options.requireSession && !values.sessionId) {
-    errors.sessionId = 'Select a scheduled session for this booking.'
+  if (options.requireSession) {
+    if (!values.sessionId) {
+      errors.sessionId = 'Select a scheduled session for this booking.'
+    } else if (options.eligibleSessionIds) {
+      const numericSessionId = Number(values.sessionId)
+      if (!Number.isInteger(numericSessionId) || numericSessionId <= 0 || !options.eligibleSessionIds.includes(numericSessionId)) {
+        errors.sessionId = 'Select an open scheduled session with available capacity.'
+      }
+    }
   }
 
   if (options.hasDepartmentOptions) {

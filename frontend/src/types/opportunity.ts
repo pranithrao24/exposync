@@ -1,3 +1,5 @@
+import { isEndAfterStart, isValidDateTimeInput } from '../utils/dateTimeInput.ts'
+
 export const EXPOSURE_TYPES = [
   {
     value: 'INDUSTRIAL_VISIT',
@@ -236,11 +238,15 @@ export function validateSessionForm(
 
   if (!values.startAt) {
     errors.startAt = 'Select a session start date and time.'
+  } else if (!isValidDateTimeInput(values.startAt)) {
+    errors.startAt = 'Enter a valid session start date and time.'
   }
 
   if (!values.endAt) {
     errors.endAt = 'Select a session end date and time.'
-  } else if (values.startAt && new Date(values.endAt).getTime() <= new Date(values.startAt).getTime()) {
+  } else if (!isValidDateTimeInput(values.endAt)) {
+    errors.endAt = 'Enter a valid session end date and time.'
+  } else if (values.startAt && isValidDateTimeInput(values.startAt) && !isEndAfterStart(values.startAt, values.endAt)) {
     errors.endAt = 'End time must be after the start time.'
   }
 
@@ -262,4 +268,57 @@ export function validateSessionForm(
   }
 
   return errors
+}
+
+export function isSessionEligibleForBooking(
+  session: OpportunitySession,
+  nowMs: number = Date.now(),
+): boolean {
+  if (!Number.isInteger(session.id) || session.id <= 0) {
+    return false
+  }
+  if (session.state !== 'OPEN' && session.state !== 'SCHEDULED') {
+    return false
+  }
+  if (Math.max(0, session.capacity - session.bookedCount) <= 0) {
+    return false
+  }
+  const endMs = Date.parse(session.endAt)
+  return !Number.isNaN(endMs) && endMs > nowMs
+}
+
+export function filterEligibleBookingSessions(
+  sessions: OpportunitySession[],
+  opportunityId?: number | null,
+  nowMs: number = Date.now(),
+): OpportunitySession[] {
+  return sessions.filter(
+    session =>
+      (opportunityId == null || session.opportunityId === opportunityId)
+      && isSessionEligibleForBooking(session, nowMs),
+  )
+}
+
+export function resolveInitialSessionSelection(
+  sessions: OpportunitySession[],
+  preferredSession?: OpportunitySession | null,
+  opportunityId?: number | null,
+  nowMs: number = Date.now(),
+): string {
+  const eligible = filterEligibleBookingSessions(sessions, opportunityId, nowMs)
+  if (preferredSession && eligible.some(item => item.id === preferredSession.id)) {
+    return String(preferredSession.id)
+  }
+  if (eligible.length === 1) {
+    return String(eligible[0].id)
+  }
+  return ''
+}
+
+export function resolveOpportunitySessionFetchState(params: {
+  requestId: number
+  latestRequestId: number
+  active: boolean
+}): boolean {
+  return params.active && params.requestId === params.latestRequestId
 }
