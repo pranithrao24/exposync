@@ -71,27 +71,27 @@ export default function AdminProjectPanel() {
           <Status value={selected.status} />
         </div>
         <section className={panel + ' p-6'}>
-          <p className="text-xs font-semibold tracking-wider text-teal-800 uppercase">
+          <p className="text-xs font-semibold tracking-wider text-[var(--accent-primary)] uppercase">
             {exposureTypeLabel(selected.exposureType)} · {humanize(selected.mode)} · Read-only Oversight
           </p>
-          <h2 className="mt-1 text-2xl font-bold text-slate-900">{selected.title}</h2>
-          <p className="mt-1 text-sm text-slate-600">{selected.industryName}</p>
-          <p className="mt-4 text-sm leading-6 text-slate-700">{selected.description}</p>
-          <dl className="mt-4 grid gap-4 border-t border-slate-100 pt-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+          <h2 className="mt-1 text-2xl font-bold text-[var(--text-primary)]">{selected.title}</h2>
+          <p className="mt-1 text-sm text-[var(--text-muted)]">{selected.industryName}</p>
+          <p className="mt-4 text-sm leading-6 text-[var(--text-secondary)]">{selected.description}</p>
+          <dl className="mt-4 grid gap-4 border-t border-[var(--border-subtle)] pt-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
             <div>
-              <dt className="text-slate-500">Timeline</dt>
+              <dt className="text-[var(--text-muted)]">Timeline</dt>
               <dd className="mt-0.5 font-medium">{selected.startDate} to {selected.deadline}</dd>
             </div>
             <div>
-              <dt className="text-slate-500">Mentor</dt>
+              <dt className="text-[var(--text-muted)]">Mentor</dt>
               <dd className="mt-0.5 font-medium">{selected.mentorName ?? 'Unassigned'}</dd>
             </div>
             <div>
-              <dt className="text-slate-500">Capacity</dt>
+              <dt className="text-[var(--text-muted)]">Capacity</dt>
               <dd className="mt-0.5 font-medium">{selected.enrolledCount}/{selected.capacity}</dd>
             </div>
             <div>
-              <dt className="text-slate-500">Updated</dt>
+              <dt className="text-[var(--text-muted)]">Updated</dt>
               <dd className="mt-0.5 font-medium">{dateTime(selected.updatedAt)}</dd>
             </div>
           </dl>
@@ -103,7 +103,7 @@ export default function AdminProjectPanel() {
   if (failed) {
     return (
       <div className={panel + ' p-6 text-sm'}>
-        <p className="text-rose-700">Unable to load platform projects.</p>
+        <p className="text-[var(--status-error-text)]">Unable to load platform projects.</p>
         <button type="button" className={secondary + ' mt-3'} onClick={() => setRevision(r => r + 1)}>
           <RotateCcw size={15} /> Retry
         </button>
@@ -113,19 +113,19 @@ export default function AdminProjectPanel() {
 
   return (
     <div className="space-y-6">
-      <p className="text-sm text-slate-600">
+      <p className="text-sm text-[var(--text-muted)]">
         Read-only cross-organization oversight of live industry projects.
       </p>
 
       {result?.status === 'unavailable' && (
-        <div role="status" className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+        <div role="status" className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-[var(--status-warning-bg)] p-4 text-sm text-[var(--status-warning-text)]">
           <ShieldAlert size={18} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
           <p>{result.reason}</p>
         </div>
       )}
 
       {detailError && (
-        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">
+        <div role="alert" className="rounded-xl border border-rose-500/40 bg-[var(--status-error-bg)] p-4 text-sm text-[var(--status-error-text)]">
           {detailError}
         </div>
       )}
@@ -155,8 +155,8 @@ export default function AdminProjectPanel() {
               {result.data.items.map(project => (
                 <tr key={project.id}>
                   <td>
-                    <p className="font-semibold text-slate-900">{project.title}</p>
-                    <p className="text-xs text-slate-500">{exposureTypeLabel(project.exposureType)}</p>
+                    <p className="font-semibold text-[var(--text-primary)]">{project.title}</p>
+                    <p className="text-xs text-[var(--text-muted)]">{exposureTypeLabel(project.exposureType)}</p>
                   </td>
                   <td>{project.industryName}</td>
                   <td>{humanize(project.mode)}</td>

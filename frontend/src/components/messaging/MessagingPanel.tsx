@@ -23,6 +23,7 @@ import {
   sendMessage,
 } from '../../services/messageService'
 import { formatApiError } from '../../services/serviceHelpers'
+import { useToast } from '../../context/toastContextValue'
 import {
   CONVERSATION_CONTEXT_TYPES,
   DEFAULT_NEW_CONVERSATION_FORM,
@@ -54,7 +55,7 @@ function PendingNotice({ message }: { message: string }) {
   return (
     <div
       role="status"
-      className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
+      className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-[var(--status-warning-bg)] p-4 text-sm text-[var(--status-warning-text)]"
     >
       <ShieldAlert size={18} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
       <p>{message}</p>
@@ -123,6 +124,7 @@ export default function MessagingPanel({
   portal: 'student' | 'college' | 'industry'
   onOpenContext?: (contextType: ConversationContextType | null) => void
 }) {
+  const { pushToast } = useToast()
   const [filters, setFilters] = useState<ConversationFilterParams>(DEFAULT_FILTERS)
   const [revision, setRevision] = useState(0)
   const [selectedId, setSelectedId] = useState<number | null>(null)
@@ -227,6 +229,7 @@ export default function MessagingPanel({
         setComposerText('')
         setComposerTouched(false)
         setRevision(value => value + 1)
+        pushToast({ variant: 'success', title: 'Message submitted' })
       }
     } catch (failure) {
       if (mountedRef.current) {
@@ -272,7 +275,7 @@ export default function MessagingPanel({
 
   return (
     <div className="space-y-6">
-      <div role="status" className="rounded-xl border border-slate-200 bg-slate-100 p-4 text-sm text-slate-800">
+      <div role="status" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)] p-4 text-sm text-[var(--text-primary)]">
         {roleScopeDescription(portal)}
       </div>
 
@@ -306,7 +309,7 @@ export default function MessagingPanel({
                 }
                 options={[...CONVERSATION_CONTEXT_TYPES]}
               />
-              <label className="flex items-center gap-2 pb-2 text-sm font-medium text-slate-700">
+              <label className="flex items-center gap-2 pb-2 text-sm font-medium text-[var(--text-secondary)]">
                 <input
                   type="checkbox"
                   checked={filters.unreadOnly}
@@ -331,16 +334,16 @@ export default function MessagingPanel({
           {newOpen && (
             <section className={panel + ' space-y-4 p-6'} aria-labelledby="new-conv-heading">
               <div>
-                <h2 id="new-conv-heading" className="text-lg font-semibold text-slate-900">
+                <h2 id="new-conv-heading" className="text-lg font-semibold text-[var(--text-primary)]">
                   Start an authorized conversation
                 </h2>
-                <p className="mt-1 text-xs text-slate-600">
+                <p className="mt-1 text-xs text-[var(--text-muted)]">
                   Recipients are restricted to authorized participants within shared bookings, custom requests or projects.
                 </p>
               </div>
               <form noValidate onSubmit={event => void handleCreateConversation(event)} className="grid gap-4 sm:grid-cols-2">
                 <label className="block text-sm">
-                  <span className="mb-1 block font-medium text-slate-800">Authorized recipient *</span>
+                  <span className="mb-1 block font-medium text-[var(--text-primary)]">Authorized recipient *</span>
                   <select
                     value={selectedRecipientKey}
                     onChange={event => {
@@ -384,24 +387,24 @@ export default function MessagingPanel({
                     })}
                   </select>
                   {(newTouched.recipientUserId || newShowErrors) && newFormErrors.recipientUserId && (
-                    <span className="mt-1 block text-xs text-rose-700">{newFormErrors.recipientUserId}</span>
+                    <span className="mt-1 block text-xs text-[var(--status-error-text)]">{newFormErrors.recipientUserId}</span>
                   )}
                 </label>
 
                 <div className="block text-sm">
-                  <span className="mb-1 block font-medium text-slate-800">Bound workflow context</span>
-                  <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">
+                  <span className="mb-1 block font-medium text-[var(--text-primary)]">Bound workflow context</span>
+                  <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)] px-3 py-2 text-xs text-[var(--text-secondary)]">
                     {newValues.contextId
                       ? `${humanize(newValues.contextType || 'BOOKING')} #${newValues.contextId}`
                       : 'Automatically bound from selected authorized recipient'}
                   </div>
                   {(newTouched.recipientUserId || newShowErrors) && newFormErrors.contextId && (
-                    <span className="mt-1 block text-xs text-rose-700">{newFormErrors.contextId}</span>
+                    <span className="mt-1 block text-xs text-[var(--status-error-text)]">{newFormErrors.contextId}</span>
                   )}
                 </div>
 
                 <label className="block text-sm sm:col-span-2">
-                  <span className="mb-1 block font-medium text-slate-800">Subject *</span>
+                  <span className="mb-1 block font-medium text-[var(--text-primary)]">Subject *</span>
                   <input
                     type="text"
                     maxLength={160}
@@ -414,12 +417,12 @@ export default function MessagingPanel({
                     className={field}
                   />
                   {(newTouched.subject || newShowErrors) && newFormErrors.subject && (
-                    <span className="mt-1 block text-xs text-rose-700">{newFormErrors.subject}</span>
+                    <span className="mt-1 block text-xs text-[var(--status-error-text)]">{newFormErrors.subject}</span>
                   )}
                 </label>
 
                 <label className="block text-sm sm:col-span-2">
-                  <span className="mb-1 block font-medium text-slate-800">Message *</span>
+                  <span className="mb-1 block font-medium text-[var(--text-primary)]">Message *</span>
                   <textarea
                     rows={3}
                     maxLength={MAX_MESSAGE_LENGTH}
@@ -432,7 +435,7 @@ export default function MessagingPanel({
                     className={field}
                   />
                   {(newTouched.initialMessage || newShowErrors) && newFormErrors.initialMessage && (
-                    <span className="mt-1 block text-xs text-rose-700">{newFormErrors.initialMessage}</span>
+                    <span className="mt-1 block text-xs text-[var(--status-error-text)]">{newFormErrors.initialMessage}</span>
                   )}
                 </label>
 
@@ -459,10 +462,10 @@ export default function MessagingPanel({
           <div className="grid gap-6 lg:grid-cols-12">
             <section className={panel + ' space-y-4 p-5 lg:col-span-5'}>
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-base font-semibold text-slate-900">Conversations</h2>
-                <div className="flex items-center gap-2 text-xs text-slate-500">
+                <h2 className="text-base font-semibold text-[var(--text-primary)]">Conversations</h2>
+                <div className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
                   {unreadResult?.status === 'available' && unreadResult.data.unreadMessagesCount > 0 && (
-                    <span className="rounded-full bg-teal-700 px-2 py-0.5 font-semibold text-white">
+                    <span className="rounded-full bg-[#B68B35] px-2 py-0.5 font-semibold text-white">
                       {unreadResult.data.unreadMessagesCount} unread
                     </span>
                   )}
@@ -490,33 +493,33 @@ export default function MessagingPanel({
                             }}
                             className={`w-full rounded-xl border p-3.5 text-left transition ${
                               active
-                                ? 'border-teal-600 bg-teal-50/70'
-                                : 'border-slate-200 bg-white hover:bg-slate-50'
+                                ? 'border-[var(--border-gold)] bg-[#B68B35]/15/70'
+                                : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-secondary)]'
                             }`}
                           >
                             <div className="flex items-start justify-between gap-2">
-                              <p className="font-semibold text-slate-900">{item.subject}</p>
+                              <p className="font-semibold text-[var(--text-primary)]">{item.subject}</p>
                               {item.unreadCount > 0 && (
-                                <span className="rounded-full bg-teal-700 px-2 py-0.5 text-xs font-semibold text-white">
+                                <span className="rounded-full bg-[#B68B35] px-2 py-0.5 text-xs font-semibold text-white">
                                   {item.unreadCount} unread
                                 </span>
                               )}
                             </div>
-                            <p className="mt-1 text-xs text-slate-600">
+                            <p className="mt-1 text-xs text-[var(--text-muted)]">
                               {item.participants.map(p => `${p.displayName} (${p.roleLabel})`).join(', ')}
                             </p>
                             {item.contextType && (
-                              <p className="mt-1 text-xs font-medium text-teal-800">
+                              <p className="mt-1 text-xs font-medium text-[var(--accent-primary)]">
                                 {humanize(item.contextType)}
                                 {item.contextTitle ? `: ${item.contextTitle}` : ''}
                               </p>
                             )}
                             {item.lastMessagePreview && (
-                              <p className="mt-1 line-clamp-1 text-xs text-slate-500">
+                              <p className="mt-1 line-clamp-1 text-xs text-[var(--text-muted)]">
                                 {item.lastMessagePreview}
                               </p>
                             )}
-                            <p className="mt-1 text-[11px] text-slate-400">
+                            <p className="mt-1 text-[11px] text-[var(--text-muted)]">
                               {item.lastMessageAt ? dateTime(item.lastMessageAt) : 'No messages yet'}
                             </p>
                           </button>
@@ -537,7 +540,7 @@ export default function MessagingPanel({
                   )}
                 </>
               ) : (
-                <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-sm text-slate-600">
+                <div className="rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface-secondary)] p-6 text-center text-sm text-[var(--text-muted)]">
                   {apiUnavailable
                     ? 'Conversation threads will populate once Developer 1 enables messaging endpoints.'
                     : 'No authorized conversations match your filters yet.'}
@@ -548,10 +551,10 @@ export default function MessagingPanel({
             <section className={panel + ' flex flex-col justify-between space-y-4 p-5 lg:col-span-7'}>
               {selectedConversation ? (
                 <>
-                  <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
                     <div>
-                      <h2 className="text-lg font-semibold text-slate-900">{selectedConversation.subject}</h2>
-                      <p className="mt-1 text-xs text-slate-600">
+                      <h2 className="text-lg font-semibold text-[var(--text-primary)]">{selectedConversation.subject}</h2>
+                      <p className="mt-1 text-xs text-[var(--text-muted)]">
                         Participants:{' '}
                         {selectedConversation.participants
                           .map(p => `${p.displayName} (${p.roleLabel})`)
@@ -570,7 +573,7 @@ export default function MessagingPanel({
                   </div>
 
                   {threadError ? (
-                    <div role="alert" className="flex items-center justify-between gap-3 rounded-lg bg-rose-50 p-4 text-sm text-rose-900">
+                    <div role="alert" className="flex items-center justify-between gap-3 rounded-lg bg-[var(--status-error-bg)] p-4 text-sm text-[var(--status-error-text)]">
                       <span>Could not load messages for this thread.</span>
                       <button
                         type="button"
@@ -581,7 +584,7 @@ export default function MessagingPanel({
                       </button>
                     </div>
                   ) : threadLoading ? (
-                    <p role="status" className="py-8 text-center text-sm text-slate-600">
+                    <p role="status" className="py-8 text-center text-sm text-[var(--text-muted)]">
                       Loading messages…
                     </p>
                   ) : (
@@ -602,35 +605,35 @@ export default function MessagingPanel({
                               key={msg.id}
                               className={`rounded-xl border p-3.5 text-sm ${
                                 msg.ownMessage
-                                  ? 'ml-6 border-teal-200 bg-teal-50/70'
-                                  : 'mr-6 border-slate-200 bg-slate-50'
+                                  ? 'ml-6 border-[var(--border-gold)]/50 bg-[#B68B35]/15/70'
+                                  : 'mr-6 border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)]'
                               }`}
                             >
-                              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-                                <span className="font-semibold text-slate-800">
+                              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
+                                <span className="font-semibold text-[var(--text-primary)]">
                                   {msg.senderName} ({msg.senderRoleLabel})
                                 </span>
                                 <span>
                                   {dateTime(msg.sentAt)} · {msg.readAt ? 'Read' : 'Sent'}
                                 </span>
                               </div>
-                              <p className="mt-1.5 whitespace-pre-wrap text-slate-800">{msg.body}</p>
+                              <p className="mt-1.5 whitespace-pre-wrap text-[var(--text-primary)]">{msg.body}</p>
                             </li>
                           ))}
                         </ul>
                       ) : (
-                        <p className="py-6 text-center text-sm text-slate-500">
+                        <p className="py-6 text-center text-sm text-[var(--text-muted)]">
                           No messages in this thread yet.
                         </p>
                       )}
                     </div>
                   )}
 
-                  <form noValidate onSubmit={event => void handleSend(event)} className="space-y-3 border-t border-slate-200 pt-4">
+                  <form noValidate onSubmit={event => void handleSend(event)} className="space-y-3 border-t border-[var(--border-subtle)] pt-4">
                     <label className="block text-sm">
-                      <span className="mb-1 flex items-center justify-between font-medium text-slate-800">
+                      <span className="mb-1 flex items-center justify-between font-medium text-[var(--text-primary)]">
                         <span>Reply to conversation</span>
-                        <span className="text-xs font-normal text-slate-500">
+                        <span className="text-xs font-normal text-[var(--text-muted)]">
                           {composerText.length} / {MAX_MESSAGE_LENGTH}
                         </span>
                       </span>
@@ -644,7 +647,7 @@ export default function MessagingPanel({
                         className={field}
                       />
                       {composerTouched && composerError && (
-                        <span className="mt-1 block text-xs text-rose-700">{composerError}</span>
+                        <span className="mt-1 block text-xs text-[var(--status-error-text)]">{composerError}</span>
                       )}
                     </label>
                     <button
@@ -658,7 +661,7 @@ export default function MessagingPanel({
                   </form>
                 </>
               ) : (
-                <div className="flex min-h-64 flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-sm text-slate-600">
+                <div className="flex min-h-64 flex-col items-center justify-center rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface-secondary)] p-8 text-center text-sm text-[var(--text-muted)]">
                   Select a conversation thread or start an authorized conversation when backend messaging APIs are active.
                 </div>
               )}

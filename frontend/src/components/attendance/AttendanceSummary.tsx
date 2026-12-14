@@ -32,23 +32,23 @@ export default function AttendanceSummary({
     <section className="space-y-3">
       {available && showWindowStatus && summary?.windowStatus && (
         <div className={panel + ' flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm'}>
-          <span className="font-medium text-slate-700">Session attendance window</span>
+          <span className="font-medium text-[var(--text-secondary)]">Session attendance window</span>
           <Status value={summary.windowStatus} />
         </div>
       )}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         {cards.map(card => (
           <div key={card.label} className={panel + ' p-4'}>
-            <span className="inline-grid rounded-lg bg-teal-50 p-2 text-teal-800">
+            <span className="inline-grid rounded-lg bg-[#B68B35]/15 p-2 text-[var(--accent-primary)]">
               <card.icon size={17} aria-hidden="true" />
             </span>
-            <p className="mt-3 text-xs font-medium text-slate-600">{card.label}</p>
-            <p className="mt-1 text-2xl font-bold tabular-nums text-slate-900">{card.value}</p>
+            <p className="mt-3 text-xs font-medium text-[var(--text-muted)]">{card.label}</p>
+            <p className="mt-1 text-2xl font-bold tabular-nums text-[var(--text-primary)]">{card.value}</p>
           </div>
         ))}
       </div>
       {!available && (
-        <p className="text-xs text-slate-600">
+        <p className="text-xs text-[var(--text-muted)]">
           Attendance counts and percentages will display once verified attendance records are returned by the backend.
         </p>
       )}

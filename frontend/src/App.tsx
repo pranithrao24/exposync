@@ -3,6 +3,7 @@ import { BrowserRouter, Link, Route, Routes } from 'react-router'
 import { RouteLoadGuard } from './components/RouteLoadGuard'
 import { AuthProvider } from './context/AuthContext'
 import { ThemeProvider } from './context/ThemeContext'
+import { ToastProvider } from './context/ToastContext'
 import LandingPage from './pages/public/LandingPage'
 
 const LoginPage = lazy(() =>
@@ -27,7 +28,8 @@ const StudentDashboard = lazy(() => import('./pages/student/StudentDashboard'))
 export default function App() {
   return (
     <ThemeProvider>
-      <BrowserRouter>
+      <ToastProvider>
+        <BrowserRouter>
         <AuthProvider>
         <RouteLoadGuard label="Loading ExpoSync…">
           <Routes>
@@ -57,7 +59,8 @@ export default function App() {
           </Routes>
         </RouteLoadGuard>
         </AuthProvider>
-      </BrowserRouter>
+        </BrowserRouter>
+      </ToastProvider>
     </ThemeProvider>
   )
 }

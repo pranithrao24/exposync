@@ -26,37 +26,37 @@ export default function OpportunityCard({
     <article className={panel + ' flex h-full flex-col justify-between p-5 transition-colors hover:border-teal-500'}>
       <div>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="inline-block rounded-full bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-900">
+          <span className="inline-block rounded-full bg-[#B68B35]/15 px-2.5 py-1 text-xs font-semibold text-[var(--accent-primary)]">
             {exposureTypeLabel(opportunity.exposureType)}
           </span>
           <Status value={opportunity.status} />
         </div>
 
-        <h3 className="mt-3 text-lg font-semibold text-slate-900">{opportunity.title}</h3>
-        <p className="mt-1 flex items-center gap-1.5 text-sm font-medium text-slate-700">
-          <Building2 size={15} className="shrink-0 text-slate-500" aria-hidden="true" />
+        <h3 className="mt-3 text-lg font-semibold text-[var(--text-primary)]">{opportunity.title}</h3>
+        <p className="mt-1 flex items-center gap-1.5 text-sm font-medium text-[var(--text-secondary)]">
+          <Building2 size={15} className="shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
           <span>{opportunity.industryName?.trim() || `Industry #${opportunity.industryId}`}</span>
         </p>
 
-        <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-slate-600">{opportunity.description}</p>
+        <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-[var(--text-muted)]">{opportunity.description}</p>
 
-        <dl className="mt-4 grid gap-2 text-xs text-slate-600 sm:grid-cols-2">
+        <dl className="mt-4 grid gap-2 text-xs text-[var(--text-muted)] sm:grid-cols-2">
           <div className="flex items-center gap-1.5">
-            <MapPin size={14} className="shrink-0 text-slate-500" aria-hidden="true" />
+            <MapPin size={14} className="shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
             <span className="truncate">
               {opportunity.location?.trim()
                 || (opportunity.deliveryMode === 'REMOTE' ? 'Remote' : 'Location unspecified')}
             </span>
           </div>
           <div className="flex items-center gap-1.5">
-            <Tag size={14} className="shrink-0 text-slate-500" aria-hidden="true" />
+            <Tag size={14} className="shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
             <span>
               {humanize(opportunity.deliveryMode)} ·{' '}
               {opportunity.pricingType === 'FREE' ? 'Free' : `${opportunity.currency} ${opportunity.basePrice}`}
             </span>
           </div>
           <div className="flex items-center gap-1.5 sm:col-span-2">
-            <Calendar size={14} className="shrink-0 text-slate-500" aria-hidden="true" />
+            <Calendar size={14} className="shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
             <span>
               {sessionText}
               {opportunity.nextSessionStartAt ? ` · Next: ${dateTime(opportunity.nextSessionStartAt)}` : ''}
@@ -65,7 +65,7 @@ export default function OpportunityCard({
         </dl>
       </div>
 
-      <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4">
+      <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-[var(--border-subtle)] pt-4">
         <button
           type="button"
           className={secondary + ' flex-1'}

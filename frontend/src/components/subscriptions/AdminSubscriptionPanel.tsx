@@ -290,9 +290,9 @@ export default function AdminSubscriptionPanel() {
         <section className={panel + ' space-y-4 p-6'}>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <p className="font-mono text-xs text-slate-500">{sub.subscriptionReference}</p>
-              <h2 className="text-xl font-bold text-slate-900">{sub.organizationName}</h2>
-              <p className="text-sm text-slate-600">
+              <p className="font-mono text-xs text-[var(--text-muted)]">{sub.subscriptionReference}</p>
+              <h2 className="text-xl font-bold text-[var(--text-primary)]">{sub.organizationName}</h2>
+              <p className="text-sm text-[var(--text-muted)]">
                 {humanize(sub.organizationKind)} · {sub.planName} ({sub.planCode})
               </p>
             </div>
@@ -300,43 +300,43 @@ export default function AdminSubscriptionPanel() {
           </div>
           <dl className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
             <div>
-              <dt className="text-xs text-slate-500">Billing</dt>
+              <dt className="text-xs text-[var(--text-muted)]">Billing</dt>
               <dd className="font-medium">{sub.freeTier ? 'Free tier' : `${sub.currency} ${sub.priceAmount}`}</dd>
             </div>
             <div>
-              <dt className="text-xs text-slate-500">Validity</dt>
+              <dt className="text-xs text-[var(--text-muted)]">Validity</dt>
               <dd className="font-medium">
                 {dateTime(sub.startsAt)} – {sub.expiresAt ? dateTime(sub.expiresAt) : 'Ongoing'}
               </dd>
             </div>
             <div>
-              <dt className="text-xs text-slate-500">Staff seats</dt>
+              <dt className="text-xs text-[var(--text-muted)]">Staff seats</dt>
               <dd className="font-medium">{formatSubscriptionQuota(sub.usedStaffSeats, sub.maxStaffSeats)}</dd>
             </div>
             <div>
-              <dt className="text-xs text-slate-500">Latest payment</dt>
+              <dt className="text-xs text-[var(--text-muted)]">Latest payment</dt>
               <dd className="font-mono text-xs">{sub.latestPaymentReference ?? '—'}</dd>
             </div>
           </dl>
         </section>
 
         <section className={panel + ' space-y-3 p-6'}>
-          <h3 className="text-base font-semibold text-slate-900">Lifecycle audit history</h3>
+          <h3 className="text-base font-semibold text-[var(--text-primary)]">Lifecycle audit history</h3>
           <Table headers={['Event', 'Transition', 'Actor', 'Reason', 'Timestamp']} empty="No status events recorded.">
             {detail.history.map(item => (
               <tr key={item.id}>
                 <td className="font-medium">{humanize(item.eventType)}</td>
                 <td>{item.previousStatus ? `${item.previousStatus} → ${item.newStatus}` : item.newStatus}</td>
                 <td>{item.actorName ?? 'System'}</td>
-                <td className="text-xs text-slate-600">{item.reason ?? '—'}</td>
-                <td className="text-xs text-slate-500">{dateTime(item.occurredAt)}</td>
+                <td className="text-xs text-[var(--text-muted)]">{item.reason ?? '—'}</td>
+                <td className="text-xs text-[var(--text-muted)]">{dateTime(item.occurredAt)}</td>
               </tr>
             ))}
           </Table>
         </section>
 
         <section className={panel + ' space-y-3 p-6'}>
-          <h3 className="text-base font-semibold text-slate-900">Payment transactions</h3>
+          <h3 className="text-base font-semibold text-[var(--text-primary)]">Payment transactions</h3>
           <Table headers={['Reference', 'Provider order', 'Amount', 'Status', 'Created']} empty="No payment transactions.">
             {detail.transactions.map(tx => (
               <tr key={tx.id}>
@@ -344,7 +344,7 @@ export default function AdminSubscriptionPanel() {
                 <td className="font-mono text-xs">{tx.providerOrderId ?? '—'}</td>
                 <td>{tx.currency} {tx.amount}</td>
                 <td><Status value={tx.paymentStatus} /></td>
-                <td className="text-xs text-slate-500">{dateTime(tx.createdAt)}</td>
+                <td className="text-xs text-[var(--text-muted)]">{dateTime(tx.createdAt)}</td>
               </tr>
             ))}
           </Table>
@@ -388,15 +388,15 @@ export default function AdminSubscriptionPanel() {
       </div>
 
       {notice && (
-        <div role="status" className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-100 p-4 text-sm text-slate-900">
-          <ShieldCheck size={18} className="mt-0.5 shrink-0 text-teal-700" aria-hidden="true" />
+        <div role="status" className="flex items-start gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)] p-4 text-sm text-[var(--text-primary)]">
+          <ShieldCheck size={18} className="mt-0.5 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
           <p>{notice}</p>
         </div>
       )}
 
       {resource.failed ? (
         <div role="alert" className={panel + ' flex flex-wrap items-center justify-between gap-4 p-6'}>
-          <span className="text-sm text-rose-700">Failed to load subscription management data.</span>
+          <span className="text-sm text-[var(--status-error-text)]">Failed to load subscription management data.</span>
           <button type="button" className={secondary + ' inline-flex items-center gap-2'} onClick={resource.retry}>
             <RefreshCw size={15} aria-hidden="true" />
             Retry
@@ -406,7 +406,7 @@ export default function AdminSubscriptionPanel() {
         <Loading result={resource}>
           <div className="space-y-6">
             {apiUnavailable && (
-              <div role="status" className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+              <div role="status" className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-[var(--status-warning-bg)] p-4 text-sm text-[var(--status-warning-text)]">
                 <ShieldAlert size={18} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
                 <p>
                   {subscriptionsResult?.status === 'unavailable'
@@ -421,28 +421,28 @@ export default function AdminSubscriptionPanel() {
             {summaryResult?.status === 'available' && (
               <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <div className={panel + ' p-4'}>
-                  <dt className="text-xs text-slate-500">Total subscriptions</dt>
-                  <dd className="mt-1 text-2xl font-bold text-slate-900">{summaryResult.data.totalSubscriptions}</dd>
-                  <dd className="mt-0.5 text-xs text-slate-500">
+                  <dt className="text-xs text-[var(--text-muted)]">Total subscriptions</dt>
+                  <dd className="mt-1 text-2xl font-bold text-[var(--text-primary)]">{summaryResult.data.totalSubscriptions}</dd>
+                  <dd className="mt-0.5 text-xs text-[var(--text-muted)]">
                     {summaryResult.data.collegeSubscriptions} college · {summaryResult.data.industrySubscriptions} industry
                   </dd>
                 </div>
                 <div className={panel + ' p-4'}>
-                  <dt className="text-xs text-slate-500">Active & trial</dt>
+                  <dt className="text-xs text-[var(--text-muted)]">Active & trial</dt>
                   <dd className="mt-1 text-2xl font-bold text-emerald-700">
                     {summaryResult.data.totalActive + summaryResult.data.totalTrial}
                   </dd>
-                  <dd className="mt-0.5 text-xs text-slate-500">
+                  <dd className="mt-0.5 text-xs text-[var(--text-muted)]">
                     {summaryResult.data.freeTierActiveCount} free · {summaryResult.data.paidTierActiveCount} paid
                   </dd>
                 </div>
                 <div className={panel + ' p-4'}>
-                  <dt className="text-xs text-slate-500">Pending payment</dt>
+                  <dt className="text-xs text-[var(--text-muted)]">Pending payment</dt>
                   <dd className="mt-1 text-2xl font-bold text-amber-700">{summaryResult.data.totalPendingPayment}</dd>
                 </div>
                 <div className={panel + ' p-4'}>
-                  <dt className="text-xs text-slate-500">Expired / cancelled</dt>
-                  <dd className="mt-1 text-2xl font-bold text-slate-700">
+                  <dt className="text-xs text-[var(--text-muted)]">Expired / cancelled</dt>
+                  <dd className="mt-1 text-2xl font-bold text-[var(--text-secondary)]">
                     {summaryResult.data.totalExpired + summaryResult.data.totalCancelled}
                   </dd>
                 </div>
@@ -500,15 +500,15 @@ export default function AdminSubscriptionPanel() {
                         {subscriptionsResult.data.items.map(item => (
                           <tr key={item.id}>
                             <td>
-                              <p className="font-semibold text-slate-900">{item.organizationName}</p>
-                              <p className="font-mono text-xs text-slate-500">{item.subscriptionReference}</p>
+                              <p className="font-semibold text-[var(--text-primary)]">{item.organizationName}</p>
+                              <p className="font-mono text-xs text-[var(--text-muted)]">{item.subscriptionReference}</p>
                             </td>
                             <td>{humanize(item.organizationKind)}</td>
                             <td>
-                              <p className="font-medium text-slate-900">{item.planName}</p>
-                              <p className="font-mono text-xs text-slate-500">{item.planCode}</p>
+                              <p className="font-medium text-[var(--text-primary)]">{item.planName}</p>
+                              <p className="font-mono text-xs text-[var(--text-muted)]">{item.planCode}</p>
                             </td>
-                            <td className="text-xs text-slate-600">
+                            <td className="text-xs text-[var(--text-muted)]">
                               {dateTime(item.startsAt)} – {item.expiresAt ? dateTime(item.expiresAt) : 'Ongoing'}
                             </td>
                             <td><Status value={item.status} /></td>
@@ -561,7 +561,7 @@ export default function AdminSubscriptionPanel() {
                       />
                     </>
                   ) : (
-                    <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-sm text-slate-600">
+                    <div className="rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface-secondary)] p-8 text-center text-sm text-[var(--text-muted)]">
                       Organization subscription records will appear once the subscription administration API is available.
                     </div>
                   )}
@@ -597,8 +597,8 @@ export default function AdminSubscriptionPanel() {
 
                 {planFormOpen && (
                   <section className={panel + ' space-y-4 p-6'}>
-                    <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900">
-                      <CreditCard size={18} className="text-teal-700" aria-hidden="true" />
+                    <h2 className="flex items-center gap-2 text-lg font-semibold text-[var(--text-primary)]">
+                      <CreditCard size={18} className="text-[var(--accent-primary)]" aria-hidden="true" />
                       {editingPlanId === null ? 'Create subscription plan' : `Edit plan ${planValues.code}`}
                     </h2>
                     <form noValidate onSubmit={event => void handleSavePlan(event)} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -614,7 +614,7 @@ export default function AdminSubscriptionPanel() {
                           placeholder="e.g. INDUSTRY_PRO_MONTHLY"
                         />
                         {(planTouched.code || planShowErrors) && planErrors.code && (
-                          <span className="mt-1 block text-xs text-rose-700">{planErrors.code}</span>
+                          <span className="mt-1 block text-xs text-[var(--status-error-text)]">{planErrors.code}</span>
                         )}
                       </label>
 
@@ -629,7 +629,7 @@ export default function AdminSubscriptionPanel() {
                           className={field}
                         />
                         {(planTouched.name || planShowErrors) && planErrors.name && (
-                          <span className="mt-1 block text-xs text-rose-700">{planErrors.name}</span>
+                          <span className="mt-1 block text-xs text-[var(--status-error-text)]">{planErrors.name}</span>
                         )}
                       </label>
 
@@ -680,7 +680,7 @@ export default function AdminSubscriptionPanel() {
                           className={field}
                         />
                         {(planTouched.priceAmount || planShowErrors) && planErrors.priceAmount && (
-                          <span className="mt-1 block text-xs text-rose-700">{planErrors.priceAmount}</span>
+                          <span className="mt-1 block text-xs text-[var(--status-error-text)]">{planErrors.priceAmount}</span>
                         )}
                       </label>
 
@@ -695,7 +695,7 @@ export default function AdminSubscriptionPanel() {
                           className={field}
                         />
                         {(planTouched.currency || planShowErrors) && planErrors.currency && (
-                          <span className="mt-1 block text-xs text-rose-700">{planErrors.currency}</span>
+                          <span className="mt-1 block text-xs text-[var(--status-error-text)]">{planErrors.currency}</span>
                         )}
                       </label>
 
@@ -710,7 +710,7 @@ export default function AdminSubscriptionPanel() {
                           className={field + ' disabled:opacity-60'}
                         />
                         {(planTouched.durationMonths || planShowErrors) && planErrors.durationMonths && (
-                          <span className="mt-1 block text-xs text-rose-700">{planErrors.durationMonths}</span>
+                          <span className="mt-1 block text-xs text-[var(--status-error-text)]">{planErrors.durationMonths}</span>
                         )}
                       </label>
 
@@ -829,15 +829,15 @@ export default function AdminSubscriptionPanel() {
                       {plansResult.data.map(plan => (
                         <tr key={plan.id}>
                           <td>
-                            <p className="font-semibold text-slate-900">{plan.name}</p>
-                            <p className="font-mono text-xs text-slate-500">{plan.code}</p>
+                            <p className="font-semibold text-[var(--text-primary)]">{plan.name}</p>
+                            <p className="font-mono text-xs text-[var(--text-muted)]">{plan.code}</p>
                           </td>
                           <td>{humanize(plan.audience)}</td>
                           <td>
                             {plan.freeTier ? 'Free' : `${plan.currency} ${plan.priceAmount}`}
-                            <p className="text-xs text-slate-500">{humanize(plan.billingInterval)}</p>
+                            <p className="text-xs text-[var(--text-muted)]">{humanize(plan.billingInterval)}</p>
                           </td>
-                          <td className="text-xs text-slate-600">
+                          <td className="text-xs text-[var(--text-muted)]">
                             <p>Opp: {plan.maxOpportunities ?? 'Unlimited'}</p>
                             <p>Bookings/mo: {plan.maxBookingsPerMonth ?? 'Unlimited'}</p>
                             <p>Staff: {plan.maxStaffSeats ?? 'Unlimited'}</p>
@@ -872,7 +872,7 @@ export default function AdminSubscriptionPanel() {
                       ))}
                     </Table>
                   ) : (
-                    <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-sm text-slate-600">
+                    <div className="rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface-secondary)] p-8 text-center text-sm text-[var(--text-muted)]">
                       Subscription plan catalog is unavailable.
                     </div>
                   )}

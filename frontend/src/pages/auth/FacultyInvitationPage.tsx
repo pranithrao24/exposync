@@ -56,22 +56,22 @@ export default function FacultyInvitationPage() {
   return <AuthLayout title="Join as a faculty coordinator">
     {accepted ? <div className="space-y-4">
       <p role="status">Your college account is ready. Sign in with the email address that received this invitation.</p>
-      <Link to="/login" className="inline-block text-teal-800 underline">Go to sign in</Link>
+      <Link to="/login" className="inline-block text-[var(--accent-primary)] underline">Go to sign in</Link>
     </div> : token ? <form className="space-y-4" onSubmit={event => void submit(event)}>
       <p>Your college has invited you to become a faculty coordinator. Choose a password to accept.</p>
       <label className="block">New password
         <input className={field} name="password" type="password" autoComplete="new-password"
           minLength={12} maxLength={72} required disabled={busy} />
-        <span className="mt-1 block text-sm text-slate-600">Use at least 12 characters.</span>
+        <span className="mt-1 block text-sm text-[var(--text-muted)]">Use at least 12 characters.</span>
       </label>
       <label className="block">Confirm password
         <input className={field} name="confirmPassword" type="password" autoComplete="new-password"
           minLength={12} maxLength={72} required disabled={busy} />
       </label>
-      {error && <p role="alert" className="text-sm text-rose-800">{error}</p>}
+      {error && <p role="alert" className="text-sm text-[var(--status-error-text)]">{error}</p>}
       <button className={action} disabled={busy}>{busy ? 'Accepting invitation…' : 'Set password and accept'}</button>
     </form> : <div className="space-y-4">
-      {error ? <p role="alert" className="text-rose-800">{error}</p>
+      {error ? <p role="alert" className="text-[var(--status-error-text)]">{error}</p>
         : <p role="alert">This invitation link is missing or has already been opened. Use the complete link from your invitation email.</p>}
     </div>}
   </AuthLayout>

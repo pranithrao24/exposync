@@ -59,7 +59,7 @@ export function InfoModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/70 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[#080808]/80 p-0 backdrop-blur-[3px] sm:items-center sm:p-4"
       onClick={event => {
         if (event.target === event.currentTarget) onClose()
       }}
@@ -69,10 +69,10 @@ export function InfoModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="expo-modal-in max-h-[88dvh] w-full overflow-y-auto rounded-t-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-lg)] sm:max-w-xl sm:rounded-2xl"
+        className="expo-sheet-in sm:expo-modal-in max-h-[90dvh] w-full overflow-y-auto rounded-t-2xl border border-[var(--border-gold)]/50 bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-lg)] sm:max-w-xl sm:rounded-2xl"
       >
-        <div className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-4 sm:px-6">
-          <h3 id={titleId} className="text-lg font-semibold sm:text-xl">
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 px-5 py-4 backdrop-blur-md sm:px-6">
+          <h3 id={titleId} className="text-lg font-semibold tracking-tight sm:text-xl">
             {title}
           </h3>
           <button
@@ -80,7 +80,7 @@ export function InfoModal({
             type="button"
             onClick={onClose}
             aria-label={`Close ${title}`}
-            className="rounded-lg border border-[var(--border-subtle)] p-2 text-[var(--text-muted)] hover:bg-[var(--bg-surface-secondary)] hover:text-[var(--text-primary)] expo-focus-transition"
+            className="rounded-lg border border-[var(--border-subtle)] p-2 text-[var(--text-muted)] hover:border-[var(--border-gold)] hover:bg-[var(--bg-surface-secondary)] hover:text-[var(--text-primary)] expo-focus-transition"
           >
             <X size={18} aria-hidden="true" />
           </button>

@@ -16,7 +16,9 @@ import {
   X,
 } from 'lucide-react'
 import { Link } from 'react-router'
-import heroIllustration from '../../assets/exposures/hero-ecosystem.svg'
+import engineeringLabImg from '../../assets/images/engineering-lab.jpg'
+import heroRoboticsImg from '../../assets/images/hero-robotics.jpg'
+import studentsCollabImg from '../../assets/images/students-collab.jpg'
 import { Flashcard } from '../../components/ui/Flashcard'
 import { InfoModal } from '../../components/ui/InfoModal'
 import { ThemeToggle } from '../../components/ui/ThemeToggle'
@@ -73,463 +75,600 @@ export default function LandingPage() {
     return () => observer.disconnect()
   }, [workflowVisible])
 
+  const healthConnected = message === 'Backend connected'
+
   return (
     <div className="min-h-dvh bg-[var(--bg-page)] text-[var(--text-primary)]">
-      {/* Sticky Navigation */}
-      <header className="sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
-          <a href="#home" className="flex items-center gap-2.5 font-bold tracking-tight text-[var(--text-primary)]">
-            <span className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-[#0F172A] to-[#2563EB] text-white shadow-sm">
-              <ShieldCheck size={19} aria-hidden="true" />
-            </span>
-            <span className="text-lg">ExpoSync</span>
-          </a>
+      {/* Floating Rounded Navigation */}
+      <div className="sticky top-0 z-40 px-3 pt-3 sm:px-6 lg:px-8">
+        <header className="expo-glass mx-auto max-w-7xl rounded-2xl border border-[var(--border-gold)]/35 shadow-[var(--shadow-md)]">
+          <div className="flex items-center justify-between gap-4 px-4 py-3 sm:px-6">
+            <a href="#home" className="flex items-center gap-2.5 font-bold tracking-tight text-[var(--text-primary)]">
+              <span className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-[#B68B35] to-[#E8C779] text-[#080808] shadow-sm">
+                <ShieldCheck size={19} aria-hidden="true" />
+              </span>
+              <span className="text-lg">ExpoSync</span>
+            </a>
 
-          <nav aria-label="Primary sections" className="hidden items-center gap-6 lg:flex">
-            {NAV_LINKS.map(item => (
-              <a
-                key={item.href}
-                href={item.href}
-                className="text-sm font-medium text-[var(--text-secondary)] hover:text-[#2563EB] dark:hover:text-[#38BDF8] expo-focus-transition"
-              >
-                {item.label}
-              </a>
-            ))}
-          </nav>
-
-          <div className="flex items-center gap-2 sm:gap-3">
-            <ThemeToggle compact />
-            <Link
-              to="/login"
-              className="hidden rounded-lg border border-[var(--btn-secondary-border)] bg-[var(--btn-secondary-bg)] px-3.5 py-2 text-sm font-semibold text-[var(--btn-secondary-text)] hover:bg-[var(--btn-secondary-hover)] sm:inline-flex expo-focus-transition"
-            >
-              Sign in
-            </Link>
-            <Link
-              to="/register"
-              className="hidden rounded-lg bg-[var(--btn-primary-bg)] px-3.5 py-2 text-sm font-semibold text-[var(--btn-primary-text)] shadow-sm hover:bg-[var(--btn-primary-hover)] sm:inline-flex expo-focus-transition"
-            >
-              Create an account
-            </Link>
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(prev => !prev)}
-              aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
-              aria-expanded={mobileMenuOpen}
-              className="inline-flex items-center justify-center rounded-lg border border-[var(--border-subtle)] p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-surface-secondary)] lg:hidden"
-            >
-              {mobileMenuOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
-            </button>
-          </div>
-        </div>
-
-        {mobileMenuOpen && (
-          <div className="expo-slide-up border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-4 lg:hidden">
-            <nav aria-label="Mobile sections" className="flex flex-col gap-2">
+            <nav aria-label="Primary sections" className="hidden items-center gap-6 lg:flex">
               {NAV_LINKS.map(item => (
                 <a
                   key={item.href}
                   href={item.href}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="rounded-lg px-3 py-2 text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-secondary)]"
+                  className="group relative py-1 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--accent-primary)] expo-focus-transition"
                 >
-                  {item.label}
+                  <span>{item.label}</span>
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 origin-left scale-x-0 bg-gradient-to-r from-[#B68B35] to-[#E8C779] transition-transform duration-200 group-hover:scale-x-100"
+                  />
                 </a>
               ))}
-              <div className="mt-2 flex flex-wrap gap-2 border-t border-[var(--border-subtle)] pt-3 sm:hidden">
+            </nav>
+
+            <div className="flex items-center gap-2 sm:gap-3">
+              <ThemeToggle compact />
+              <Link
+                to="/login"
+                className="expo-btn-outline-gold hidden rounded-xl px-3.5 py-2 text-sm font-semibold sm:inline-flex"
+              >
+                Sign in
+              </Link>
+              <Link
+                to="/register"
+                className="expo-btn-gold hidden rounded-xl px-4 py-2 text-sm font-semibold sm:inline-flex"
+              >
+                Create account
+              </Link>
+              <button
+                type="button"
+                className="rounded-xl border border-[var(--border-subtle)] p-2 text-[var(--text-primary)] hover:border-[var(--border-gold)] lg:hidden"
+                aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+                aria-expanded={mobileMenuOpen}
+                aria-controls="landing-mobile-nav"
+                onClick={() => setMobileMenuOpen(prev => !prev)}
+              >
+                {mobileMenuOpen ? <X size={19} aria-hidden="true" /> : <Menu size={19} aria-hidden="true" />}
+              </button>
+            </div>
+          </div>
+
+          {mobileMenuOpen && (
+            <div
+              id="landing-mobile-nav"
+              className="expo-slide-up border-t border-[var(--border-subtle)] px-4 py-4 lg:hidden"
+            >
+              <nav aria-label="Mobile sections" className="flex flex-col gap-1">
+                {NAV_LINKS.map(item => (
+                  <a
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="rounded-xl px-3 py-2 text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-secondary)] hover:text-[var(--accent-primary)]"
+                  >
+                    {item.label}
+                  </a>
+                ))}
+              </nav>
+              <div className="mt-4 grid grid-cols-2 gap-2 border-t border-[var(--border-subtle)] pt-4">
                 <Link
                   to="/login"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="flex-1 rounded-lg border border-[var(--btn-secondary-border)] px-3 py-2 text-center text-sm font-semibold text-[var(--btn-secondary-text)]"
+                  className="expo-btn-outline-gold rounded-xl px-3 py-2 text-center text-sm font-semibold"
                 >
                   Sign in
                 </Link>
                 <Link
                   to="/register"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="flex-1 rounded-lg bg-[var(--btn-primary-bg)] px-3 py-2 text-center text-sm font-semibold text-white"
+                  className="expo-btn-gold rounded-xl px-3 py-2 text-center text-sm font-semibold"
                 >
-                  Create an account
+                  Create account
                 </Link>
               </div>
-            </nav>
-          </div>
-        )}
-      </header>
+            </div>
+          )}
+        </header>
+      </div>
 
       <main>
-        {/* Hero Section */}
+        {/* Cinematic Hero Section */}
         <section
           id="home"
-          className="relative overflow-hidden bg-gradient-to-br from-[#0F172A] via-[#172554] to-[#1D4ED8] px-4 py-14 text-white sm:px-6 sm:py-20 lg:px-8 lg:py-24"
+          className="expo-bg-midnight relative -mt-20 overflow-hidden pt-32 pb-20 text-[#FAF7F0] sm:pt-36 sm:pb-24"
         >
-          <div aria-hidden="true" className="pointer-events-none absolute -top-24 right-0 size-96 rounded-full bg-[#38BDF8]/15 blur-3xl" />
-          <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 left-0 size-80 rounded-full bg-[#10B981]/15 blur-3xl" />
+          <div aria-hidden="true" className="expo-pattern-grid pointer-events-none absolute inset-0 opacity-45" />
+          <div aria-hidden="true" className="expo-bg-aurora pointer-events-none absolute inset-0" />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-[#B68B35]/70 to-transparent"
+          />
 
-          <div className="relative mx-auto grid max-w-7xl items-center gap-12 lg:grid-cols-12">
-            <div className="lg:col-span-7">
-              <div className="expo-slide-up inline-flex items-center gap-2 rounded-full border border-sky-400/30 bg-slate-900/50 px-3.5 py-1.5 text-xs font-semibold text-sky-200">
-                <Activity size={15} aria-hidden="true" />
-                <span role="status">{message}</span>
+          <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-4 sm:px-6 lg:grid-cols-12 lg:px-8">
+            <div className="expo-slide-up lg:col-span-6">
+              <div className="inline-flex items-center gap-2 rounded-full border border-[#55462B] bg-[#171717]/85 px-3.5 py-1.5 text-xs font-semibold text-[#E8C779]">
+                <Sparkles size={14} aria-hidden="true" />
+                <span>Industry–Academia Collaboration Platform</span>
               </div>
 
-              <h1 className="expo-slide-up mt-6 text-3xl font-bold leading-tight tracking-tight sm:text-5xl lg:text-6xl">
-                Learn Beyond the Classroom.
-                <span className="mt-1 block text-[#38BDF8]">Experience the Real World.</span>
+              <h1 className="expo-editorial-title mt-6 tracking-tight text-[#FAF7F0]">
+                Beyond the Classroom.{' '}
+                <span className="bg-gradient-to-r from-[#B68B35] via-[#E8C779] to-[#F5E6C8] bg-clip-text text-transparent">
+                  Towards Excellence.
+                </span>
               </h1>
 
-              <p className="expo-slide-up mt-5 max-w-2xl text-base leading-relaxed text-slate-200 sm:text-lg">
-                ExpoSync connects students, colleges and industries through meaningful practical experiences, verified
-                skills and professional exposure opportunities.
+              <p className="mt-5 max-w-xl text-base leading-relaxed text-[#D4C5AA] sm:text-lg">
+                Connect with industries, gain meaningful practical experience and build verified professional
+                credentials through ExpoSync.
               </p>
 
-              <div className="expo-slide-up mt-8 flex flex-wrap gap-3">
+              <div className="mt-8 flex flex-wrap items-center gap-3">
                 <Link
                   to="/register"
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#38BDF8] px-5 py-3 text-sm font-bold text-[#0F172A] shadow-md hover:bg-sky-300 expo-focus-transition"
+                  className="expo-btn-gold inline-flex items-center gap-2 rounded-xl px-6 py-3 text-sm font-bold"
                 >
                   Create an account
                   <ArrowRight size={16} aria-hidden="true" />
                 </Link>
-                <Link
-                  to="/login"
-                  className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-5 py-3 text-sm font-semibold text-white hover:bg-white/20 expo-focus-transition"
-                >
-                  Sign in
-                </Link>
                 <a
                   href="#how-it-works"
-                  className="inline-flex items-center gap-2 rounded-xl border border-sky-300/30 px-5 py-3 text-sm font-semibold text-sky-100 hover:bg-white/10 expo-focus-transition"
+                  className="inline-flex items-center gap-2 rounded-xl border border-[#55462B] bg-[#171717]/80 px-5 py-3 text-sm font-semibold text-[#FAF7F0] hover:border-[#E8C779] hover:bg-[#242424] expo-focus-transition"
                 >
                   How It Works
                 </a>
                 <Link
                   to="/verify-certificate"
-                  className="inline-flex items-center gap-2 rounded-xl border border-emerald-300/30 bg-emerald-500/15 px-4 py-3 text-sm font-semibold text-emerald-100 hover:bg-emerald-500/25 expo-focus-transition"
+                  className="inline-flex items-center gap-2 rounded-xl border border-[#353535] px-4 py-3 text-sm font-semibold text-[#D4C5AA] hover:border-[#B68B35] hover:text-[#FAF7F0] expo-focus-transition"
                 >
                   Verify certificate
                 </Link>
               </div>
+
+              <div className="mt-8 flex flex-wrap items-center gap-3 text-xs">
+                <span
+                  role="status"
+                  className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 font-semibold ${
+                    healthConnected
+                      ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                      : 'border-[#55462B] bg-[#171717]/90 text-[#D4C5AA]'
+                  }`}
+                >
+                  <Activity size={14} aria-hidden="true" />
+                  {message}
+                </span>
+                <span className="text-[#B9AD98]">
+                  Supporting verified colleges, industries &amp; students
+                </span>
+              </div>
             </div>
 
-            <div className="relative lg:col-span-5">
-              <div className="expo-fade-in overflow-hidden rounded-2xl border border-white/15 bg-slate-900/60 p-2 shadow-2xl">
-                <img
-                  src={heroIllustration}
-                  alt="ExpoSync ecosystem connecting students, colleges, and industries"
-                  width={640}
-                  height={400}
-                  className="h-auto w-full rounded-xl"
-                />
-              </div>
+            <div className="expo-fade-in relative lg:col-span-6">
+              <div className="relative overflow-hidden rounded-3xl border border-[#B68B35]/45 bg-[#080808] p-2 shadow-[var(--shadow-gold)]">
+                <div className="relative overflow-hidden rounded-2xl">
+                  <img
+                    src={heroRoboticsImg}
+                    alt="Automated industrial robotics arm in a modern manufacturing facility"
+                    width={1280}
+                    height={853}
+                    className="aspect-[4/3] w-full object-cover opacity-90"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#080808] via-[#080808]/25 to-transparent"
+                  />
+                </div>
 
-              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div className="expo-float rounded-xl border border-white/15 bg-slate-900/80 p-3 backdrop-blur-sm">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-sky-300">
-                    <GraduationCap size={15} aria-hidden="true" />
-                    Students
+                {/* Floating Glass Stakeholder Cards */}
+                <div className="mt-2 grid gap-2 sm:grid-cols-3">
+                  <div className="expo-float rounded-xl border border-[#55462B] bg-[#171717]/90 p-3 backdrop-blur-md">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-[#E8C779]">
+                      <GraduationCap size={14} aria-hidden="true" />
+                      <span>Students</span>
+                    </div>
+                    <p className="mt-1 text-xs text-[#D4C5AA]">Verified skills &amp; Passport</p>
                   </div>
-                  <p className="mt-1 text-xs text-slate-300">Verified exposure &amp; skills</p>
-                </div>
-                <div className="expo-float rounded-xl border border-white/15 bg-slate-900/80 p-3 backdrop-blur-sm [animation-delay:1s]">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-emerald-300">
-                    <Building2 size={15} aria-hidden="true" />
-                    Colleges
+                  <div
+                    style={{ animationDelay: '1.2s' }}
+                    className="expo-float rounded-xl border border-[#55462B] bg-[#171717]/90 p-3 backdrop-blur-md"
+                  >
+                    <div className="flex items-center gap-2 text-xs font-semibold text-[#E8C779]">
+                      <Building2 size={14} aria-hidden="true" />
+                      <span>Colleges</span>
+                    </div>
+                    <p className="mt-1 text-xs text-[#D4C5AA]">Cohort bookings &amp; oversight</p>
                   </div>
-                  <p className="mt-1 text-xs text-slate-300">Coordinated bookings &amp; reviews</p>
-                </div>
-                <div className="expo-float rounded-xl border border-white/15 bg-slate-900/80 p-3 backdrop-blur-sm [animation-delay:2s]">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-amber-300">
-                    <Factory size={15} aria-hidden="true" />
-                    Industries
+                  <div
+                    style={{ animationDelay: '2.4s' }}
+                    className="expo-float rounded-xl border border-[#55462B] bg-[#171717]/90 p-3 backdrop-blur-md"
+                  >
+                    <div className="flex items-center gap-2 text-xs font-semibold text-[#E8C779]">
+                      <Factory size={14} aria-hidden="true" />
+                      <span>Industries</span>
+                    </div>
+                    <p className="mt-1 text-xs text-[#D4C5AA]">Sessions, QR &amp; certificates</p>
                   </div>
-                  <p className="mt-1 text-xs text-slate-300">Sessions, QR &amp; evaluations</p>
                 </div>
               </div>
             </div>
           </div>
         </section>
 
-        {/* About ExpoSync */}
-        <section id="about" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+        {/* About ExpoSync — Asymmetric Bento Grid */}
+        <section id="about" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8">
           <div className="max-w-2xl">
-            <p className="text-xs font-bold uppercase tracking-wider text-[#2563EB] dark:text-[#38BDF8]">About ExpoSync</p>
-            <h2 className="mt-2 text-2xl font-bold sm:text-3xl">Bridging Academic Theory and Practical Industry Exposure</h2>
-            <p className="mt-3 text-sm leading-relaxed text-[var(--text-secondary)] sm:text-base">
-              ExpoSync replaces fragmented spreadsheets and paper attendance with a single verified workflow connecting
-              students, colleges, and industry partners.
+            <p className="expo-eyebrow">About ExpoSync</p>
+            <h2 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">
+              Structured bridges from academic learning to real industry practice
+            </h2>
+            <p className="mt-3 text-base text-[var(--text-secondary)]">
+              ExpoSync replaces fragmented emails and manual registers with one verified workspace for discovery,
+              institutional approvals, attendance, evaluations, and credentials.
             </p>
           </div>
 
-          <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              {
-                title: 'Closing the Practical Gap',
-                body: 'Connect classroom coursework directly to live production environments, mentored projects, and lab instrumentation.',
-                icon: Compass,
-                color: 'bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300',
-              },
-              {
-                title: 'Streamlined Coordination',
-                body: 'Replace scattered emails with structured participation requests, faculty nominations, and institutional bookings.',
-                icon: Layers,
-                color: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300',
-              },
-              {
-                title: 'Verified Practical Skills',
-                body: 'Dual QR attendance and rubric-backed assessments ensure every recorded skill reflects actual participation.',
-                icon: ShieldCheck,
-                color: 'bg-violet-100 text-violet-700 dark:bg-violet-500/20 dark:text-violet-300',
-              },
-              {
-                title: 'Centralized Exposure Record',
-                body: 'Completed visits, trainings, projects, and certificates flow automatically into each student’s Exposure Passport.',
-                icon: Sparkles,
-                color: 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300',
-              },
-            ].map(card => (
-              <article
-                key={card.title}
-                className="expo-hover-lift rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-[var(--shadow-sm)]"
-              >
-                <span className={`grid size-11 place-items-center rounded-xl ${card.color}`}>
-                  <card.icon size={21} aria-hidden="true" />
+          <div className="mt-10 grid gap-5 lg:grid-cols-12">
+            {/* Large editorial feature card */}
+            <article className="expo-card-glow relative overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-[#080808] text-[#FAF7F0] lg:col-span-7">
+              <img
+                src={engineeringLabImg}
+                alt="Modern university engineering laboratory equipped for practical training"
+                width={1280}
+                height={853}
+                loading="lazy"
+                className="h-64 w-full object-cover opacity-80 sm:h-80"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#080808] via-[#080808]/60 to-transparent"
+              />
+              <div className="relative -mt-24 p-6 sm:p-8">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#B68B35]/50 bg-[#171717]/90 px-3 py-1 text-xs font-semibold text-[#E8C779]">
+                  <Compass size={13} aria-hidden="true" />
+                  Academic-to-Industry Alignment
                 </span>
-                <h3 className="mt-4 text-lg font-semibold">{card.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">{card.body}</p>
+                <h3 className="mt-3 text-xl font-bold text-[#FAF7F0] sm:text-2xl">
+                  Bridging Classroom Theory and Production Reality
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-[#D4C5AA]">
+                  Students transition from theoretical coursework to supervised industrial visits, practical workshops,
+                  and live engineering projects coordinated directly with verified partner organizations.
+                </p>
+              </div>
+            </article>
+
+            {/* Right stacked bento cards */}
+            <div className="grid gap-5 lg:col-span-5">
+              <article className="expo-card-glow rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-[var(--shadow-sm)]">
+                <span className="grid size-11 place-items-center rounded-xl bg-[#B68B35]/15 text-[var(--accent-primary)]">
+                  <Building2 size={21} aria-hidden="true" />
+                </span>
+                <h3 className="mt-4 text-lg font-semibold">Centralized College–Industry Coordination</h3>
+                <p className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">
+                  Institutional verification, department nominations, seat bookings, and custom exposure proposals live
+                  in one structured workflow.
+                </p>
               </article>
-            ))}
+
+              <article className="expo-card-glow rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-[var(--shadow-sm)]">
+                <span className="grid size-11 place-items-center rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                  <Award size={21} aria-hidden="true" />
+                </span>
+                <h3 className="mt-4 text-lg font-semibold">Verified Skills &amp; Digital Credentials</h3>
+                <p className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">
+                  Dual-validated QR attendance, mentor rubric assessments, and serial-verified PDF certificates compile
+                  into each student’s Digital Exposure Passport.
+                </p>
+              </article>
+            </div>
           </div>
         </section>
 
-        {/* Five Exposure Types */}
-        <section id="exposures" className="border-y border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)] py-16">
+        {/* Five Exposure Types — Asymmetric Interactive Cards */}
+        <section
+          id="exposures"
+          className="border-y border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)] py-16 sm:py-20"
+        >
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="max-w-2xl">
-              <p className="text-xs font-bold uppercase tracking-wider text-[#2563EB] dark:text-[#38BDF8]">
-                Five Exposure Categories
-              </p>
-              <h2 className="mt-2 text-2xl font-bold sm:text-3xl">Structured Formats for Real-World Learning</h2>
-              <p className="mt-3 text-sm text-[var(--text-secondary)] sm:text-base">
-                Explore how ExpoSync supports five distinct industrial exposure formats. Select any category to view
-                learning outcomes and illustrative examples.
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div className="max-w-2xl">
+                <p className="expo-eyebrow">Exposure Categories</p>
+                <h2 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">
+                  Five pathways to real-world capability
+                </h2>
+              </div>
+              <p className="text-sm text-[var(--text-muted)]">
+                Select any category to inspect learning outcomes and workflow details.
               </p>
             </div>
 
-            <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {EXPOSURE_TYPES.map(item => (
-                <article
-                  key={item.id}
-                  className={`expo-hover-lift group flex flex-col overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[var(--shadow-sm)] ${item.borderClass}`}
-                >
-                  <div className="relative aspect-[16/10] overflow-hidden bg-slate-900">
-                    <img
-                      src={item.image}
-                      alt={`${item.title} illustration`}
-                      width={640}
-                      height={400}
-                      loading="lazy"
-                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                    />
-                  </div>
-                  <div className="flex flex-1 flex-col p-6">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${item.badgeClass}`}>
-                        <item.icon size={14} aria-hidden="true" />
+            <div className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-6">
+              {EXPOSURE_TYPES.map((item, idx) => {
+                const spanClass = idx < 2 ? 'lg:col-span-3' : 'lg:col-span-2'
+                return (
+                  <article
+                    key={item.id}
+                    className={`expo-tilt-card group flex flex-col overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[var(--shadow-sm)] ${spanClass} ${item.borderClass}`}
+                  >
+                    <div className="relative aspect-[16/10] overflow-hidden bg-[#080808]">
+                      <img
+                        src={item.image}
+                        alt={`${item.title} illustration`}
+                        width={640}
+                        height={400}
+                        loading="lazy"
+                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                      />
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#080808]/80 via-transparent to-transparent"
+                      />
+                      <span
+                        className={`absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${item.badgeClass}`}
+                      >
+                        <item.icon size={13} aria-hidden="true" />
                         {item.title}
                       </span>
                     </div>
-                    <h3 className="mt-3 text-lg font-semibold">{item.title}</h3>
-                    <p className="mt-2 flex-1 text-sm leading-relaxed text-[var(--text-secondary)]">{item.shortDesc}</p>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedExposure(item)}
-                      className="mt-5 inline-flex items-center gap-1.5 self-start rounded-lg border border-[var(--btn-secondary-border)] bg-[var(--btn-secondary-bg)] px-3.5 py-2 text-sm font-semibold text-[var(--btn-secondary-text)] hover:border-[#2563EB] hover:text-[#2563EB] dark:hover:text-[#38BDF8] expo-focus-transition"
-                    >
-                      Learn More
-                      <ArrowRight size={15} aria-hidden="true" />
-                    </button>
-                  </div>
-                </article>
-              ))}
+
+                    <div className="flex flex-1 flex-col justify-between p-6">
+                      <div>
+                        <h3 className="text-xl font-semibold text-[var(--text-primary)]">{item.title}</h3>
+                        <p className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">
+                          {item.shortDesc}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedExposure(item)}
+                        className="expo-btn-outline-gold mt-5 inline-flex w-fit items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold"
+                      >
+                        Learn More
+                        <ArrowRight size={15} aria-hidden="true" />
+                      </button>
+                    </div>
+                  </article>
+                )
+              })}
             </div>
           </div>
         </section>
 
-        {/* Stakeholder Flashcards */}
-        <section id="stakeholders" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-          <div className="max-w-2xl">
-            <p className="text-xs font-bold uppercase tracking-wider text-[#2563EB] dark:text-[#38BDF8]">
-              Platform Stakeholders
-            </p>
-            <h2 className="mt-2 text-2xl font-bold sm:text-3xl">Role-Based Portals Built for Collaboration</h2>
-            <p className="mt-3 text-sm text-[var(--text-secondary)] sm:text-base">
-              Click or press Enter on any card to flip between role summaries and key capabilities.
-            </p>
+        {/* Stakeholder Interactive 3D Flashcards */}
+        <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8">
+          <div className="grid items-end gap-8 lg:grid-cols-12">
+            <div className="lg:col-span-7">
+              <p className="expo-eyebrow">Who Uses ExpoSync</p>
+              <h2 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">
+                Designed around every stakeholder in the exposure lifecycle
+              </h2>
+              <p className="mt-3 max-w-2xl text-base text-[var(--text-secondary)]">
+                Flip any role card with click, tap, Enter, or Space to compare portal capabilities.
+              </p>
+            </div>
+            <div className="overflow-hidden rounded-2xl border border-[var(--border-gold)]/40 bg-[#080808] lg:col-span-5">
+              <img
+                src={studentsCollabImg}
+                alt="Engineering students collaborating in a technical workshop"
+                width={1280}
+                height={853}
+                loading="lazy"
+                className="h-36 w-full object-cover opacity-90"
+              />
+            </div>
           </div>
 
-          <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {STAKEHOLDERS.map(card => (
+          <div className="mt-10 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+            {STAKEHOLDERS.map(role => (
               <Flashcard
-                key={card.title}
-                title={card.title}
-                summary={card.summary}
-                details={card.details}
-                accentClass={card.accentClass}
-                iconBgClass={card.iconBgClass}
-                icon={card.icon}
+                key={role.title}
+                title={role.title}
+                summary={role.summary}
+                details={role.details}
+                accentClass={role.accentClass}
+                iconBgClass={role.iconBgClass}
+                icon={role.icon}
               />
             ))}
           </div>
         </section>
 
-        {/* How ExpoSync Works */}
+        {/* Golden Exposure Workflow Timeline */}
         <section
           id="how-it-works"
           ref={workflowRef}
-          className="border-y border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)] py-16"
+          className="border-y border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)] py-16 sm:py-20"
         >
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="max-w-2xl">
-              <p className="text-xs font-bold uppercase tracking-wider text-[#2563EB] dark:text-[#38BDF8]">
-                How ExpoSync Works
-              </p>
-              <h2 className="mt-2 text-2xl font-bold sm:text-3xl">From Discovery to Verified Exposure Passport</h2>
-              <p className="mt-3 text-sm text-[var(--text-secondary)] sm:text-base">
-                Every verified exposure follows a traceable workflow. Individual exposure workflows may vary by exposure
-                type and institution.
+            <div className="max-w-3xl">
+              <p className="expo-eyebrow">How ExpoSync Works</p>
+              <h2 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">
+                An eight-stage golden journey from discovery to verified Passport
+              </h2>
+              <p className="mt-3 text-sm text-[var(--text-muted)]">
+                Note: Actual workflow stages vary by exposure type — for example, live industry projects use
+                application, milestone submissions, and mentor reviews instead of session seat bookings.
               </p>
             </div>
 
-            <ol className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-              {WORKFLOW_STEPS.map((item, index) => (
-                <li
-                  key={item.step}
-                  style={{ transitionDelay: `${index * 55}ms` }}
-                  className={`relative rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-sm)] transition-all duration-300 ${
-                    workflowVisible ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-90'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className={`inline-flex size-9 items-center justify-center rounded-xl ${item.badgeClass}`}>
-                      <item.icon size={18} aria-hidden="true" />
-                    </span>
-                    <span className="text-xs font-bold text-[var(--text-muted)]">Step {item.step}</span>
-                  </div>
-                  <h3 className="mt-4 text-base font-semibold">{item.title}</h3>
-                  <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-secondary)]">{item.description}</p>
-                </li>
-              ))}
-            </ol>
+            <div className="relative mt-12">
+              {/* Vertical golden spine */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute top-4 bottom-4 left-5 w-0.5 bg-gradient-to-b from-[#B68B35] via-[#E8C779] to-[#B68B35]/30 lg:left-1/2 lg:-translate-x-px"
+              />
+
+              <ol className="space-y-6 lg:space-y-8">
+                {WORKFLOW_STEPS.map((item, index) => {
+                  const isLeft = index % 2 === 0
+                  return (
+                    <li
+                      key={item.step}
+                      style={{ transitionDelay: `${index * 60}ms` }}
+                      className={`relative grid items-center gap-4 pl-14 transition-all duration-500 lg:grid-cols-2 lg:gap-10 lg:pl-0 ${
+                        workflowVisible ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0'
+                      }`}
+                    >
+                      {/* Numbered gold milestone node */}
+                      <span
+                        aria-hidden="true"
+                        className="absolute top-5 left-0 grid size-10 place-items-center rounded-full border-2 border-[#E8C779] bg-[#080808] text-xs font-bold text-[#E8C779] shadow-[var(--shadow-gold)] lg:top-1/2 lg:left-1/2 lg:-translate-x-1/2 lg:-translate-y-1/2"
+                      >
+                        {item.step}
+                      </span>
+
+                      <div className={isLeft ? 'lg:pr-8' : 'lg:col-start-2 lg:pl-8'}>
+                        <div className="expo-card-glow rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-sm)]">
+                          <div className="flex items-center justify-between gap-3">
+                            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#B68B35]/40 bg-[#B68B35]/10 px-2.5 py-0.5 text-xs font-semibold text-[var(--accent-primary)]">
+                              Stage {item.step}
+                            </span>
+                            <span className={`grid size-8 place-items-center rounded-lg ${item.badgeClass}`}>
+                              <item.icon size={16} aria-hidden="true" />
+                            </span>
+                          </div>
+                          <h3 className="mt-3 text-base font-semibold text-[var(--text-primary)]">{item.title}</h3>
+                          <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-secondary)]">
+                            {item.description}
+                          </p>
+                        </div>
+                      </div>
+                    </li>
+                  )
+                })}
+              </ol>
+            </div>
           </div>
         </section>
 
-        {/* Digital Exposure Passport Showcase */}
-        <section id="passport" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+        {/* Signature Digital Exposure Passport Showcase */}
+        <section id="passport" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8">
           <div className="grid items-center gap-10 lg:grid-cols-12">
             <div className="lg:col-span-5">
-              <p className="text-xs font-bold uppercase tracking-wider text-[#2563EB] dark:text-[#38BDF8]">
-                Digital Exposure Passport
+              <p className="expo-eyebrow">Digital Exposure Passport</p>
+              <h2 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">
+                Privacy-controlled proof of practical industrial experience
+              </h2>
+              <p className="mt-4 text-base leading-relaxed text-[var(--text-secondary)]">
+                Students compile verified exposures, skill assessments, and official certificates into a portable
+                credential with granular visibility controls.
               </p>
-              <h2 className="mt-2 text-2xl font-bold sm:text-3xl">A Portable, Tamper-Resistant Exposure Record</h2>
-              <p className="mt-3 text-sm leading-relaxed text-[var(--text-secondary)] sm:text-base">
-                ExpoSync dynamically compiles verified exposures, attendance, published assessments, endorsed skills, and
-                valid certificates into an official PDF or privacy-controlled public share link.
-              </p>
-              <ul className="mt-5 space-y-2.5 text-sm text-[var(--text-secondary)]">
-                {[
-                  'Verified exposure timeline compiled from finalized records',
-                  'Privacy-masked sharing (MINIMAL_VERIFIED) and instant revocation',
-                  'Official PDF export and public certificate authenticity checks',
-                ].map(point => (
-                  <li key={point} className="flex items-start gap-2.5">
-                    <CheckCircle2 size={17} aria-hidden="true" className="mt-0.5 shrink-0 text-[#10B981]" />
-                    <span>{point}</span>
-                  </li>
-                ))}
+              <ul className="mt-6 space-y-3 text-sm text-[var(--text-secondary)]">
+                <li className="flex items-start gap-2.5">
+                  <Lock size={17} aria-hidden="true" className="mt-0.5 shrink-0 text-[var(--accent-primary)]" />
+                  <span>
+                    Supports revocable share links with <strong className="text-[var(--text-primary)]">MINIMAL_VERIFIED</strong> or{' '}
+                    <strong className="text-[var(--text-primary)]">FULL_PORTFOLIO</strong> visibility.
+                  </span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <Award size={17} aria-hidden="true" className="mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                  <span>
+                    Includes official backend-generated PDF exports and public serial verification for certificates.
+                  </span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <Layers size={17} aria-hidden="true" className="mt-0.5 shrink-0 text-[var(--accent-primary)]" />
+                  <span>
+                    No sensitive emergency contacts or internal student records are exposed on public shared links.
+                  </span>
+                </li>
               </ul>
             </div>
 
             <div className="lg:col-span-7">
-              <div className="overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[var(--shadow-lg)]">
-                <div className="bg-gradient-to-r from-[#0F172A] to-[#1D4ED8] px-6 py-5 text-white">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 text-sm font-semibold">
-                      <ShieldCheck size={18} aria-hidden="true" className="text-[#38BDF8]" />
-                      ExpoSync Digital Exposure Passport
+              <div className="expo-bg-midnight relative overflow-hidden rounded-3xl border border-[#B68B35]/65 p-6 text-[#FAF7F0] shadow-[var(--shadow-gold)] sm:p-8">
+                <div aria-hidden="true" className="expo-bg-aurora pointer-events-none absolute inset-0" />
+                <div className="relative z-10">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#55462B] pb-4">
+                    <div className="flex items-center gap-2.5">
+                      <span className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-[#B68B35] to-[#E8C779] text-[#080808]">
+                        <ShieldCheck size={18} aria-hidden="true" />
+                      </span>
+                      <div>
+                        <p className="text-sm font-bold tracking-tight text-[#FAF7F0]">
+                          ExpoSync Digital Exposure Passport
+                        </p>
+                        <p className="text-xs text-[#D4C5AA]">Royal Black &amp; Gold Credential Preview</p>
+                      </div>
                     </div>
-                    <span className="rounded-full bg-white/15 px-3 py-0.5 text-xs font-semibold text-sky-100">
-                      Illustrative Preview Data
+                    <span className="rounded-full border border-[#E8C779]/50 bg-[#B68B35]/20 px-3 py-1 text-[11px] font-bold tracking-wider text-[#E8C779] uppercase">
+                      Illustrative Sample
                     </span>
                   </div>
-                  <p className="mt-3 text-lg font-bold">Sample Student Profile</p>
-                  <p className="text-xs text-slate-300">Illustrative Department · Masked Public View</p>
-                </div>
 
-                <div className="space-y-4 p-6">
-                  <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)] p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-sm font-semibold">Industrial Automation Walkthrough (Sample)</span>
-                      <span className="rounded-full bg-[var(--status-success-bg)] px-2.5 py-0.5 text-xs font-semibold text-[var(--status-success-text)]">
-                        Attendance Verified
-                      </span>
+                  <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                    <div className="rounded-2xl border border-[#55462B] bg-[#171717]/90 p-4">
+                      <p className="text-xs font-medium text-[#B9AD98]">Illustrative Holder</p>
+                      <p className="mt-1 text-base font-semibold text-[#FAF7F0]">Demo Engineering Student</p>
+                      <p className="mt-0.5 text-xs text-[#D4C5AA]">Sample Institution · Verified Cohort</p>
                     </div>
-                    <p className="mt-1 text-xs text-[var(--text-muted)]">
-                      Assessment: Published · Certificate: Verified Serial Representation
+                    <div className="rounded-2xl border border-[#55462B] bg-[#171717]/90 p-4">
+                      <p className="text-xs font-medium text-[#B9AD98]">Visibility Mode</p>
+                      <p className="mt-1 text-base font-semibold text-[#E8C779]">MINIMAL_VERIFIED</p>
+                      <p className="mt-0.5 text-xs text-[#D4C5AA]">Time-limited · Revocable share</p>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 rounded-2xl border border-[#55462B] bg-[#171717]/80 p-4">
+                    <p className="text-xs font-semibold tracking-wider text-[#E8C779] uppercase">
+                      Illustrative Verified Skills &amp; Exposures
                     </p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {[
+                        'PLC & Telemetry Basics',
+                        'Industrial Safety Compliance',
+                        'Supervised Equipment Ops',
+                        'Certificate Serial Verified',
+                      ].map(skill => (
+                        <span
+                          key={skill}
+                          className="rounded-full border border-[#55462B] bg-[#242424] px-3 py-1 text-xs font-medium text-[#FAF7F0]"
+                        >
+                          {skill}
+                        </span>
+                      ))}
+                    </div>
                   </div>
 
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="rounded-xl border border-[var(--border-subtle)] p-4">
-                      <div className="flex items-center gap-2 text-xs font-semibold text-[#2563EB] dark:text-[#38BDF8]">
-                        <Award size={15} aria-hidden="true" />
-                        Verified Skills
-                      </div>
-                      <p className="mt-1.5 text-sm font-medium">Industrial Telemetry &amp; Safety (Sample)</p>
-                    </div>
-                    <div className="rounded-xl border border-[var(--border-subtle)] p-4">
-                      <div className="flex items-center gap-2 text-xs font-semibold text-[#10B981]">
-                        <Lock size={15} aria-hidden="true" />
-                        Privacy-Controlled Sharing
-                      </div>
-                      <p className="mt-1.5 text-xs text-[var(--text-secondary)]">
-                        Students choose scope, expiry, and can revoke share links immediately.
-                      </p>
-                    </div>
-                  </div>
+                  <p className="mt-4 text-xs text-[#B9AD98]">
+                    All sample fields above are illustrative only. Actual Passports display live backend records and
+                    never expose private student contacts or raw share tokens.
+                  </p>
                 </div>
               </div>
             </div>
           </div>
         </section>
 
-        {/* Final Call-to-Action */}
+        {/* Closing CTA */}
         <section className="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8">
-          <div className="rounded-2xl bg-gradient-to-r from-[#0F172A] via-[#1E3A8A] to-[#2563EB] px-6 py-10 text-white shadow-[var(--shadow-lg)] sm:px-10">
-            <div className="flex flex-col items-start justify-between gap-6 lg:flex-row lg:items-center">
-              <div className="max-w-xl">
-                <h2 className="text-2xl font-bold sm:text-3xl">Ready to Explore ExpoSync?</h2>
-                <p className="mt-2 text-sm text-sky-100 sm:text-base">
-                  Sign in to your portal, register a new student or institutional account, or verify an issued
-                  certificate.
+          <div className="expo-bg-midnight relative overflow-hidden rounded-3xl border border-[#B68B35]/50 p-8 text-[#FAF7F0] shadow-[var(--shadow-gold)] sm:p-12">
+            <div aria-hidden="true" className="expo-bg-aurora pointer-events-none absolute inset-0" />
+            <div aria-hidden="true" className="expo-pattern-grid pointer-events-none absolute inset-0 opacity-35" />
+            <div className="relative z-10 flex flex-wrap items-center justify-between gap-6">
+              <div className="max-w-2xl">
+                <p className="text-xs font-bold tracking-[0.14em] text-[#E8C779] uppercase">Get Started</p>
+                <h2 className="mt-2 text-2xl font-bold tracking-tight text-[#FAF7F0] sm:text-4xl">
+                  Ready to connect academic learning with verified industry exposure?
+                </h2>
+                <p className="mt-3 text-sm leading-relaxed text-[#D4C5AA] sm:text-base">
+                  Register as a student, college, or industry partner, or verify an issued ExpoSync certificate.
                 </p>
               </div>
               <div className="flex flex-wrap gap-3">
-                <Link
-                  to="/register"
-                  className="rounded-xl bg-[#38BDF8] px-5 py-2.5 text-sm font-bold text-[#0F172A] hover:bg-sky-300 expo-focus-transition"
-                >
+                <Link to="/register" className="expo-btn-gold rounded-xl px-5 py-3 text-sm font-bold">
                   Create an account
                 </Link>
                 <Link
                   to="/login"
-                  className="rounded-xl border border-white/30 bg-white/10 px-5 py-2.5 text-sm font-semibold text-white hover:bg-white/20 expo-focus-transition"
+                  className="rounded-xl border border-[#55462B] bg-[#171717]/85 px-5 py-3 text-sm font-semibold text-[#FAF7F0] hover:border-[#E8C779] hover:bg-[#242424] expo-focus-transition"
                 >
                   Sign in
                 </Link>
                 <Link
                   to="/verify-certificate"
-                  className="rounded-xl border border-white/20 px-4 py-2.5 text-sm font-semibold text-sky-100 hover:bg-white/10 expo-focus-transition"
+                  className="rounded-xl border border-[#353535] px-4 py-3 text-sm font-semibold text-[#D4C5AA] hover:border-[#B68B35] hover:text-[#FAF7F0] expo-focus-transition"
                 >
                   Verify certificate
                 </Link>
@@ -544,7 +683,7 @@ export default function LandingPage() {
         <div className="mx-auto grid max-w-7xl gap-8 px-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:px-8">
           <div className="sm:col-span-2">
             <div className="flex items-center gap-2 font-bold text-[var(--text-primary)]">
-              <span className="grid size-8 place-items-center rounded-lg bg-[#2563EB] text-white">
+              <span className="grid size-8 place-items-center rounded-lg bg-gradient-to-br from-[#B68B35] to-[#E8C779] text-[#080808]">
                 <ShieldCheck size={17} aria-hidden="true" />
               </span>
               <span>ExpoSync</span>
@@ -552,24 +691,46 @@ export default function LandingPage() {
             <p className="mt-3 max-w-md text-sm text-[var(--text-secondary)]">
               A Digital Platform for Industry–Academia Collaboration and Practical Industrial Exposure.
             </p>
+            <p className="mt-3 text-xs text-[var(--text-muted)]">
+              Photography: Henrysz (CC BY 4.0), AIU Kuwait (CC BY-SA 4.0), and Southern Arkansas University (CC BY-SA 3.0) via Wikimedia Commons. Typography: Outfit &amp; DM Sans (SIL OFL 1.1).
+            </p>
           </div>
 
           <div>
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">Platform</h3>
+            <h3 className="text-xs font-bold tracking-wider text-[var(--text-muted)] uppercase">Platform</h3>
             <ul className="mt-3 space-y-2 text-sm">
-              <li><Link to="/login" className="text-[var(--text-secondary)] hover:text-[#2563EB] dark:hover:text-[#38BDF8]">Sign in</Link></li>
-              <li><Link to="/register" className="text-[var(--text-secondary)] hover:text-[#2563EB] dark:hover:text-[#38BDF8]">Create an account</Link></li>
-              <li><Link to="/verify-certificate" className="text-[var(--text-secondary)] hover:text-[#2563EB] dark:hover:text-[#38BDF8]">Verify certificate</Link></li>
-              <li><Link to="/verify-email" className="text-[var(--text-secondary)] hover:text-[#2563EB] dark:hover:text-[#38BDF8]">Verify email</Link></li>
+              <li>
+                <Link to="/login" className="text-[var(--text-secondary)] hover:text-[var(--accent-primary)]">
+                  Sign in
+                </Link>
+              </li>
+              <li>
+                <Link to="/register" className="text-[var(--text-secondary)] hover:text-[var(--accent-primary)]">
+                  Create an account
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to="/verify-certificate"
+                  className="text-[var(--text-secondary)] hover:text-[var(--accent-primary)]"
+                >
+                  Verify certificate
+                </Link>
+              </li>
+              <li>
+                <Link to="/verify-email" className="text-[var(--text-secondary)] hover:text-[var(--accent-primary)]">
+                  Verify email
+                </Link>
+              </li>
             </ul>
           </div>
 
           <div>
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">Exposure Types</h3>
+            <h3 className="text-xs font-bold tracking-wider text-[var(--text-muted)] uppercase">Exposure Types</h3>
             <ul className="mt-3 space-y-2 text-sm">
               {EXPOSURE_TYPES.map(item => (
                 <li key={item.id}>
-                  <a href="#exposures" className="text-[var(--text-secondary)] hover:text-[#2563EB] dark:hover:text-[#38BDF8]">
+                  <a href="#exposures" className="text-[var(--text-secondary)] hover:text-[var(--accent-primary)]">
                     {item.title}
                   </a>
                 </li>
@@ -587,7 +748,7 @@ export default function LandingPage() {
       >
         {selectedExposure && (
           <div className="space-y-5">
-            <div className="overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-slate-900">
+            <div className="overflow-hidden rounded-xl border border-[var(--border-gold)]/40 bg-[#080808]">
               <img
                 src={selectedExposure.image}
                 alt={`${selectedExposure.title} illustration`}
@@ -598,7 +759,7 @@ export default function LandingPage() {
             </div>
 
             <div>
-              <h4 className="text-sm font-bold uppercase tracking-wider text-[#2563EB] dark:text-[#38BDF8]">
+              <h4 className="text-sm font-bold tracking-wider text-[var(--accent-primary)] uppercase">
                 What It Means
               </h4>
               <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-secondary)]">
@@ -607,13 +768,13 @@ export default function LandingPage() {
             </div>
 
             <div>
-              <h4 className="text-sm font-bold uppercase tracking-wider text-[#10B981]">
+              <h4 className="text-sm font-bold tracking-wider text-emerald-700 uppercase dark:text-emerald-300">
                 What Students Can Learn
               </h4>
               <ul className="mt-2 space-y-1.5 text-sm text-[var(--text-secondary)]">
                 {selectedExposure.whatStudentsLearn.map(point => (
                   <li key={point} className="flex items-start gap-2">
-                    <CheckCircle2 size={15} aria-hidden="true" className="mt-0.5 shrink-0 text-[#10B981]" />
+                    <CheckCircle2 size={15} aria-hidden="true" className="mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
                     <span>{point}</span>
                   </li>
                 ))}
@@ -621,11 +782,13 @@ export default function LandingPage() {
             </div>
 
             <div>
-              <h4 className="text-sm font-bold uppercase tracking-wider text-[#8B5CF6]">Key Benefits</h4>
+              <h4 className="text-sm font-bold tracking-wider text-violet-700 uppercase dark:text-violet-300">
+                Key Benefits
+              </h4>
               <ul className="mt-2 space-y-1.5 text-sm text-[var(--text-secondary)]">
                 {selectedExposure.keyBenefits.map(benefit => (
                   <li key={benefit} className="flex items-start gap-2">
-                    <Sparkles size={15} aria-hidden="true" className="mt-0.5 shrink-0 text-[#8B5CF6]" />
+                    <Sparkles size={15} aria-hidden="true" className="mt-0.5 shrink-0 text-violet-600 dark:text-violet-400" />
                     <span>{benefit}</span>
                   </li>
                 ))}

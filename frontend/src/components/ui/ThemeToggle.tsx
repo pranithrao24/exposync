@@ -14,8 +14,8 @@ export function ThemeToggle({
 
   const tone =
     variant === 'dark-header'
-      ? 'border-slate-700 bg-slate-900/80 text-slate-100 hover:border-sky-400 hover:bg-slate-800'
-      : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface-secondary)]'
+      ? 'border-[#55462B] bg-[#080808]/90 text-[#FAF7F0] hover:border-[#E8C779] hover:bg-[#171717]'
+      : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-gold)] hover:bg-[var(--bg-surface-secondary)]'
 
   return (
     <button
@@ -26,7 +26,7 @@ export function ThemeToggle({
       title={label}
       className={`inline-flex items-center justify-center gap-2 rounded-lg border px-2.5 py-2 text-xs font-semibold expo-focus-transition ${tone}`}
     >
-      {isDark ? <Sun size={16} aria-hidden="true" className="text-amber-400" /> : <Moon size={16} aria-hidden="true" className="text-blue-600" />}
+      {isDark ? <Sun size={16} aria-hidden="true" className="text-[#E8C779]" /> : <Moon size={16} aria-hidden="true" className="text-[#805B16]" />}
       {!compact && <span className="hidden sm:inline">{isDark ? 'Light' : 'Dark'}</span>}
     </button>
   )

@@ -213,10 +213,10 @@ export default function QrVerificationPanel({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="flex items-center gap-2 text-lg font-semibold">
-            <QrCode size={18} className="text-teal-800" aria-hidden="true" />
+            <QrCode size={18} className="text-[var(--accent-primary)]" aria-hidden="true" />
             {mode === 'student' ? 'Scan or enter host session QR' : 'Verify participant QR pass'}
           </h3>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-[var(--text-muted)]">
             {mode === 'student'
               ? 'Scan or paste the host industry session QR token to record your check-in or check-out.'
               : 'Scan or enter a student participant QR pass to verify check-in or check-out for the selected session.'}
@@ -242,16 +242,16 @@ export default function QrVerificationPanel({
       </div>
 
       {!canVerify && (
-        <div role="status" className="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-950">
+        <div role="status" className="flex items-start gap-3 rounded-lg border border-amber-500/40 bg-[var(--status-warning-bg)] p-3.5 text-sm text-[var(--status-warning-text)]">
           <ShieldAlert size={18} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
           <p>Your current role or booking state cannot submit QR attendance verification.</p>
         </div>
       )}
 
-      {cameraMessage && <p role="status" className="text-sm text-slate-700">{cameraMessage}</p>}
+      {cameraMessage && <p role="status" className="text-sm text-[var(--text-secondary)]">{cameraMessage}</p>}
 
       {scannerOpen && (
-        <div className="rounded-lg border border-slate-200 bg-slate-950 p-3 text-white">
+        <div className="rounded-lg border border-[var(--border-subtle)] bg-slate-950 p-3 text-white">
           <video ref={videoRef} className="mx-auto max-h-64 w-full max-w-md rounded object-cover" muted playsInline />
           <p className="mt-2 text-center text-xs text-slate-300">
             Camera access requires HTTPS or localhost and stops automatically when closed or navigating away.
@@ -261,7 +261,7 @@ export default function QrVerificationPanel({
 
       <form className="space-y-4" onSubmit={event => void submitVerification('CHECK_IN', event)} noValidate>
         {requireSession && (showErrors || !selectedSessionId) && errors.sessionId && (
-          <p role="alert" className="text-xs text-rose-800">{errors.sessionId}</p>
+          <p role="alert" className="text-xs text-[var(--status-error-text)]">{errors.sessionId}</p>
         )}
 
         <label className="block text-sm font-medium">
@@ -286,19 +286,19 @@ export default function QrVerificationPanel({
             }
           />
           {(showErrors || touched) && errors.token && (
-            <span role="alert" className="mt-1 block text-xs text-rose-800">{errors.token}</span>
+            <span role="alert" className="mt-1 block text-xs text-[var(--status-error-text)]">{errors.token}</span>
           )}
         </label>
 
         {validationNotice && (
-          <p role="status" className={`text-sm ${hasErrors ? 'text-rose-800' : 'text-teal-800'}`}>
+          <p role="status" className={`text-sm ${hasErrors ? 'text-[var(--status-error-text)]' : 'text-[var(--accent-primary)]'}`}>
             {validationNotice}
           </p>
         )}
 
         {result && (
           result.verified ? (
-            <div role="status" className="flex items-start gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950">
+            <div role="status" className="flex items-start gap-3 rounded-lg border border-emerald-500/40 bg-[var(--status-success-bg)] p-4 text-sm text-[var(--status-success-text)]">
               <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-emerald-700" aria-hidden="true" />
               <div className="space-y-1">
                 <p className="font-semibold">{result.message}</p>
@@ -309,8 +309,8 @@ export default function QrVerificationPanel({
               </div>
             </div>
           ) : (
-            <div role="alert" className="flex items-start gap-3 rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-950">
-              <XCircle size={18} className="mt-0.5 shrink-0 text-rose-700" aria-hidden="true" />
+            <div role="alert" className="flex items-start gap-3 rounded-lg border border-rose-500/40 bg-[var(--status-error-bg)] p-4 text-sm text-[var(--status-error-text)]">
+              <XCircle size={18} className="mt-0.5 shrink-0 text-[var(--status-error-text)]" aria-hidden="true" />
               <div>
                 <p className="font-semibold">{errorLabel(result.code)}</p>
                 <p className="mt-0.5">{result.message}</p>

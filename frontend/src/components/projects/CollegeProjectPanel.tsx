@@ -65,7 +65,7 @@ function UnavailableNotice({ message }: { message: string }) {
   return (
     <div
       role="status"
-      className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
+      className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-[var(--status-warning-bg)] p-4 text-sm text-[var(--status-warning-text)]"
     >
       <ShieldAlert size={18} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
       <p>{message}</p>
@@ -155,8 +155,8 @@ function CollegeProjectDetailView({
           role={notice.tone === 'error' ? 'alert' : 'status'}
           className={`rounded-xl border p-4 text-sm ${
             notice.tone === 'error'
-              ? 'border-rose-200 bg-rose-50 text-rose-900'
-              : 'border-emerald-200 bg-emerald-50 text-emerald-900'
+              ? 'border-rose-500/40 bg-[var(--status-error-bg)] text-[var(--status-error-text)]'
+              : 'border-emerald-500/40 bg-[var(--status-success-bg)] text-[var(--status-success-text)]'
           }`}
         >
           {notice.text}
@@ -164,37 +164,37 @@ function CollegeProjectDetailView({
       )}
 
       <section className={panel + ' p-6'}>
-        <p className="text-xs font-semibold tracking-wider text-teal-800 uppercase">
+        <p className="text-xs font-semibold tracking-wider text-[var(--accent-primary)] uppercase">
           {exposureTypeLabel(project.exposureType)} · {humanize(project.mode)}
         </p>
-        <h2 className="mt-1 text-2xl font-bold text-slate-900">{project.title}</h2>
-        <p className="mt-1 text-sm text-slate-600">{project.industryName}</p>
-        <p className="mt-4 text-sm leading-6 text-slate-700">{project.description}</p>
-        <dl className="mt-4 grid gap-4 border-t border-slate-100 pt-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+        <h2 className="mt-1 text-2xl font-bold text-[var(--text-primary)]">{project.title}</h2>
+        <p className="mt-1 text-sm text-[var(--text-muted)]">{project.industryName}</p>
+        <p className="mt-4 text-sm leading-6 text-[var(--text-secondary)]">{project.description}</p>
+        <dl className="mt-4 grid gap-4 border-t border-[var(--border-subtle)] pt-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <dt className="text-slate-500">Timeline</dt>
-            <dd className="mt-0.5 font-medium text-slate-900">{project.startDate} to {project.deadline}</dd>
+            <dt className="text-[var(--text-muted)]">Timeline</dt>
+            <dd className="mt-0.5 font-medium text-[var(--text-primary)]">{project.startDate} to {project.deadline}</dd>
           </div>
           <div>
-            <dt className="text-slate-500">Mentor</dt>
-            <dd className="mt-0.5 font-medium text-slate-900">{project.mentorName ?? 'Not assigned'}</dd>
+            <dt className="text-[var(--text-muted)]">Mentor</dt>
+            <dd className="mt-0.5 font-medium text-[var(--text-primary)]">{project.mentorName ?? 'Not assigned'}</dd>
           </div>
           <div>
-            <dt className="text-slate-500">Capacity</dt>
-            <dd className="mt-0.5 font-medium text-slate-900">{project.enrolledCount}/{project.capacity}</dd>
+            <dt className="text-[var(--text-muted)]">Capacity</dt>
+            <dd className="mt-0.5 font-medium text-[var(--text-primary)]">{project.enrolledCount}/{project.capacity}</dd>
           </div>
           <div>
-            <dt className="text-slate-500">Progress</dt>
-            <dd className="mt-0.5 font-medium text-slate-900">{project.progressPercent}%</dd>
+            <dt className="text-[var(--text-muted)]">Progress</dt>
+            <dd className="mt-0.5 font-medium text-[var(--text-primary)]">{project.progressPercent}%</dd>
           </div>
         </dl>
       </section>
 
       {project.status === 'ACTIVE' && (
         <form onSubmit={handleNominate} className={panel + ' space-y-4 p-6'}>
-          <h3 className="text-lg font-semibold text-slate-900">Nominate & enroll student</h3>
+          <h3 className="text-lg font-semibold text-[var(--text-primary)]">Nominate & enroll student</h3>
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="text-sm font-medium text-slate-700">
+            <label className="text-sm font-medium text-[var(--text-secondary)]">
               Student *
               {students.length > 0 ? (
                 <select
@@ -220,7 +220,7 @@ function CollegeProjectDetailView({
                 />
               )}
             </label>
-            <label className="text-sm font-medium text-slate-700">
+            <label className="text-sm font-medium text-[var(--text-secondary)]">
               Booking ID (optional)
               <input
                 type="number"
@@ -230,7 +230,7 @@ function CollegeProjectDetailView({
                 onChange={e => setBookingId(e.target.value)}
               />
             </label>
-            <label className="text-sm font-medium text-slate-700">
+            <label className="text-sm font-medium text-[var(--text-secondary)]">
               Team name (optional)
               <input
                 className={field + ' mt-1'}
@@ -238,7 +238,7 @@ function CollegeProjectDetailView({
                 onChange={e => setTeamName(e.target.value)}
               />
             </label>
-            <label className="text-sm font-medium text-slate-700">
+            <label className="text-sm font-medium text-[var(--text-secondary)]">
               Remarks (optional)
               <input
                 className={field + ' mt-1'}
@@ -255,14 +255,14 @@ function CollegeProjectDetailView({
 
       {project.participants.length > 0 && (
         <section className={panel + ' p-5'}>
-          <h3 className="text-lg font-semibold text-slate-900">
+          <h3 className="text-lg font-semibold text-[var(--text-primary)]">
             Enrolled Institution Students ({project.participants.length})
           </h3>
           <ul className="mt-3 space-y-2">
             {project.participants.map(p => (
-              <li key={p.userId} className="rounded-lg border border-slate-200 p-3 text-sm">
-                <p className="font-semibold text-slate-900">{p.name}</p>
-                <p className="text-xs text-slate-600">
+              <li key={p.userId} className="rounded-lg border border-[var(--border-subtle)] p-3 text-sm">
+                <p className="font-semibold text-[var(--text-primary)]">{p.name}</p>
+                <p className="text-xs text-[var(--text-muted)]">
                   {p.departmentName ?? 'Department N/A'}
                   {p.rollNumber ? ` · ${p.rollNumber}` : ''}
                   {p.teamName ? ` · Team: ${p.teamName}` : ''}
@@ -275,14 +275,14 @@ function CollegeProjectDetailView({
 
       {project.submissions.length > 0 && (
         <section className={panel + ' p-5'}>
-          <h3 className="text-lg font-semibold text-slate-900">
+          <h3 className="text-lg font-semibold text-[var(--text-primary)]">
             Scoped Student Submissions ({project.submissions.length})
           </h3>
           <div className="mt-3 space-y-3">
             {project.submissions.map(sub => (
-              <div key={sub.id} className="rounded-lg border border-slate-200 p-3 text-sm">
+              <div key={sub.id} className="rounded-lg border border-[var(--border-subtle)] p-3 text-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-semibold text-slate-900">
+                  <p className="font-semibold text-[var(--text-primary)]">
                     {sub.submittedByName} · Revision #{sub.revision}
                     {sub.milestoneTitle ? ` · ${sub.milestoneTitle}` : ''}
                   </p>
@@ -300,7 +300,7 @@ function CollegeProjectDetailView({
                     )}
                   </div>
                 </div>
-                {sub.textContent && <p className="mt-2 text-slate-700">{sub.textContent}</p>}
+                {sub.textContent && <p className="mt-2 text-[var(--text-secondary)]">{sub.textContent}</p>}
               </div>
             ))}
           </div>
@@ -451,8 +451,8 @@ export default function CollegeProjectPanel({ collegeAdmin }: { collegeAdmin: bo
           role={notice.tone === 'error' ? 'alert' : 'status'}
           className={`rounded-xl border p-4 text-sm ${
             notice.tone === 'error'
-              ? 'border-rose-200 bg-rose-50 text-rose-900'
-              : 'border-emerald-200 bg-emerald-50 text-emerald-900'
+              ? 'border-rose-500/40 bg-[var(--status-error-bg)] text-[var(--status-error-text)]'
+              : 'border-emerald-500/40 bg-[var(--status-success-bg)] text-[var(--status-success-text)]'
           }`}
         >
           {notice.text}
@@ -461,7 +461,7 @@ export default function CollegeProjectPanel({ collegeAdmin }: { collegeAdmin: bo
 
       {failed ? (
         <div className={panel + ' p-6 text-sm'}>
-          <p className="text-rose-700">Unable to load college project data.</p>
+          <p className="text-[var(--status-error-text)]">Unable to load college project data.</p>
           <button type="button" className={secondary + ' mt-3'} onClick={() => setRevision(r => r + 1)}>
             <RotateCcw size={15} /> Retry
           </button>
@@ -509,15 +509,15 @@ export default function CollegeProjectPanel({ collegeAdmin }: { collegeAdmin: bo
                   {monitoringResult.data.items.map(rec => (
                     <tr key={rec.id}>
                       <td>
-                        <p className="font-semibold text-slate-900">{rec.studentName}</p>
-                        <p className="text-xs text-slate-500">
+                        <p className="font-semibold text-[var(--text-primary)]">{rec.studentName}</p>
+                        <p className="text-xs text-[var(--text-muted)]">
                           {rec.rollNumber ?? rec.studentEmail}
                           {rec.departmentName ? ` · ${rec.departmentName}` : ''}
                         </p>
                       </td>
                       <td>
-                        <p className="font-medium text-slate-900">{rec.projectTitle}</p>
-                        <p className="text-xs text-slate-500">{rec.opportunityTitle}</p>
+                        <p className="font-medium text-[var(--text-primary)]">{rec.projectTitle}</p>
+                        <p className="text-xs text-[var(--text-muted)]">{rec.opportunityTitle}</p>
                       </td>
                       <td>{rec.industryName}</td>
                       <td>{rec.progressPercent}%</td>
@@ -564,8 +564,8 @@ export default function CollegeProjectPanel({ collegeAdmin }: { collegeAdmin: bo
                   {availableResult.data.items.map(project => (
                     <tr key={project.id}>
                       <td>
-                        <p className="font-semibold text-slate-900">{project.title}</p>
-                        <p className="text-xs text-slate-500">{exposureTypeLabel(project.exposureType)}</p>
+                        <p className="font-semibold text-[var(--text-primary)]">{project.title}</p>
+                        <p className="text-xs text-[var(--text-muted)]">{exposureTypeLabel(project.exposureType)}</p>
                       </td>
                       <td>{project.industryName}</td>
                       <td>{humanize(project.mode)}</td>
@@ -612,14 +612,14 @@ export default function CollegeProjectPanel({ collegeAdmin }: { collegeAdmin: bo
                   {requestsResult.data.items.map(req => (
                     <tr key={req.id}>
                       <td>
-                        <p className="font-semibold text-slate-900">{req.studentName}</p>
-                        <p className="text-xs text-slate-500">{req.rollNumber ?? req.studentEmail}</p>
+                        <p className="font-semibold text-[var(--text-primary)]">{req.studentName}</p>
+                        <p className="text-xs text-[var(--text-muted)]">{req.rollNumber ?? req.studentEmail}</p>
                       </td>
                       <td>
-                        <p className="font-medium text-slate-900">{req.projectTitle}</p>
-                        <p className="text-xs text-slate-500">{req.industryName}</p>
+                        <p className="font-medium text-[var(--text-primary)]">{req.projectTitle}</p>
+                        <p className="text-xs text-[var(--text-muted)]">{req.industryName}</p>
                       </td>
-                      <td className="max-w-xs text-xs text-slate-600">{req.motivation}</td>
+                      <td className="max-w-xs text-xs text-[var(--text-muted)]">{req.motivation}</td>
                       <td className="whitespace-nowrap text-xs">{dateTime(req.createdAt)}</td>
                       <td><Status value={req.status} /></td>
                       <td>
@@ -654,7 +654,7 @@ export default function CollegeProjectPanel({ collegeAdmin }: { collegeAdmin: bo
                               </button>
                               <button
                                 type="button"
-                                className="rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+                                className="rounded-lg border border-rose-500/40 px-2.5 py-1.5 text-xs font-semibold text-[var(--status-error-text)] hover:bg-[var(--status-error-bg)]"
                                 disabled={busyId === req.id}
                                 onClick={() => void handleRequestDecision(req.id, 'REJECT')}
                               >
@@ -663,7 +663,7 @@ export default function CollegeProjectPanel({ collegeAdmin }: { collegeAdmin: bo
                             </div>
                           </div>
                         ) : (
-                          <span className="text-xs text-slate-500">{req.reviewerRemarks ?? '—'}</span>
+                          <span className="text-xs text-[var(--text-muted)]">{req.reviewerRemarks ?? '—'}</span>
                         )}
                       </td>
                     </tr>

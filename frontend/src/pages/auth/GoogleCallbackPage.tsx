@@ -26,26 +26,26 @@ export default function GoogleCallbackPage() {
     if (account) return <Navigate to={`/portals/${homePortal(account.roles)}`} replace />
     return <AuthLayout title="Google sign-in">
       <p role="alert">Sign-in could not be completed. Try again or use your password.</p>
-      <p className="mt-5"><Link className="text-teal-800 underline" to="/login">Return to sign in</Link></p>
+      <p className="mt-5"><Link className="text-[var(--accent-primary)] underline" to="/login">Return to sign in</Link></p>
     </AuthLayout>
   }
 
   if (result === 'registration-pending') {
     return <AuthLayout title="Registration submitted">
       <p role="status">Google verified your email. Your account still needs approval from your college or a platform administrator before you can sign in.</p>
-      <p className="mt-5"><Link className="text-teal-800 underline" to="/login">Return to sign in</Link></p>
+      <p className="mt-5"><Link className="text-[var(--accent-primary)] underline" to="/login">Return to sign in</Link></p>
     </AuthLayout>
   }
 
   if (result === 'linked') {
     return <AuthLayout title="Google account linked">
       <p role="status">Your Google account is linked. You can use it the next time you sign in.</p>
-      <p className="mt-5"><Link className="text-teal-800 underline" to={account ? `/portals/${homePortal(account.roles)}` : '/login'}>Continue</Link></p>
+      <p className="mt-5"><Link className="text-[var(--accent-primary)] underline" to={account ? `/portals/${homePortal(account.roles)}` : '/login'}>Continue</Link></p>
     </AuthLayout>
   }
 
   return <AuthLayout title="Google sign-in">
     <p role="alert">{errors[reason] ?? 'Google sign-in could not be completed. Try again.'}</p>
-    <p className="mt-5"><Link className="text-teal-800 underline" to="/login">Return to sign in</Link></p>
+    <p className="mt-5"><Link className="text-[var(--accent-primary)] underline" to="/login">Return to sign in</Link></p>
   </AuthLayout>
 }

@@ -66,7 +66,7 @@ function PendingNotice({ message }: { message: string }) {
   return (
     <div
       role="status"
-      className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
+      className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-[var(--status-warning-bg)] p-4 text-sm text-[var(--status-warning-text)]"
     >
       <ShieldAlert size={18} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
       <p>{message}</p>
@@ -93,12 +93,12 @@ function ConfirmDialog({
     <dialog
       open
       aria-labelledby="confirm-cert-title"
-      className="fixed inset-0 z-50 m-auto w-[calc(100%-2rem)] max-w-lg rounded-xl border border-slate-200 bg-white p-6 shadow-xl backdrop:bg-slate-950/50"
+      className="fixed inset-0 z-50 m-auto w-[calc(100%-2rem)] max-w-lg rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-xl backdrop:bg-slate-950/50"
     >
-      <h2 id="confirm-cert-title" className="text-lg font-semibold text-slate-900">
+      <h2 id="confirm-cert-title" className="text-lg font-semibold text-[var(--text-primary)]">
         {title}
       </h2>
-      <p className="mt-2 text-sm text-slate-600">{description}</p>
+      <p className="mt-2 text-sm text-[var(--text-muted)]">{description}</p>
       <div className="mt-5 flex justify-end gap-2">
         <button type="button" className={secondary} disabled={busy} onClick={onClose}>
           Cancel
@@ -356,7 +356,7 @@ export default function IndustryCertificatePanel({
       </div>
 
       {!canIssue && (
-        <div role="status" className="rounded-xl border border-slate-200 bg-slate-100 p-4 text-sm text-slate-800">
+        <div role="status" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)] p-4 text-sm text-[var(--text-primary)]">
           Supervisors and mentors have read-only access to certificate status. Certificate issuance, reissue and revocation require Industry Administrator permissions.
         </div>
       )}
@@ -365,7 +365,7 @@ export default function IndustryCertificatePanel({
 
       {resource.failed ? (
         <div role="alert" className={panel + ' flex flex-wrap items-center justify-between gap-4 p-6'}>
-          <span className="text-sm text-rose-700">Unable to load industry certificate data. Please retry.</span>
+          <span className="text-sm text-[var(--status-error-text)]">Unable to load industry certificate data. Please retry.</span>
           <button type="button" className={secondary + ' inline-flex items-center gap-2'} onClick={resource.retry}>
             <RefreshCw size={15} aria-hidden="true" />
             Retry
@@ -389,20 +389,20 @@ export default function IndustryCertificatePanel({
             {resource.data?.summary.status === 'available' && (
               <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <div className={panel + ' p-4'}>
-                  <dt className="text-xs font-medium text-slate-500">Total issued</dt>
-                  <dd className="mt-1 text-2xl font-bold text-slate-900">{resource.data.summary.data.totalIssued}</dd>
+                  <dt className="text-xs font-medium text-[var(--text-muted)]">Total issued</dt>
+                  <dd className="mt-1 text-2xl font-bold text-[var(--text-primary)]">{resource.data.summary.data.totalIssued}</dd>
                 </div>
                 <div className={panel + ' p-4'}>
-                  <dt className="text-xs font-medium text-slate-500">Active valid</dt>
+                  <dt className="text-xs font-medium text-[var(--text-muted)]">Active valid</dt>
                   <dd className="mt-1 text-2xl font-bold text-emerald-700">{resource.data.summary.data.activeValid}</dd>
                 </div>
                 <div className={panel + ' p-4'}>
-                  <dt className="text-xs font-medium text-slate-500">Revoked</dt>
-                  <dd className="mt-1 text-2xl font-bold text-rose-700">{resource.data.summary.data.revokedCount}</dd>
+                  <dt className="text-xs font-medium text-[var(--text-muted)]">Revoked</dt>
+                  <dd className="mt-1 text-2xl font-bold text-[var(--status-error-text)]">{resource.data.summary.data.revokedCount}</dd>
                 </div>
                 <div className={panel + ' p-4'}>
-                  <dt className="text-xs font-medium text-slate-500">Eligible pending issuance</dt>
-                  <dd className="mt-1 text-2xl font-bold text-teal-700">{resource.data.summary.data.eligiblePendingIssuance}</dd>
+                  <dt className="text-xs font-medium text-[var(--text-muted)]">Eligible pending issuance</dt>
+                  <dd className="mt-1 text-2xl font-bold text-[var(--accent-primary)]">{resource.data.summary.data.eligiblePendingIssuance}</dd>
                 </div>
               </dl>
             )}
@@ -411,12 +411,12 @@ export default function IndustryCertificatePanel({
               <section className={panel + ' space-y-5 p-6'}>
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div>
-                    <h2 className="text-lg font-semibold text-slate-900">Industry certificate directory</h2>
-                    <p className="mt-1 text-sm text-slate-600">
+                    <h2 className="text-lg font-semibold text-[var(--text-primary)]">Industry certificate directory</h2>
+                    <p className="mt-1 text-sm text-[var(--text-muted)]">
                       Track digitally generated and uploaded certificates across your industrial exposure sessions.
                     </p>
                   </div>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-surface-secondary)] px-3 py-1 text-xs font-semibold text-[var(--text-secondary)]">
                     <Award size={14} aria-hidden="true" />
                     {issuedResult?.status === 'available'
                       ? `${issuedResult.data.totalElements} certificates`
@@ -426,7 +426,7 @@ export default function IndustryCertificatePanel({
 
                 <div className="grid gap-3 md:grid-cols-2">
                   <label className="text-sm">
-                    <span className="mb-1 block font-medium text-slate-700">Filter by opportunity ID</span>
+                    <span className="mb-1 block font-medium text-[var(--text-secondary)]">Filter by opportunity ID</span>
                     <input
                       type="text"
                       value={filters.opportunityId}
@@ -438,7 +438,7 @@ export default function IndustryCertificatePanel({
                     />
                   </label>
                   <label className="text-sm">
-                    <span className="mb-1 block font-medium text-slate-700">Filter by session ID</span>
+                    <span className="mb-1 block font-medium text-[var(--text-secondary)]">Filter by session ID</span>
                     <input
                       type="text"
                       value={filters.sessionId}
@@ -496,16 +496,16 @@ export default function IndustryCertificatePanel({
                         ? issuedResult.data.items.map(item => (
                           <tr key={item.id}>
                             <td>
-                              <p className="font-semibold text-slate-900">{item.studentName}</p>
-                              <p className="text-xs text-slate-500">{item.collegeName ?? '—'}</p>
+                              <p className="font-semibold text-[var(--text-primary)]">{item.studentName}</p>
+                              <p className="text-xs text-[var(--text-muted)]">{item.collegeName ?? '—'}</p>
                             </td>
                             <td>
-                              <p className="font-medium text-slate-900">{item.title}</p>
-                              <p className="font-mono text-xs text-slate-500">{item.serialNumber}</p>
+                              <p className="font-medium text-[var(--text-primary)]">{item.title}</p>
+                              <p className="font-mono text-xs text-[var(--text-muted)]">{item.serialNumber}</p>
                             </td>
                             <td>
-                              <p className="font-medium text-slate-900">{item.opportunityTitle}</p>
-                              <p className="text-xs text-slate-500">{exposureTypeLabel(item.exposureType)}</p>
+                              <p className="font-medium text-[var(--text-primary)]">{item.opportunityTitle}</p>
+                              <p className="text-xs text-[var(--text-muted)]">{exposureTypeLabel(item.exposureType)}</p>
                             </td>
                             <td>{certificateSourceLabel(item.source)}</td>
                             <td>{dateTime(item.issuedAt)}</td>
@@ -544,7 +544,7 @@ export default function IndustryCertificatePanel({
                     />
                   </>
                 ) : (
-                  <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-sm text-slate-600">
+                  <div className="rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface-secondary)] p-8 text-center text-sm text-[var(--text-muted)]">
                     Issued certificates will appear here once Developer 1 implements industry certificate retrieval.
                   </div>
                 )}
@@ -555,8 +555,8 @@ export default function IndustryCertificatePanel({
               <div className="grid gap-6 xl:grid-cols-5">
                 <section className={panel + ' space-y-4 p-6 xl:col-span-3'}>
                   <div>
-                    <h2 className="text-lg font-semibold text-slate-900">Eligible participants</h2>
-                    <p className="mt-1 text-sm text-slate-600">
+                    <h2 className="text-lg font-semibold text-[var(--text-primary)]">Eligible participants</h2>
+                    <p className="mt-1 text-sm text-[var(--text-muted)]">
                       Review verified attendance, project completion and assessment approvals per participant. Individual issuance prevents duplicate certificates.
                     </p>
                   </div>
@@ -577,17 +577,17 @@ export default function IndustryCertificatePanel({
                           ? eligibleResult.data.items.map(item => (
                             <tr key={item.participantId}>
                               <td>
-                                <p className="font-semibold text-slate-900">{item.studentName}</p>
-                                <p className="text-xs text-slate-500">{item.collegeName ?? '—'}</p>
+                                <p className="font-semibold text-[var(--text-primary)]">{item.studentName}</p>
+                                <p className="text-xs text-[var(--text-muted)]">{item.collegeName ?? '—'}</p>
                               </td>
                               <td>
-                                <p className="font-medium text-slate-900">{item.opportunityTitle}</p>
-                                <p className="text-xs text-slate-500">
+                                <p className="font-medium text-[var(--text-primary)]">{item.opportunityTitle}</p>
+                                <p className="text-xs text-[var(--text-muted)]">
                                   {exposureTypeLabel(item.exposureType)}
                                   {item.sessionLabel ? ` · ${item.sessionLabel}` : ''}
                                 </p>
                               </td>
-                              <td className="space-y-0.5 text-xs text-slate-700">
+                              <td className="space-y-0.5 text-xs text-[var(--text-secondary)]">
                                 <p>
                                   Attendance:{' '}
                                   {item.attendanceVerified && item.attendanceFinalized
@@ -615,7 +615,7 @@ export default function IndustryCertificatePanel({
                                   }
                                 />
                                 {item.ineligibleReason && (
-                                  <p className="mt-1 text-xs text-slate-500">{item.ineligibleReason}</p>
+                                  <p className="mt-1 text-xs text-[var(--text-muted)]">{item.ineligibleReason}</p>
                                 )}
                               </td>
                               <td>
@@ -652,7 +652,7 @@ export default function IndustryCertificatePanel({
                       />
                     </>
                   ) : (
-                    <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-sm text-slate-600">
+                    <div className="rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface-secondary)] p-6 text-sm text-[var(--text-muted)]">
                       Eligible participant completion statuses will load from the backend once booking, attendance, assessment and certificate APIs are connected.
                     </div>
                   )}
@@ -660,18 +660,18 @@ export default function IndustryCertificatePanel({
 
                 <section className={panel + ' space-y-4 p-6 xl:col-span-2'}>
                   <div>
-                    <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900">
-                      <CheckCircle2 size={18} className="text-teal-700" aria-hidden="true" />
+                    <h2 className="flex items-center gap-2 text-lg font-semibold text-[var(--text-primary)]">
+                      <CheckCircle2 size={18} className="text-[var(--accent-primary)]" aria-hidden="true" />
                       Issue individual certificate
                     </h2>
-                    <p className="mt-1 text-xs text-slate-600">
+                    <p className="mt-1 text-xs text-[var(--text-muted)]">
                       Bulk issuance is intentionally disabled because individual recipient eligibility and unique serial generation require explicit backend support.
                     </p>
                   </div>
 
                   <form noValidate onSubmit={handleIssueSubmit} className="space-y-4">
                     <label className="block text-sm">
-                      <span className="mb-1 block font-medium text-slate-800">Opportunity ID *</span>
+                      <span className="mb-1 block font-medium text-[var(--text-primary)]">Opportunity ID *</span>
                       <input
                         type="text"
                         value={formValues.opportunityId}
@@ -681,12 +681,12 @@ export default function IndustryCertificatePanel({
                         className={field}
                       />
                       {(touched.opportunityId || showErrors) && formErrors.opportunityId && (
-                        <span className="mt-1 block text-xs text-rose-700">{formErrors.opportunityId}</span>
+                        <span className="mt-1 block text-xs text-[var(--status-error-text)]">{formErrors.opportunityId}</span>
                       )}
                     </label>
 
                     <label className="block text-sm">
-                      <span className="mb-1 block font-medium text-slate-800">Scheduled session ID *</span>
+                      <span className="mb-1 block font-medium text-[var(--text-primary)]">Scheduled session ID *</span>
                       <input
                         type="text"
                         value={formValues.sessionId}
@@ -696,12 +696,12 @@ export default function IndustryCertificatePanel({
                         className={field}
                       />
                       {(touched.sessionId || showErrors) && formErrors.sessionId && (
-                        <span className="mt-1 block text-xs text-rose-700">{formErrors.sessionId}</span>
+                        <span className="mt-1 block text-xs text-[var(--status-error-text)]">{formErrors.sessionId}</span>
                       )}
                     </label>
 
                     <label className="block text-sm">
-                      <span className="mb-1 block font-medium text-slate-800">Eligible participant ID *</span>
+                      <span className="mb-1 block font-medium text-[var(--text-primary)]">Eligible participant ID *</span>
                       <input
                         type="text"
                         value={formValues.participantId}
@@ -711,12 +711,12 @@ export default function IndustryCertificatePanel({
                         className={field}
                       />
                       {(touched.participantId || showErrors) && formErrors.participantId && (
-                        <span className="mt-1 block text-xs text-rose-700">{formErrors.participantId}</span>
+                        <span className="mt-1 block text-xs text-[var(--status-error-text)]">{formErrors.participantId}</span>
                       )}
                     </label>
 
                     <label className="block text-sm">
-                      <span className="mb-1 block font-medium text-slate-800">Certificate source *</span>
+                      <span className="mb-1 block font-medium text-[var(--text-primary)]">Certificate source *</span>
                       <select
                         value={formValues.source}
                         onChange={event =>
@@ -736,7 +736,7 @@ export default function IndustryCertificatePanel({
                     </label>
 
                     <label className="block text-sm">
-                      <span className="mb-1 block font-medium text-slate-800">Certificate title *</span>
+                      <span className="mb-1 block font-medium text-[var(--text-primary)]">Certificate title *</span>
                       <input
                         type="text"
                         value={formValues.title}
@@ -746,12 +746,12 @@ export default function IndustryCertificatePanel({
                         className={field}
                       />
                       {(touched.title || showErrors) && formErrors.title && (
-                        <span className="mt-1 block text-xs text-rose-700">{formErrors.title}</span>
+                        <span className="mt-1 block text-xs text-[var(--status-error-text)]">{formErrors.title}</span>
                       )}
                     </label>
 
                     <label className="block text-sm">
-                      <span className="mb-1 block font-medium text-slate-800">Issuance remarks (optional)</span>
+                      <span className="mb-1 block font-medium text-[var(--text-primary)]">Issuance remarks (optional)</span>
                       <textarea
                         rows={2}
                         value={formValues.notes}

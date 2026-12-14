@@ -100,7 +100,7 @@ function PendingNotice({ message }: { message: string }) {
   return (
     <div
       role="status"
-      className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
+      className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-[var(--status-warning-bg)] p-4 text-sm text-[var(--status-warning-text)]"
     >
       <ShieldAlert size={18} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
       <p>{message}</p>
@@ -220,10 +220,10 @@ function PublishAssessmentDialog({
         event.preventDefault()
         if (!busy) onCancel()
       }}
-      className="m-auto w-[calc(100%-2rem)] max-w-md max-h-[90dvh] overflow-y-auto rounded-xl border border-slate-200 p-6 text-slate-900 shadow-2xl backdrop:bg-slate-950/50"
+      className="m-auto w-[calc(100%-2rem)] max-w-md max-h-[90dvh] overflow-y-auto rounded-xl border border-[var(--border-subtle)] p-6 text-[var(--text-primary)] shadow-2xl backdrop:bg-slate-950/50"
     >
       <h2 id="publish-assessment-title" className="text-lg font-bold">Publish assessment results</h2>
-      <p className="mt-2 text-sm text-slate-700">
+      <p className="mt-2 text-sm text-[var(--text-secondary)]">
         Publish finalized evaluation results for <span className="font-semibold">{studentName}</span>? Published results become visible to the student and immutable.
       </p>
       <form className="mt-4 space-y-4" onSubmit={handleSubmit}>
@@ -238,7 +238,7 @@ function PublishAssessmentDialog({
             placeholder="Optional audit note"
           />
         </label>
-        {error && <p role="alert" className="text-sm text-rose-800">{error}</p>}
+        {error && <p role="alert" className="text-sm text-[var(--status-error-text)]">{error}</p>}
         <div className="flex justify-end gap-2">
           <button type="button" className={secondary} disabled={busy} onClick={onCancel}>
             Cancel
@@ -468,8 +468,8 @@ function AssessmentEditorView({
         Back to assessments
       </button>
 
-      {notice && <p role="status" className="text-sm font-medium text-teal-800">{notice}</p>}
-      {actionError && <p role="alert" className="text-sm text-rose-800">{actionError}</p>}
+      {notice && <p role="status" className="text-sm font-medium text-[var(--accent-primary)]">{notice}</p>}
+      {actionError && <p role="alert" className="text-sm text-[var(--status-error-text)]">{actionError}</p>}
 
       <section className={panel + ' p-6'}>
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -479,20 +479,20 @@ function AssessmentEditorView({
               {detail && <Status value={detail.attendanceStatus} />}
               {detail && <Status value={detail.attendanceWindowStatus} />}
               {detail && (
-                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
+                <span className="rounded-full bg-[var(--bg-surface-secondary)] px-2.5 py-0.5 text-xs font-medium text-[var(--text-secondary)]">
                   Version {detail.version}
                 </span>
               )}
             </div>
             <h3 className="mt-3 text-xl font-bold">{headerName}</h3>
-            <p className="mt-1 text-sm text-slate-600">
+            <p className="mt-1 text-sm text-[var(--text-muted)]">
               {headerOpp} · Ref {headerRef}
             </p>
           </div>
 
-          <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm">
-            <p className="text-xs text-slate-500">Authoritative score</p>
-            <p className="mt-1 text-lg font-bold text-slate-900">
+          <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)] px-4 py-3 text-sm">
+            <p className="text-xs text-[var(--text-muted)]">Authoritative score</p>
+            <p className="mt-1 text-lg font-bold text-[var(--text-primary)]">
               {detail?.totalScore !== null && detail?.totalScore !== undefined
                 ? `${detail.totalScore}/${detail.maxTotalScore}`
                 : 'Draft'}
@@ -501,18 +501,18 @@ function AssessmentEditorView({
                 : ''}
             </p>
             {detail?.grade && (
-              <p className="text-xs font-semibold text-teal-800">{humanize(detail.grade)}</p>
+              <p className="text-xs font-semibold text-[var(--accent-primary)]">{humanize(detail.grade)}</p>
             )}
           </div>
         </div>
 
         {detail?.collegeReview && (
-          <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm">
-            <p className="font-semibold text-slate-900">
+          <div className="mt-4 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)] p-4 text-sm">
+            <p className="font-semibold text-[var(--text-primary)]">
               Latest college review: {humanize(detail.collegeReview.decision)}
             </p>
-            <p className="mt-1 text-slate-700">{detail.collegeReview.rationale}</p>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-[var(--text-secondary)]">{detail.collegeReview.rationale}</p>
+            <p className="mt-1 text-xs text-[var(--text-muted)]">
               {detail.collegeReview.reviewerName} · {dateTime(detail.collegeReview.reviewedAt)}
             </p>
           </div>
@@ -525,7 +525,7 @@ function AssessmentEditorView({
         )}
 
         {(canRevise || publishPermitted) && (
-          <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
+          <div className="mt-4 flex flex-wrap gap-2 border-t border-[var(--border-subtle)] pt-4">
             {canRevise && (
               <button type="button" className={button} disabled={busy} onClick={() => void handleRevise()}>
                 <RotateCcw size={15} aria-hidden="true" />
@@ -554,15 +554,15 @@ function AssessmentEditorView({
         <div className="space-y-4">
           <h4 className="text-base font-semibold">Evaluation rubric (1–5 integer scale)</h4>
           {showErrors && (draftErrors.criteria || submitErrors.criteria) && (
-            <p role="alert" className="text-xs text-rose-800">
+            <p role="alert" className="text-xs text-[var(--status-error-text)]">
               {draftErrors.criteria ?? submitErrors.criteria}
             </p>
           )}
           <div className="grid gap-4 lg:grid-cols-2">
             {ASSESSMENT_CRITERIA.map(item => (
-              <div key={item.code} className="rounded-lg border border-slate-200 p-4">
+              <div key={item.code} className="rounded-lg border border-[var(--border-subtle)] p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-sm font-semibold text-slate-900">{item.label}</span>
+                  <span className="text-sm font-semibold text-[var(--text-primary)]">{item.label}</span>
                   <select
                     aria-label={`${item.label} score`}
                     className={field + ' w-28'}
@@ -599,7 +599,7 @@ function AssessmentEditorView({
           </div>
         </div>
 
-        <div className="space-y-3 border-t border-slate-100 pt-5">
+        <div className="space-y-3 border-t border-[var(--border-subtle)] pt-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h4 className="text-base font-semibold">Skill ratings ({skills.length} / {MAX_ASSESSMENT_SKILLS})</h4>
             {isEditable && skills.length < MAX_ASSESSMENT_SKILLS && (
@@ -621,19 +621,19 @@ function AssessmentEditorView({
           </div>
 
           {showErrors && (draftErrors.skills || submitErrors.skills) && (
-            <p role="alert" className="text-xs text-rose-800">
+            <p role="alert" className="text-xs text-[var(--status-error-text)]">
               {draftErrors.skills ?? submitErrors.skills}
             </p>
           )}
 
           {skills.length === 0 ? (
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-[var(--text-muted)]">
               No skill ratings added yet. At least 1 skill rating is required before submitting for college review.
             </p>
           ) : (
             <div className="space-y-3">
               {skills.map((skill, index) => (
-                <div key={index} className="grid gap-3 rounded-lg border border-slate-200 p-3 sm:grid-cols-12">
+                <div key={index} className="grid gap-3 rounded-lg border border-[var(--border-subtle)] p-3 sm:grid-cols-12">
                   <input
                     className={field + ' sm:col-span-4'}
                     maxLength={120}
@@ -694,7 +694,7 @@ function AssessmentEditorView({
           )}
         </div>
 
-        <div className="space-y-4 border-t border-slate-100 pt-5">
+        <div className="space-y-4 border-t border-[var(--border-subtle)] pt-5">
           <label className="block text-sm font-medium">
             Mentor feedback (10–1500 characters for submission)
             <textarea
@@ -707,7 +707,7 @@ function AssessmentEditorView({
               placeholder="Summarize technical understanding, safety adherence, and participation"
             />
             {showErrors && (draftErrors.mentorFeedback || submitErrors.mentorFeedback) && (
-              <span role="alert" className="mt-1 block text-xs text-rose-800">
+              <span role="alert" className="mt-1 block text-xs text-[var(--status-error-text)]">
                 {draftErrors.mentorFeedback ?? submitErrors.mentorFeedback}
               </span>
             )}
@@ -944,8 +944,8 @@ export default function IndustryAssessmentPanel({
         <PendingNotice message="Evaluation drafts and review submissions are enabled for Supervisors and assigned Mentors. Official result publication is restricted to Industry Administrators." />
       )}
 
-      {notice && <p role="status" className="text-sm font-medium text-teal-800">{notice}</p>}
-      {mentorError && <p role="alert" className="text-sm text-rose-800">{mentorError}</p>}
+      {notice && <p role="status" className="text-sm font-medium text-[var(--accent-primary)]">{notice}</p>}
+      {mentorError && <p role="alert" className="text-sm text-[var(--status-error-text)]">{mentorError}</p>}
 
       {(assessmentsService?.status === 'unavailable' || candidatesService?.status === 'unavailable') && (
         <PendingNotice
@@ -998,37 +998,37 @@ export default function IndustryAssessmentPanel({
         </div>
 
         {selectedSessionId && sessionSummary && (
-          <div className="grid gap-3 border-t border-slate-100 pt-4 text-xs sm:grid-cols-4 lg:grid-cols-8">
-            <div className="rounded bg-slate-50 p-2.5">
-              <p className="text-slate-500">Verified</p>
+          <div className="grid gap-3 border-t border-[var(--border-subtle)] pt-4 text-xs sm:grid-cols-4 lg:grid-cols-8">
+            <div className="rounded bg-[var(--bg-surface-secondary)] p-2.5">
+              <p className="text-[var(--text-muted)]">Verified</p>
               <p className="mt-0.5 text-base font-bold">{sessionSummary.eligibleVerifiedCount}</p>
             </div>
-            <div className="rounded bg-slate-50 p-2.5">
-              <p className="text-slate-500">Drafts</p>
+            <div className="rounded bg-[var(--bg-surface-secondary)] p-2.5">
+              <p className="text-[var(--text-muted)]">Drafts</p>
               <p className="mt-0.5 text-base font-bold">{sessionSummary.draftedCount}</p>
             </div>
-            <div className="rounded bg-slate-50 p-2.5">
-              <p className="text-slate-500">Submitted</p>
+            <div className="rounded bg-[var(--bg-surface-secondary)] p-2.5">
+              <p className="text-[var(--text-muted)]">Submitted</p>
               <p className="mt-0.5 text-base font-bold">{sessionSummary.submittedCount}</p>
             </div>
-            <div className="rounded bg-slate-50 p-2.5">
-              <p className="text-slate-500">Approved</p>
+            <div className="rounded bg-[var(--bg-surface-secondary)] p-2.5">
+              <p className="text-[var(--text-muted)]">Approved</p>
               <p className="mt-0.5 text-base font-bold">{sessionSummary.approvedCount}</p>
             </div>
-            <div className="rounded bg-slate-50 p-2.5">
-              <p className="text-slate-500">Returned</p>
+            <div className="rounded bg-[var(--bg-surface-secondary)] p-2.5">
+              <p className="text-[var(--text-muted)]">Returned</p>
               <p className="mt-0.5 text-base font-bold">{sessionSummary.returnedCount}</p>
             </div>
-            <div className="rounded bg-slate-50 p-2.5">
-              <p className="text-slate-500">Rejected</p>
+            <div className="rounded bg-[var(--bg-surface-secondary)] p-2.5">
+              <p className="text-[var(--text-muted)]">Rejected</p>
               <p className="mt-0.5 text-base font-bold">{sessionSummary.rejectedCount}</p>
             </div>
-            <div className="rounded bg-slate-50 p-2.5">
-              <p className="text-slate-500">Published</p>
+            <div className="rounded bg-[var(--bg-surface-secondary)] p-2.5">
+              <p className="text-[var(--text-muted)]">Published</p>
               <p className="mt-0.5 text-base font-bold">{sessionSummary.publishedCount}</p>
             </div>
-            <div className="rounded bg-slate-50 p-2.5">
-              <p className="text-slate-500">Avg score</p>
+            <div className="rounded bg-[var(--bg-surface-secondary)] p-2.5">
+              <p className="text-[var(--text-muted)]">Avg score</p>
               <p className="mt-0.5 text-base font-bold">
                 {sessionSummary.averagePublishedScore !== null ? sessionSummary.averagePublishedScore.toFixed(2) : '—'}
               </p>
@@ -1037,10 +1037,10 @@ export default function IndustryAssessmentPanel({
         )}
 
         {selectedSessionId && canManageAssessments && (
-          <div className="space-y-3 border-t border-slate-100 pt-4">
+          <div className="space-y-3 border-t border-[var(--border-subtle)] pt-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                <Users size={15} className="text-teal-800" aria-hidden="true" />
+              <h3 className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
+                <Users size={15} className="text-[var(--accent-primary)]" aria-hidden="true" />
                 Session mentor assignments ({sessionMentors.length})
               </h3>
               <form className="flex flex-wrap items-center gap-2" onSubmit={event => void handleAssignMentor(event)}>
@@ -1082,12 +1082,12 @@ export default function IndustryAssessmentPanel({
                 {sessionMentors.map(mentor => (
                   <span
                     key={mentor.id}
-                    className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-800"
+                    className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)] px-3 py-1 text-xs font-medium text-[var(--text-primary)]"
                   >
                     {mentor.mentorName}
                     <button
                       type="button"
-                      className="text-rose-700 hover:text-rose-900"
+                      className="text-[var(--status-error-text)] hover:text-[var(--status-error-text)]"
                       aria-label={`Unassign ${mentor.mentorName}`}
                       disabled={mentorBusy}
                       onClick={() => void handleRemoveMentor(mentor.mentorUserId, mentor.mentorName)}
@@ -1102,7 +1102,7 @@ export default function IndustryAssessmentPanel({
         )}
       </section>
 
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-4" role="tablist" aria-label="Industry assessment views">
+      <div className="flex flex-wrap gap-2 border-b border-[var(--border-subtle)] pb-4" role="tablist" aria-label="Industry assessment views">
         <button
           type="button"
           role="tab"
@@ -1176,16 +1176,16 @@ export default function IndustryAssessmentPanel({
               }
             >
               {!!assessmentItems.length && assessmentItems.map(item => (
-                <tr key={item.id} className="hover:bg-slate-50">
+                <tr key={item.id} className="hover:bg-[var(--bg-surface-secondary)]">
                   <td className="min-w-44">
-                    <p className="font-semibold text-slate-900">{item.studentName}</p>
-                    <p className="text-xs text-slate-500">
+                    <p className="font-semibold text-[var(--text-primary)]">{item.studentName}</p>
+                    <p className="text-xs text-[var(--text-muted)]">
                       {item.collegeName ?? 'College'} · {item.rollNumber ?? item.studentEmail}
                     </p>
                   </td>
                   <td>
                     <p className="font-medium">{item.opportunityTitle}</p>
-                    <p className="font-mono text-xs text-slate-500">{item.bookingReference}</p>
+                    <p className="font-mono text-xs text-[var(--text-muted)]">{item.bookingReference}</p>
                   </td>
                   <td>{exposureTypeLabel(item.exposureType)}</td>
                   <td>v{item.version}</td>
@@ -1193,7 +1193,7 @@ export default function IndustryAssessmentPanel({
                     <p className="font-semibold tabular-nums">
                       {item.totalScore !== null ? `${item.totalScore}/${item.maxTotalScore}` : 'Draft'}
                     </p>
-                    {item.grade && <p className="text-xs text-slate-600">{humanize(item.grade)}</p>}
+                    {item.grade && <p className="text-xs text-[var(--text-muted)]">{humanize(item.grade)}</p>}
                   </td>
                   <td><Status value={item.status} /></td>
                   <td>
@@ -1233,28 +1233,28 @@ export default function IndustryAssessmentPanel({
               }
             >
               {!!candidateItems.length && candidateItems.map(candidate => (
-                <tr key={candidate.bookingParticipantId} className="hover:bg-slate-50">
+                <tr key={candidate.bookingParticipantId} className="hover:bg-[var(--bg-surface-secondary)]">
                   <td className="min-w-44">
-                    <p className="font-semibold text-slate-900">{candidate.studentName}</p>
-                    <p className="text-xs text-slate-500">
+                    <p className="font-semibold text-[var(--text-primary)]">{candidate.studentName}</p>
+                    <p className="text-xs text-[var(--text-muted)]">
                       {candidate.collegeName ?? 'College'} · {candidate.rollNumber ?? candidate.studentEmail}
                     </p>
                   </td>
                   <td>
                     <p className="font-medium">{candidate.opportunityTitle}</p>
-                    <p className="font-mono text-xs text-slate-500">{candidate.bookingReference}</p>
+                    <p className="font-mono text-xs text-[var(--text-muted)]">{candidate.bookingReference}</p>
                   </td>
                   <td>
                     <Status value={candidate.attendanceStatus} />
-                    <p className="mt-1 text-xs text-slate-500">
+                    <p className="mt-1 text-xs text-[var(--text-muted)]">
                       Window: {humanize(candidate.attendanceWindowStatus)}
                     </p>
                   </td>
                   <td>
                     {candidate.eligibleForDraft ? (
-                      <span className="text-xs font-semibold text-emerald-800">Eligible</span>
+                      <span className="text-xs font-semibold text-[var(--status-success-text)]">Eligible</span>
                     ) : (
-                      <span className="text-xs text-rose-800">
+                      <span className="text-xs text-[var(--status-error-text)]">
                         {candidate.ineligibilityReason ?? 'Requires VERIFIED attendance'}
                       </span>
                     )}
@@ -1264,7 +1264,7 @@ export default function IndustryAssessmentPanel({
                       <div>
                         <Status value={candidate.currentAssessmentStatus} />
                         {candidate.currentAssessmentVersion && (
-                          <p className="mt-1 text-xs text-slate-500">v{candidate.currentAssessmentVersion}</p>
+                          <p className="mt-1 text-xs text-[var(--text-muted)]">v{candidate.currentAssessmentVersion}</p>
                         )}
                       </div>
                     ) : 'None'}

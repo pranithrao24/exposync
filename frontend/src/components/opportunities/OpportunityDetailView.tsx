@@ -105,7 +105,7 @@ export default function OpportunityDetailView({
       {result?.status === 'unavailable' && (
         <div
           role="status"
-          className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
+          className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-[var(--status-warning-bg)] p-4 text-sm text-[var(--status-warning-text)]"
         >
           <ShieldAlert size={18} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
           <p>{result.reason}</p>
@@ -116,35 +116,35 @@ export default function OpportunityDetailView({
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 max-w-3xl">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-block rounded-full bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-900">
+              <span className="inline-block rounded-full bg-[#B68B35]/15 px-2.5 py-1 text-xs font-semibold text-[var(--accent-primary)]">
                 {exposureTypeLabel(item.exposureType)}
               </span>
               <Status value={item.status} />
             </div>
-            <h2 className="mt-3 text-2xl font-bold text-slate-900">{item.title}</h2>
-            <p className="mt-1 flex items-center gap-1.5 text-sm font-medium text-slate-700">
-              <Building2 size={16} className="text-slate-500" aria-hidden="true" />
+            <h2 className="mt-3 text-2xl font-bold text-[var(--text-primary)]">{item.title}</h2>
+            <p className="mt-1 flex items-center gap-1.5 text-sm font-medium text-[var(--text-secondary)]">
+              <Building2 size={16} className="text-[var(--text-muted)]" aria-hidden="true" />
               <span>{item.industryName?.trim() || `Industry #${item.industryId}`}</span>
             </p>
           </div>
 
-          <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm">
-            <p className="text-xs font-medium text-slate-500">Program fee</p>
-            <p className="mt-1 text-lg font-bold text-slate-900">
+          <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)] px-4 py-3 text-sm">
+            <p className="text-xs font-medium text-[var(--text-muted)]">Program fee</p>
+            <p className="mt-1 text-lg font-bold text-[var(--text-primary)]">
               {item.pricingType === 'FREE' ? 'Free' : `${item.currency} ${item.basePrice}`}
             </p>
           </div>
         </div>
 
-        <p className="mt-4 text-sm leading-relaxed text-slate-700">{item.description}</p>
+        <p className="mt-4 text-sm leading-relaxed text-[var(--text-secondary)]">{item.description}</p>
 
-        <dl className="mt-5 grid gap-4 border-t border-slate-100 pt-4 text-sm sm:grid-cols-3">
+        <dl className="mt-5 grid gap-4 border-t border-[var(--border-subtle)] pt-4 text-sm sm:grid-cols-3">
           <div>
-            <dt className="text-slate-500">Delivery mode</dt>
+            <dt className="text-[var(--text-muted)]">Delivery mode</dt>
             <dd className="mt-1 font-medium">{humanize(item.deliveryMode)}</dd>
           </div>
           <div>
-            <dt className="flex items-center gap-1 text-slate-500">
+            <dt className="flex items-center gap-1 text-[var(--text-muted)]">
               <MapPin size={14} aria-hidden="true" /> Location
             </dt>
             <dd className="mt-1 font-medium">
@@ -152,14 +152,14 @@ export default function OpportunityDetailView({
             </dd>
           </div>
           <div>
-            <dt className="text-slate-500">Scheduled sessions</dt>
+            <dt className="text-[var(--text-muted)]">Scheduled sessions</dt>
             <dd className="mt-1 font-medium">
               {(item.availableSessionsCount ?? item.sessionCount).toLocaleString()}
             </dd>
           </div>
         </dl>
 
-        <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-slate-100 pt-4">
+        <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-[var(--border-subtle)] pt-4">
           <button
             type="button"
             className={button}
@@ -169,7 +169,7 @@ export default function OpportunityDetailView({
             <CalendarCheck size={16} aria-hidden="true" />
             {audience === 'student' ? 'Request participation' : 'Create college booking'}
           </button>
-          <span className="text-xs text-slate-600">
+          <span className="text-xs text-[var(--text-muted)]">
             {audience === 'student'
               ? 'Opens the participation request form (submission awaits the Participation Request API).'
               : collegeBookingReady
@@ -177,26 +177,26 @@ export default function OpportunityDetailView({
                 : 'College bookings are disabled until the College Booking API is available.'}
           </span>
         </div>
-        {actionMessage && <p role="status" className="mt-3 text-sm text-amber-900">{actionMessage}</p>}
+        {actionMessage && <p role="status" className="mt-3 text-sm text-[var(--status-warning-text)]">{actionMessage}</p>}
       </section>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <section className={panel + ' p-6'}>
           <h3 className="flex items-center gap-2 text-lg font-semibold">
-            <Users size={18} className="text-teal-800" aria-hidden="true" />
+            <Users size={18} className="text-[var(--accent-primary)]" aria-hidden="true" />
             Eligibility requirements
           </h3>
-          <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-slate-700">
+          <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-[var(--text-secondary)]">
             {item.eligibilityCriteria?.trim() || 'No specific department or prerequisite restrictions listed.'}
           </p>
         </section>
 
         <section className={panel + ' p-6'}>
           <h3 className="flex items-center gap-2 text-lg font-semibold">
-            <ShieldCheck size={18} className="text-teal-800" aria-hidden="true" />
+            <ShieldCheck size={18} className="text-[var(--accent-primary)]" aria-hidden="true" />
             Safety instructions
           </h3>
-          <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-slate-700">
+          <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-[var(--text-secondary)]">
             {item.safetyNotes?.trim() || 'Follow standard host industry workplace safety instructions and PPE rules.'}
           </p>
         </section>
@@ -261,11 +261,11 @@ export default function OpportunityDetailView({
                 <Star size={18} className="text-amber-600" aria-hidden="true" />
                 Verified participant reviews
               </h3>
-              <p className="text-xs text-slate-600">
+              <p className="text-xs text-[var(--text-muted)]">
                 Feedback from verified participants who completed this exposure.
               </p>
             </div>
-            <div className="flex flex-wrap gap-4 text-xs text-slate-700">
+            <div className="flex flex-wrap gap-4 text-xs text-[var(--text-secondary)]">
               <span>
                 Opportunity rating:{' '}
                 <strong>
@@ -292,17 +292,17 @@ export default function OpportunityDetailView({
           {reviewsState.reviews.data.page.items.length > 0 ? (
             <ul className="space-y-3">
               {reviewsState.reviews.data.page.items.map(review => (
-                <li key={review.id} className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm">
+                <li key={review.id} className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)] p-4 text-sm">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-semibold text-slate-900">
+                    <span className="font-semibold text-[var(--text-primary)]">
                       {review.reviewerDisplayName} · {review.rating}/5
                     </span>
-                    <span className="text-xs text-slate-500">{dateTime(review.createdAt)}</span>
+                    <span className="text-xs text-[var(--text-muted)]">{dateTime(review.createdAt)}</span>
                   </div>
-                  <p className="mt-1 whitespace-pre-line text-slate-700">{review.comment}</p>
+                  <p className="mt-1 whitespace-pre-line text-[var(--text-secondary)]">{review.comment}</p>
                   {review.industryResponse && (
-                    <div className="mt-2 rounded border border-slate-200 bg-white p-2.5 text-xs text-slate-700">
-                      <span className="font-semibold text-slate-900">Industry response: </span>
+                    <div className="mt-2 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5 text-xs text-[var(--text-secondary)]">
+                      <span className="font-semibold text-[var(--text-primary)]">Industry response: </span>
                       {review.industryResponse}
                     </div>
                   )}
@@ -310,7 +310,7 @@ export default function OpportunityDetailView({
               ))}
             </ul>
           ) : (
-            <p className="text-sm text-slate-600">No published reviews for this opportunity yet.</p>
+            <p className="text-sm text-[var(--text-muted)]">No published reviews for this opportunity yet.</p>
           )}
         </section>
       )}

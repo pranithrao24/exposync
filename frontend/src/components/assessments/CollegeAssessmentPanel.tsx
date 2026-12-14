@@ -58,7 +58,7 @@ function PendingNotice({ message }: { message: string }) {
   return (
     <div
       role="status"
-      className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
+      className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-[var(--status-warning-bg)] p-4 text-sm text-[var(--status-warning-text)]"
     >
       <ShieldAlert size={18} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
       <p>{message}</p>
@@ -154,7 +154,7 @@ function CollegeReviewModal({
         event.preventDefault()
         if (!busy) onCancel()
       }}
-      className="m-auto w-[calc(100%-2rem)] max-w-lg max-h-[90dvh] overflow-y-auto rounded-xl border border-slate-200 p-6 text-slate-900 shadow-2xl backdrop:bg-slate-950/50"
+      className="m-auto w-[calc(100%-2rem)] max-w-lg max-h-[90dvh] overflow-y-auto rounded-xl border border-[var(--border-subtle)] p-6 text-[var(--text-primary)] shadow-2xl backdrop:bg-slate-950/50"
     >
       <h2 id="college-review-dialog-title" className="text-lg font-bold">
         {decision === 'APPROVED'
@@ -163,7 +163,7 @@ function CollegeReviewModal({
             ? 'Return assessment for revision'
             : 'Reject assessment'}
       </h2>
-      <p className="mt-1 text-sm text-slate-600">
+      <p className="mt-1 text-sm text-[var(--text-muted)]">
         {studentName} · Decision: <span className="font-semibold">{humanize(decision)}</span>
       </p>
 
@@ -181,11 +181,11 @@ function CollegeReviewModal({
             placeholder="Record institutional verification basis or required revisions"
           />
           {touched && errors.rationale && (
-            <span role="alert" className="mt-1 block text-xs text-rose-800">{errors.rationale}</span>
+            <span role="alert" className="mt-1 block text-xs text-[var(--status-error-text)]">{errors.rationale}</span>
           )}
         </label>
 
-        {error && <p role="alert" className="text-sm text-rose-800">{error}</p>}
+        {error && <p role="alert" className="text-sm text-[var(--status-error-text)]">{error}</p>}
 
         <div className="flex justify-end gap-2">
           <button type="button" className={secondary} disabled={busy} onClick={onCancel}>
@@ -295,57 +295,57 @@ export default function CollegeAssessmentPanel({
         </button>
 
         {detailWarning && <PendingNotice message={detailWarning} />}
-        {notice && <p role="status" className="text-sm font-medium text-teal-800">{notice}</p>}
+        {notice && <p role="status" className="text-sm font-medium text-[var(--accent-primary)]">{notice}</p>}
 
         <section className={panel + ' p-6'}>
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-block rounded-full bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-900">
+                <span className="inline-block rounded-full bg-[#B68B35]/15 px-2.5 py-1 text-xs font-semibold text-[var(--accent-primary)]">
                   {exposureTypeLabel(selected.exposureType)}
                 </span>
                 <Status value={selected.status} />
-                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
+                <span className="rounded-full bg-[var(--bg-surface-secondary)] px-2.5 py-0.5 text-xs font-medium text-[var(--text-secondary)]">
                   Version {selected.version}
                 </span>
               </div>
               <h3 className="mt-3 text-xl font-bold">{selected.studentName}</h3>
-              <p className="mt-1 text-sm text-slate-600">
+              <p className="mt-1 text-sm text-[var(--text-muted)]">
                 {selected.departmentName ?? 'Unassigned department'}
                 {selected.rollNumber ? ` · Roll ${selected.rollNumber}` : ''}
                 {` · Ref ${selected.bookingReference}`}
               </p>
             </div>
 
-            <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm">
-              <p className="text-xs text-slate-500">Industry score & grade</p>
-              <p className="mt-1 text-lg font-bold text-slate-900">
+            <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)] px-4 py-3 text-sm">
+              <p className="text-xs text-[var(--text-muted)]">Industry score & grade</p>
+              <p className="mt-1 text-lg font-bold text-[var(--text-primary)]">
                 {selected.totalScore !== null
                   ? `${selected.totalScore}/${selected.maxTotalScore}`
                   : '—'}
                 {selected.overallPercentage !== null ? ` (${selected.overallPercentage.toFixed(1)}%)` : ''}
               </p>
               {selected.grade && (
-                <p className="text-xs font-semibold text-teal-800">{humanize(selected.grade)}</p>
+                <p className="text-xs font-semibold text-[var(--accent-primary)]">{humanize(selected.grade)}</p>
               )}
             </div>
           </div>
 
-          <dl className="mt-5 grid gap-4 border-t border-slate-100 pt-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+          <dl className="mt-5 grid gap-4 border-t border-[var(--border-subtle)] pt-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
             <div>
-              <dt className="text-slate-500">Opportunity</dt>
+              <dt className="text-[var(--text-muted)]">Opportunity</dt>
               <dd className="mt-1 font-medium">{selected.opportunityTitle}</dd>
             </div>
             <div>
-              <dt className="text-slate-500">Host industry</dt>
+              <dt className="text-[var(--text-muted)]">Host industry</dt>
               <dd className="mt-1 font-medium">{selected.industryName ?? `Industry #${selected.industryId}`}</dd>
             </div>
             <div>
-              <dt className="text-slate-500">Evaluator</dt>
+              <dt className="text-[var(--text-muted)]">Evaluator</dt>
               <dd className="mt-1 font-medium">{selected.evaluatorName}</dd>
             </div>
             <div>
-              <dt className="text-slate-500">Submitted / Finalized</dt>
+              <dt className="text-[var(--text-muted)]">Submitted / Finalized</dt>
               <dd className="mt-1 font-medium">
                 {selected.finalizedAt
                   ? `Published ${dateTime(selected.finalizedAt)}`
@@ -357,35 +357,35 @@ export default function CollegeAssessmentPanel({
           </dl>
 
           {selected.mentorFeedback && (
-            <div className="mt-4 border-t border-slate-100 pt-4 text-sm">
-              <h4 className="font-semibold text-slate-800">Mentor feedback</h4>
-              <p className="mt-1 whitespace-pre-line text-slate-700">{selected.mentorFeedback}</p>
+            <div className="mt-4 border-t border-[var(--border-subtle)] pt-4 text-sm">
+              <h4 className="font-semibold text-[var(--text-primary)]">Mentor feedback</h4>
+              <p className="mt-1 whitespace-pre-line text-[var(--text-secondary)]">{selected.mentorFeedback}</p>
             </div>
           )}
 
           {selected.improvementRecommendations && (
-            <div className="mt-4 border-t border-slate-100 pt-4 text-sm">
-              <h4 className="font-semibold text-slate-800">Improvement recommendations</h4>
-              <p className="mt-1 whitespace-pre-line text-slate-700">{selected.improvementRecommendations}</p>
+            <div className="mt-4 border-t border-[var(--border-subtle)] pt-4 text-sm">
+              <h4 className="font-semibold text-[var(--text-primary)]">Improvement recommendations</h4>
+              <p className="mt-1 whitespace-pre-line text-[var(--text-secondary)]">{selected.improvementRecommendations}</p>
             </div>
           )}
 
           {selected.collegeReview && (
-            <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm">
+            <div className="mt-4 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)] p-4 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="font-semibold text-slate-900">
+                <p className="font-semibold text-[var(--text-primary)]">
                   College review decision: {humanize(selected.collegeReview.decision)}
                 </p>
-                <span className="text-xs text-slate-500">
+                <span className="text-xs text-[var(--text-muted)]">
                   {selected.collegeReview.reviewerName} · {dateTime(selected.collegeReview.reviewedAt)}
                 </span>
               </div>
-              <p className="mt-1 text-slate-700">{selected.collegeReview.rationale}</p>
+              <p className="mt-1 text-[var(--text-secondary)]">{selected.collegeReview.rationale}</p>
             </div>
           )}
 
           {canReview && (
-            <div className="mt-5 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
+            <div className="mt-5 flex flex-wrap gap-2 border-t border-[var(--border-subtle)] pt-4">
               {ASSESSMENT_REVIEW_DECISIONS.map(decision => (
                 <button
                   key={decision}
@@ -430,7 +430,7 @@ export default function CollegeAssessmentPanel({
               <tr key={skill.id}>
                 <td>
                   <p className="font-medium">{skill.skillName}</p>
-                  <p className="font-mono text-xs text-slate-500">{skill.skillCode}</p>
+                  <p className="font-mono text-xs text-[var(--text-muted)]">{skill.skillCode}</p>
                 </td>
                 <td>{skill.category ?? 'General'}</td>
                 <td className="font-semibold tabular-nums">{skill.rating} / 5</td>
@@ -456,8 +456,8 @@ export default function CollegeAssessmentPanel({
 
   return (
     <div className="space-y-6">
-      <section className={panel + ' p-4 text-sm text-slate-700'}>
-        <p className="font-semibold text-slate-900">College assessment review & monitoring</p>
+      <section className={panel + ' p-4 text-sm text-[var(--text-secondary)]'}>
+        <p className="font-semibold text-[var(--text-primary)]">College assessment review & monitoring</p>
         <p className="mt-1">
           {collegeAdmin
             ? 'Review submitted industry evaluations across all college departments, approve verified scoring, or return evaluations for revision.'
@@ -469,7 +469,7 @@ export default function CollegeAssessmentPanel({
       {selectedBookingContext && (
         <section className={panel + ' flex flex-wrap items-center justify-between gap-3 p-4 text-sm'}>
           <div>
-            <span className="font-semibold text-slate-900">
+            <span className="font-semibold text-[var(--text-primary)]">
               Booking assessment scope: {selectedBookingContext.bookingReference}
             </span>{' '}
             · {selectedBookingContext.opportunityTitle}
@@ -502,8 +502,8 @@ export default function CollegeAssessmentPanel({
             { label: 'Published', value: summary.publishedCount },
           ].map(card => (
             <div key={card.label} className={panel + ' p-4'}>
-              <p className="text-xs font-medium text-slate-600">{card.label}</p>
-              <p className="mt-1 text-2xl font-bold tabular-nums text-slate-900">{card.value.toLocaleString()}</p>
+              <p className="text-xs font-medium text-[var(--text-muted)]">{card.label}</p>
+              <p className="mt-1 text-2xl font-bold tabular-nums text-[var(--text-primary)]">{card.value.toLocaleString()}</p>
             </div>
           ))}
         </section>
@@ -512,8 +512,8 @@ export default function CollegeAssessmentPanel({
       {sessionSummary && (
         <section className={panel + ' flex flex-wrap items-center justify-between gap-3 p-4 text-sm'}>
           <div>
-            <p className="font-semibold text-slate-900">Session #{sessionSummary.sessionId} summary</p>
-            <p className="mt-0.5 text-xs text-slate-600">
+            <p className="font-semibold text-[var(--text-primary)]">Session #{sessionSummary.sessionId} summary</p>
+            <p className="mt-0.5 text-xs text-[var(--text-muted)]">
               {sessionSummary.eligibleVerifiedCount} verified participants · {sessionSummary.publishedCount} published
               {sessionSummary.averagePublishedScore !== null
                 ? ` · Avg published score ${sessionSummary.averagePublishedScore.toFixed(2)} / 5`
@@ -598,22 +598,22 @@ export default function CollegeAssessmentPanel({
           }
         >
           {!!records.length && records.map(item => (
-            <tr key={item.id} className="hover:bg-slate-50">
+            <tr key={item.id} className="hover:bg-[var(--bg-surface-secondary)]">
               <td className="min-w-40">
-                <p className="font-semibold text-slate-900">{item.studentName}</p>
-                <p className="text-xs text-slate-500">{item.rollNumber ?? item.studentEmail}</p>
+                <p className="font-semibold text-[var(--text-primary)]">{item.studentName}</p>
+                <p className="text-xs text-[var(--text-muted)]">{item.rollNumber ?? item.studentEmail}</p>
               </td>
               <td>{item.departmentName ?? 'Unassigned'}</td>
               <td className="min-w-44">
                 <p className="font-medium">{item.opportunityTitle}</p>
-                <p className="text-xs text-slate-500">{item.industryName ?? `Industry #${item.industryId}`}</p>
+                <p className="text-xs text-[var(--text-muted)]">{item.industryName ?? `Industry #${item.industryId}`}</p>
               </td>
               <td>{exposureTypeLabel(item.exposureType)}</td>
               <td>
                 <p className="font-semibold tabular-nums">
                   {item.totalScore !== null ? `${item.totalScore}/${item.maxTotalScore}` : '—'}
                 </p>
-                {item.grade && <p className="text-xs text-slate-600">{humanize(item.grade)}</p>}
+                {item.grade && <p className="text-xs text-[var(--text-muted)]">{humanize(item.grade)}</p>}
               </td>
               <td><Status value={item.status} /></td>
               <td>

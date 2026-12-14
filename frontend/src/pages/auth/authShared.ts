@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { api } from '../../services/api'
 
-export const field = 'mt-1 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-[var(--text-primary)] expo-focus-transition'
-export const action = 'rounded-lg bg-[var(--btn-primary-bg)] px-4 py-2 font-semibold text-[var(--btn-primary-text)] hover:bg-[var(--btn-primary-hover)] disabled:opacity-50 expo-focus-transition'
+export const field = 'mt-1 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-[var(--text-primary)] focus:border-[var(--border-gold)] expo-focus-transition'
+export const action = 'expo-btn-gold rounded-lg px-4 py-2 font-semibold'
 export const documentTypes = '.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png'
 
 export type GoogleStatus = { enabled: boolean; browserOrigin: string }

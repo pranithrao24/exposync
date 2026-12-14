@@ -48,7 +48,7 @@ function PendingNotice({ message }: { message: string }) {
   return (
     <div
       role="status"
-      className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
+      className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-[var(--status-warning-bg)] p-4 text-sm text-[var(--status-warning-text)]"
     >
       <ShieldAlert size={18} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
       <p>{message}</p>
@@ -173,8 +173,8 @@ export default function IndustryBookingPanel({
 
         <section className={panel + ' flex flex-wrap items-center justify-between gap-4 p-5'}>
           <div className="text-sm">
-            <p className="font-semibold text-slate-900">Session capacity & status</p>
-            <p className="mt-1 text-slate-600">
+            <p className="font-semibold text-[var(--text-primary)]">Session capacity & status</p>
+            <p className="mt-1 text-[var(--text-muted)]">
               {selectedBooking.sessionCapacity !== null && selectedBooking.sessionBookedCount !== null
                 ? `${selectedBooking.sessionBookedCount}/${selectedBooking.sessionCapacity} seats booked`
                 : `${selectedBooking.participantCount} participants in this booking`}
@@ -277,7 +277,7 @@ export default function IndustryBookingPanel({
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-4" role="tablist" aria-label="Industry booking sections">
+      <div className="flex flex-wrap gap-2 border-b border-[var(--border-subtle)] pb-4" role="tablist" aria-label="Industry booking sections">
         <button
           type="button"
           role="tab"
@@ -314,7 +314,7 @@ export default function IndustryBookingPanel({
         </RouteLoadGuard>
       ) : (
         <>
-          {notice && <p role="status" className="text-sm font-medium text-teal-800">{notice}</p>}
+          {notice && <p role="status" className="text-sm font-medium text-[var(--accent-primary)]">{notice}</p>}
 
           {serviceResponse?.status === 'unavailable' && <PendingNotice message={serviceResponse.reason} />}
 
@@ -363,11 +363,11 @@ export default function IndustryBookingPanel({
           }
         >
           {!!bookings.length && bookings.map(item => (
-            <tr key={item.id} className="hover:bg-slate-50">
+            <tr key={item.id} className="hover:bg-[var(--bg-surface-secondary)]">
               <td className="font-mono text-xs font-semibold">{item.bookingReference}</td>
               <td className="min-w-44">
-                <p className="font-semibold text-slate-900">{item.collegeName ?? `College #${item.collegeId}`}</p>
-                <p className="text-xs text-slate-500">
+                <p className="font-semibold text-[var(--text-primary)]">{item.collegeName ?? `College #${item.collegeId}`}</p>
+                <p className="text-xs text-[var(--text-muted)]">
                   {item.participantCount} students{item.departmentName ? ` · ${item.departmentName}` : ''}
                 </p>
               </td>
@@ -376,7 +376,7 @@ export default function IndustryBookingPanel({
               <td className="whitespace-nowrap">
                 <p>{item.sessionStartAt ? dateTime(item.sessionStartAt) : item.sessionTitle ?? 'Pending'}</p>
                 {item.sessionCapacity !== null && item.sessionBookedCount !== null && (
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-[var(--text-muted)]">
                     {item.sessionBookedCount}/{item.sessionCapacity} seats
                   </p>
                 )}

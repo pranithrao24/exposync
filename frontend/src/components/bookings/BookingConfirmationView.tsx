@@ -31,36 +31,36 @@ export default function BookingConfirmationView({
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-block rounded-full bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-900">
+              <span className="inline-block rounded-full bg-[#B68B35]/15 px-2.5 py-1 text-xs font-semibold text-[var(--accent-primary)]">
                 {exposureTypeLabel(booking.exposureType)}
               </span>
               <Status value={booking.bookingStatus} />
               <Status value={booking.paymentStatus} />
             </div>
-            <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
               Booking reference: {booking.bookingReference}
             </p>
-            <h3 className="mt-1 text-2xl font-bold text-slate-900">{booking.opportunityTitle}</h3>
-            <p className="mt-1 flex items-center gap-1.5 text-sm font-medium text-slate-700">
-              <Building2 size={16} className="text-slate-500" aria-hidden="true" />
+            <h3 className="mt-1 text-2xl font-bold text-[var(--text-primary)]">{booking.opportunityTitle}</h3>
+            <p className="mt-1 flex items-center gap-1.5 text-sm font-medium text-[var(--text-secondary)]">
+              <Building2 size={16} className="text-[var(--text-muted)]" aria-hidden="true" />
               <span>{booking.industryName ?? `Industry #${booking.industryId}`}</span>
             </p>
           </div>
 
-          <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm">
-            <p className="text-xs font-medium text-slate-500">Total amount</p>
-            <p className="mt-1 text-lg font-bold text-slate-900">{totalDisplay}</p>
+          <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)] px-4 py-3 text-sm">
+            <p className="text-xs font-medium text-[var(--text-muted)]">Total amount</p>
+            <p className="mt-1 text-lg font-bold text-[var(--text-primary)]">{totalDisplay}</p>
             {booking.pricingType === 'PAID' && (
-              <p className="mt-0.5 text-xs text-slate-600">
+              <p className="mt-0.5 text-xs text-[var(--text-muted)]">
                 {booking.participantCount} × {booking.currency} {booking.perParticipantFee.toLocaleString()}
               </p>
             )}
           </div>
         </div>
 
-        <dl className="mt-5 grid gap-4 border-t border-slate-100 pt-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+        <dl className="mt-5 grid gap-4 border-t border-[var(--border-subtle)] pt-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <dt className="flex items-center gap-1 text-slate-500">
+            <dt className="flex items-center gap-1 text-[var(--text-muted)]">
               <Calendar size={14} aria-hidden="true" /> Scheduled date & time
             </dt>
             <dd className="mt-1 font-medium">
@@ -70,20 +70,20 @@ export default function BookingConfirmationView({
             </dd>
           </div>
           <div>
-            <dt className="flex items-center gap-1 text-slate-500">
+            <dt className="flex items-center gap-1 text-[var(--text-muted)]">
               <MapPin size={14} aria-hidden="true" /> Location
             </dt>
             <dd className="mt-1 font-medium">{booking.location?.trim() || 'Specified on session'}</dd>
           </div>
           <div>
-            <dt className="text-slate-500">College & department</dt>
+            <dt className="text-[var(--text-muted)]">College & department</dt>
             <dd className="mt-1 font-medium">
               {booking.collegeName ?? `College #${booking.collegeId}`}
               {booking.departmentName ? ` · ${booking.departmentName}` : ''}
             </dd>
           </div>
           <div>
-            <dt className="flex items-center gap-1 text-slate-500">
+            <dt className="flex items-center gap-1 text-[var(--text-muted)]">
               <Users size={14} aria-hidden="true" /> Participants
             </dt>
             <dd className="mt-1 font-medium">{booking.participantCount.toLocaleString()} allocated</dd>
@@ -91,18 +91,18 @@ export default function BookingConfirmationView({
         </dl>
 
         {booking.additionalRequirements && (
-          <div className="mt-4 border-t border-slate-100 pt-4 text-sm">
-            <h4 className="font-semibold text-slate-800">Additional requirements</h4>
-            <p className="mt-1 whitespace-pre-line text-slate-700">{booking.additionalRequirements}</p>
+          <div className="mt-4 border-t border-[var(--border-subtle)] pt-4 text-sm">
+            <h4 className="font-semibold text-[var(--text-primary)]">Additional requirements</h4>
+            <p className="mt-1 whitespace-pre-line text-[var(--text-secondary)]">{booking.additionalRequirements}</p>
           </div>
         )}
 
         {booking.decisionReason && (
-          <div className="mt-4 border-t border-slate-100 pt-4 text-sm">
-            <h4 className="font-semibold text-slate-800">Latest decision remarks</h4>
-            <p className="mt-1 whitespace-pre-line text-slate-700">{booking.decisionReason}</p>
+          <div className="mt-4 border-t border-[var(--border-subtle)] pt-4 text-sm">
+            <h4 className="font-semibold text-[var(--text-primary)]">Latest decision remarks</h4>
+            <p className="mt-1 whitespace-pre-line text-[var(--text-secondary)]">{booking.decisionReason}</p>
             {booking.decisionAt && (
-              <p className="mt-1 text-xs text-slate-500">Recorded: {dateTime(booking.decisionAt)}</p>
+              <p className="mt-1 text-xs text-[var(--text-muted)]">Recorded: {dateTime(booking.decisionAt)}</p>
             )}
           </div>
         )}
@@ -128,20 +128,20 @@ export default function BookingConfirmationView({
       <div className="grid gap-6 lg:grid-cols-2">
         <section className={panel + ' p-6'}>
           <h4 className="flex items-center gap-2 text-base font-semibold">
-            <Users size={17} className="text-teal-800" aria-hidden="true" />
+            <Users size={17} className="text-[var(--accent-primary)]" aria-hidden="true" />
             Eligibility requirements
           </h4>
-          <p className="mt-2 whitespace-pre-line text-sm text-slate-700">
+          <p className="mt-2 whitespace-pre-line text-sm text-[var(--text-secondary)]">
             {booking.eligibilityCriteria?.trim() || 'No specific eligibility restrictions recorded.'}
           </p>
         </section>
 
         <section className={panel + ' p-6'}>
           <h4 className="flex items-center gap-2 text-base font-semibold">
-            <ShieldCheck size={17} className="text-teal-800" aria-hidden="true" />
+            <ShieldCheck size={17} className="text-[var(--accent-primary)]" aria-hidden="true" />
             Safety instructions
           </h4>
-          <p className="mt-2 whitespace-pre-line text-sm text-slate-700">
+          <p className="mt-2 whitespace-pre-line text-sm text-[var(--text-secondary)]">
             {booking.safetyNotes?.trim() || 'Follow standard host industry workplace safety instructions and PPE rules.'}
           </p>
         </section>
@@ -164,11 +164,11 @@ export default function BookingConfirmationView({
         </Table>
       </section>
 
-      <section className={panel + ' flex flex-wrap items-center justify-between gap-4 p-5 text-sm text-slate-700'}>
+      <section className={panel + ' flex flex-wrap items-center justify-between gap-4 p-5 text-sm text-[var(--text-secondary)]'}>
         <div className="flex items-start gap-3">
-          <QrCode size={18} className="mt-0.5 shrink-0 text-slate-500" aria-hidden="true" />
+          <QrCode size={18} className="mt-0.5 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
           <div>
-            <p className="font-semibold text-slate-900">Attendance & QR verification</p>
+            <p className="font-semibold text-[var(--text-primary)]">Attendance & QR verification</p>
             <p className="mt-1">
               {booking.bookingStatus === 'COMPLETED'
                 ? 'This booking is completed. Attendance history and timestamps remain available for review.'

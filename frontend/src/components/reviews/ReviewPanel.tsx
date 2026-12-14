@@ -52,7 +52,7 @@ function PendingNotice({ message }: { message: string }) {
   return (
     <div
       role="status"
-      className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
+      className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-[var(--status-warning-bg)] p-4 text-sm text-[var(--status-warning-text)]"
     >
       <ShieldAlert size={18} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
       <p>{message}</p>
@@ -247,7 +247,7 @@ export default function ReviewPanel({
   return (
     <div className="space-y-6">
       {roleMode === 'college' && (
-        <div role="status" className="rounded-xl border border-slate-200 bg-slate-100 p-4 text-sm text-slate-800">
+        <div role="status" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)] p-4 text-sm text-[var(--text-primary)]">
           College Administrators and Faculty Coordinators monitor verified student exposure feedback in read-only mode.
         </div>
       )}
@@ -270,8 +270,8 @@ export default function ReviewPanel({
             <section className={panel + ' p-5'}>
               <div className="grid gap-4 sm:grid-cols-3">
                 <div>
-                  <p className="text-xs font-medium text-slate-500">Authoritative average rating</p>
-                  <p className="mt-1 flex items-center gap-1.5 text-2xl font-bold text-slate-900">
+                  <p className="text-xs font-medium text-[var(--text-muted)]">Authoritative average rating</p>
+                  <p className="mt-1 flex items-center gap-1.5 text-2xl font-bold text-[var(--text-primary)]">
                     <Star size={18} className="text-amber-500" aria-hidden="true" />
                     {summary?.completeAggregate && summary.averageRating !== null
                       ? `${summary.averageRating.toFixed(1)} / 5`
@@ -279,14 +279,14 @@ export default function ReviewPanel({
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs font-medium text-slate-500">Total verified reviews</p>
-                  <p className="mt-1 text-2xl font-bold text-slate-900">
+                  <p className="text-xs font-medium text-[var(--text-muted)]">Total verified reviews</p>
+                  <p className="mt-1 text-2xl font-bold text-[var(--text-primary)]">
                     {summary?.totalReviews !== null && summary?.totalReviews !== undefined
                       ? summary.totalReviews
                       : '—'}
                   </p>
                 </div>
-                <div className="flex items-center text-xs text-slate-600">
+                <div className="flex items-center text-xs text-[var(--text-muted)]">
                   {summary?.completeAggregate
                     ? 'Computed from published backend review records.'
                     : 'Aggregate ratings are withheld until complete backend review data is available.'}
@@ -299,10 +299,10 @@ export default function ReviewPanel({
             <section className={panel + ' space-y-4 p-6'}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h2 className="text-lg font-semibold text-slate-900">
+                  <h2 className="text-lg font-semibold text-[var(--text-primary)]">
                     {editingReviewId !== null ? 'Edit your feedback' : 'Submit feedback for a completed exposure'}
                   </h2>
-                  <p className="mt-1 text-sm text-slate-600">
+                  <p className="mt-1 text-sm text-[var(--text-muted)]">
                     Reviews are limited to verified participants of completed exposures (one review per booking unless backend rules allow edits).
                   </p>
                 </div>
@@ -322,7 +322,7 @@ export default function ReviewPanel({
 
               <form noValidate onSubmit={event => void handleStudentSubmit(event)} className="grid gap-4 sm:grid-cols-2">
                 <label className="block text-sm">
-                  <span className="mb-1 block font-medium text-slate-800">Completed exposure *</span>
+                  <span className="mb-1 block font-medium text-[var(--text-primary)]">Completed exposure *</span>
                   <select
                     value={formValues.bookingId}
                     onChange={event => {
@@ -355,12 +355,12 @@ export default function ReviewPanel({
                     ))}
                   </select>
                   {(touched.bookingId || showErrors) && formErrors.bookingId && (
-                    <span className="mt-1 block text-xs text-rose-700">{formErrors.bookingId}</span>
+                    <span className="mt-1 block text-xs text-[var(--status-error-text)]">{formErrors.bookingId}</span>
                   )}
                 </label>
 
                 <label className="block text-sm">
-                  <span className="mb-1 block font-medium text-slate-800">Rating (1–5) *</span>
+                  <span className="mb-1 block font-medium text-[var(--text-primary)]">Rating (1–5) *</span>
                   <select
                     value={formValues.rating}
                     onChange={event => setFormValues(current => ({ ...current, rating: event.target.value }))}
@@ -374,14 +374,14 @@ export default function ReviewPanel({
                     <option value="1">1 — Poor</option>
                   </select>
                   {(touched.rating || showErrors) && formErrors.rating && (
-                    <span className="mt-1 block text-xs text-rose-700">{formErrors.rating}</span>
+                    <span className="mt-1 block text-xs text-[var(--status-error-text)]">{formErrors.rating}</span>
                   )}
                 </label>
 
                 <label className="block text-sm sm:col-span-2">
-                  <span className="mb-1 flex items-center justify-between font-medium text-slate-800">
+                  <span className="mb-1 flex items-center justify-between font-medium text-[var(--text-primary)]">
                     <span>Written feedback *</span>
-                    <span className="text-xs font-normal text-slate-500">
+                    <span className="text-xs font-normal text-[var(--text-muted)]">
                       {formValues.comment.length} / {MAX_REVIEW_COMMENT_LENGTH}
                     </span>
                   </span>
@@ -395,7 +395,7 @@ export default function ReviewPanel({
                     className={field}
                   />
                   {(touched.comment || showErrors) && formErrors.comment && (
-                    <span className="mt-1 block text-xs text-rose-700">{formErrors.comment}</span>
+                    <span className="mt-1 block text-xs text-[var(--status-error-text)]">{formErrors.comment}</span>
                   )}
                 </label>
 
@@ -416,7 +416,7 @@ export default function ReviewPanel({
 
           <section className={panel + ' space-y-5 p-6'}>
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-lg font-semibold text-slate-900">
+              <h2 className="text-lg font-semibold text-[var(--text-primary)]">
                 {roleMode === 'student'
                   ? 'Your review history'
                   : roleMode === 'industry'
@@ -499,20 +499,20 @@ export default function ReviewPanel({
                     ? reviewPage.items.map(item => (
                       <tr key={item.id}>
                         <td>
-                          <p className="font-semibold text-slate-900">{item.opportunityTitle}</p>
-                          <p className="text-xs text-slate-500">
+                          <p className="font-semibold text-[var(--text-primary)]">{item.opportunityTitle}</p>
+                          <p className="text-xs text-[var(--text-muted)]">
                             {item.industryName} · {exposureTypeLabel(item.exposureType)}
                           </p>
                         </td>
                         <td>
-                          <p className="font-medium text-slate-900">{item.reviewerDisplayName}</p>
-                          <p className="text-xs text-slate-500">{item.departmentName ?? item.collegeName ?? '—'}</p>
+                          <p className="font-medium text-[var(--text-primary)]">{item.reviewerDisplayName}</p>
+                          <p className="text-xs text-[var(--text-muted)]">{item.departmentName ?? item.collegeName ?? '—'}</p>
                         </td>
-                        <td className="whitespace-nowrap font-semibold text-slate-900">{item.rating} / 5</td>
-                        <td className="max-w-md space-y-2 text-xs text-slate-700">
+                        <td className="whitespace-nowrap font-semibold text-[var(--text-primary)]">{item.rating} / 5</td>
+                        <td className="max-w-md space-y-2 text-xs text-[var(--text-secondary)]">
                           <p>{item.comment}</p>
                           {item.industryResponse && (
-                            <p className="rounded bg-slate-100 p-2 text-slate-800">
+                            <p className="rounded bg-[var(--bg-surface-secondary)] p-2 text-[var(--text-primary)]">
                               <strong>Industry reply:</strong> {item.industryResponse}
                             </p>
                           )}
@@ -528,7 +528,7 @@ export default function ReviewPanel({
                                 className={field}
                               />
                               {responseTouched && responseError && (
-                                <span className="block text-rose-700">{responseError}</span>
+                                <span className="block text-[var(--status-error-text)]">{responseError}</span>
                               )}
                               <div className="flex gap-2">
                                 <button type="submit" disabled={apiUnavailable || busy} className={button + ' text-xs'}>
@@ -542,7 +542,7 @@ export default function ReviewPanel({
                           )}
                         </td>
                         <td>
-                          <p className="text-xs text-slate-500">{dateTime(item.createdAt)}</p>
+                          <p className="text-xs text-[var(--text-muted)]">{dateTime(item.createdAt)}</p>
                           <div className="mt-1">
                             <Status
                               value={
@@ -638,7 +638,7 @@ export default function ReviewPanel({
                 />
               </>
             ) : (
-              <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-sm text-slate-600">
+              <div className="rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface-secondary)] p-8 text-center text-sm text-[var(--text-muted)]">
                 Review records will load once Developer 1 completes the review and rating endpoints.
               </div>
             )}

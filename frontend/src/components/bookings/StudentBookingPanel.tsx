@@ -44,7 +44,7 @@ function PendingNotice({ message }: { message: string }) {
   return (
     <div
       role="status"
-      className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
+      className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-[var(--status-warning-bg)] p-4 text-sm text-[var(--status-warning-text)]"
     >
       <ShieldAlert size={18} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
       <p>{message}</p>
@@ -185,7 +185,7 @@ export default function StudentBookingPanel({
 
   return (
     <div className="space-y-6">
-      {notice && <p role="status" className="text-sm font-medium text-teal-800">{notice}</p>}
+      {notice && <p role="status" className="text-sm font-medium text-[var(--accent-primary)]">{notice}</p>}
 
       {bookingService?.status === 'unavailable' && <PendingNotice message={bookingService.reason} />}
 
@@ -193,10 +193,10 @@ export default function StudentBookingPanel({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h3 className="flex items-center gap-2 text-base font-semibold">
-              <CalendarCheck size={18} className="text-teal-800" aria-hidden="true" />
+              <CalendarCheck size={18} className="text-[var(--accent-primary)]" aria-hidden="true" />
               Approved participation requests → college bookings
             </h3>
-            <p className="mt-1 text-sm text-slate-600">
+            <p className="mt-1 text-sm text-[var(--text-muted)]">
               Only colleges create industrial bookings. Approved participation requests are nominated by your college into scheduled bookings below.
             </p>
           </div>
@@ -211,12 +211,12 @@ export default function StudentBookingPanel({
         </div>
 
         {approvedRequests.length > 0 ? (
-          <ul className="mt-4 divide-y divide-slate-100 border-t border-slate-100 pt-2 text-sm">
+          <ul className="mt-4 divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)] pt-2 text-sm">
             {approvedRequests.map(req => (
               <li key={req.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
                 <div>
-                  <p className="font-medium text-slate-900">{req.opportunityTitle}</p>
-                  <p className="text-xs text-slate-500">
+                  <p className="font-medium text-[var(--text-primary)]">{req.opportunityTitle}</p>
+                  <p className="text-xs text-[var(--text-muted)]">
                     {exposureTypeLabel(req.exposureType)} · {req.sessionTitle ?? 'Session pending college allocation'}
                   </p>
                 </div>
@@ -225,7 +225,7 @@ export default function StudentBookingPanel({
             ))}
           </ul>
         ) : (
-          <p className="mt-3 border-t border-slate-100 pt-3 text-xs text-slate-600">
+          <p className="mt-3 border-t border-[var(--border-subtle)] pt-3 text-xs text-[var(--text-muted)]">
             {approvedService?.status === 'unavailable'
               ? approvedService.reason
               : 'No approved participation requests are awaiting college booking allocation.'}
@@ -279,7 +279,7 @@ export default function StudentBookingPanel({
           }
         >
           {!!bookings.length && bookings.map(item => (
-            <tr key={item.id} className="hover:bg-slate-50">
+            <tr key={item.id} className="hover:bg-[var(--bg-surface-secondary)]">
               <td className="font-mono text-xs font-semibold">{item.bookingReference}</td>
               <td className="min-w-44 font-medium">{item.opportunityTitle}</td>
               <td>{item.industryName ?? `Industry #${item.industryId}`}</td>

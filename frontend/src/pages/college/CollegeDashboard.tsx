@@ -2,13 +2,26 @@ import axios from 'axios'
 import { lazy, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import {
-  ArrowUpRight, Award, BadgeCheck, Bell, BriefcaseBusiness, Building2, CalendarCheck, ChevronDown,
+  Award, BadgeCheck, Bell, BriefcaseBusiness, Building2, CalendarCheck, ChevronDown,
   ChevronRight, ClipboardCheck, ClipboardList, CreditCard, FilePlus2, FolderKanban, GraduationCap,
   LayoutDashboard, LogOut, Menu, MessageSquare, PanelLeftClose, QrCode, Settings, Star, Users, X,
 } from 'lucide-react'
 import { Link, NavLink, Navigate, useLocation, useNavigate } from 'react-router'
 import NotificationBell from '../../components/notifications/NotificationBell'
 import { RouteLoadGuard } from '../../components/RouteLoadGuard'
+import {
+  MobileDrawerBackdrop,
+  PortalWelcomeBanner,
+} from '../../components/ui/DashboardChrome'
+import {
+  floatingSidebarClass,
+  sidebarLogoClass,
+  sidebarNavItemClass,
+  topBarAvatarClass,
+  topBarClass,
+  useMobileDrawerEscape,
+} from '../../components/ui/dashboardChromeStyles'
+import { MetricCard } from '../../components/ui/MetricCard'
 import { ThemeToggle } from '../../components/ui/ThemeToggle'
 
 const CollegeAssessmentPanel = lazy(() => import('../../components/assessments/CollegeAssessmentPanel'))
@@ -125,32 +138,40 @@ function RecentActivity({ events }: { events: Activity[] }) {
   </Table>
 }
 
-function OverviewPanel({ overview, failed, retry }: {
-  overview?: Overview; failed?: boolean; retry: () => void
+function OverviewPanel({ overview, failed, retry, isCollegeAdmin }: {
+  overview?: Overview; failed?: boolean; retry: () => void; isCollegeAdmin: boolean
 }) {
   const result = { data: overview, failed, retry }
   const summary = [
-    { title: 'Departments', value: overview?.totalDepartments ?? 0, icon: Building2 },
-    { title: 'Registered students', value: overview?.totalStudents ?? 0, icon: GraduationCap },
-    { title: 'Verified students', value: overview?.verifiedStudents ?? 0, icon: ClipboardCheck },
-    { title: 'Pending verification', value: overview?.pendingStudentRequests ?? 0, icon: ClipboardCheck, link: 'verification' },
-    { title: 'Active faculty coordinators', value: overview?.activeFacultyCoordinators ?? 0, icon: Users },
+    { title: 'Departments', value: overview?.totalDepartments ?? 0, icon: Building2, accent: 'gold' as const },
+    { title: 'Registered students', value: overview?.totalStudents ?? 0, icon: GraduationCap, accent: 'violet' as const },
+    { title: 'Verified students', value: overview?.verifiedStudents ?? 0, icon: ClipboardCheck, accent: 'emerald' as const },
+    { title: 'Pending verification', value: overview?.pendingStudentRequests ?? 0, icon: ClipboardCheck, link: 'verification', accent: 'amber' as const },
+    { title: 'Active faculty coordinators', value: overview?.activeFacultyCoordinators ?? 0, icon: Users, accent: 'gold' as const },
   ]
   return <Loading result={result}>
     {overview && <>
+      <PortalWelcomeBanner
+        eyebrow={isCollegeAdmin ? 'College Administration' : 'Faculty Coordination'}
+        heading={isCollegeAdmin
+          ? 'Empowering the next generation of professionals.'
+          : 'Guide learning beyond the classroom.'}
+        description={isCollegeAdmin
+          ? 'Coordinate departments, faculty nominations, student verification, bookings, and academic exposure oversight.'
+          : 'Monitor department-scoped students, participation nominations, attendance, and assessment reviews.'}
+      />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {summary.map(item => {
-          const card = <div className={panel + ' h-full p-5'}>
-            <div className="flex items-center justify-between">
-              <span className="rounded-lg bg-teal-50 p-2.5 text-teal-800"><item.icon size={19} /></span>
-              <ArrowUpRight size={17} className="text-slate-400" />
-            </div>
-            <p className="mt-4 text-sm font-medium text-slate-600">{item.title}</p>
-            <p className="mt-1 text-3xl font-bold tabular-nums">{item.value.toLocaleString()}</p>
-          </div>
-          return item.link ? <Link key={item.title} to={root + '/' + item.link} className="block hover:border-teal-500">{card}</Link>
-            : <div key={item.title}>{card}</div>
-        })}
+        {summary.map((item, idx) => (
+          <MetricCard
+            key={item.title}
+            index={idx}
+            label={item.title}
+            value={item.value}
+            icon={item.icon}
+            accent={item.accent}
+            to={item.link ? root + '/' + item.link : undefined}
+          />
+        ))}
       </div>
       <section className="mt-7">
         <h2 className="mb-3 text-lg font-semibold">Recent college activity</h2>
@@ -158,7 +179,7 @@ function OverviewPanel({ overview, failed, retry }: {
       </section>
       <section className={panel + ' mt-7 p-5'}>
         <h2 className="font-semibold">Future integrations</h2>
-        <p className="mt-2 text-sm text-slate-600">
+        <p className="mt-2 text-sm text-[var(--text-muted)]">
           Industrial Opportunities, Participation Requests, Bookings, Attendance and Certificates are planned for later stages.
           These workflows are not available in this dashboard yet.
         </p>
@@ -199,7 +220,7 @@ function ProfilePanel({ revision, saved }: { revision: number; saved: () => void
     {result.data && <form key={revision} className={panel + ' max-w-3xl space-y-4 p-6'} onSubmit={event => void submit(event)}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div><h2 className="text-lg font-semibold">Institution details</h2>
-          <p className="mt-1 text-sm text-slate-600">Institution identity and verification status are managed by Platform Admin.</p></div>
+          <p className="mt-1 text-sm text-[var(--text-muted)]">Institution identity and verification status are managed by Platform Admin.</p></div>
         <Status value={result.data.verificationStatus} />
       </div>
       <label className="block text-sm font-medium">College name
@@ -223,8 +244,8 @@ function ProfilePanel({ revision, saved }: { revision: number; saved: () => void
         <input className={field + ' mt-1'} name="website" type="url" maxLength={255}
           defaultValue={result.data.website ?? ''} disabled={busy} placeholder="https://example.edu" />
       </label>
-      {message && <p role="status" className="text-sm text-teal-800">{message}</p>}
-      {error && <p role="alert" className="text-sm text-rose-800">{error}</p>}
+      {message && <p role="status" className="text-sm text-[var(--accent-primary)]">{message}</p>}
+      {error && <p role="alert" className="text-sm text-[var(--status-error-text)]">{error}</p>}
       <button className={button} disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</button>
     </form>}
   </Loading>
@@ -264,8 +285,8 @@ function DepartmentPanel() {
       </label>
       <button className={button} disabled={busy}>{busy ? 'Creating…' : 'Create department'}</button>
     </form>
-    {message && <p role="status" className="mb-3 text-sm text-teal-800">{message}</p>}
-    {error && <p role="alert" className="mb-3 text-sm text-rose-800">{error}</p>}
+    {message && <p role="status" className="mb-3 text-sm text-[var(--accent-primary)]">{message}</p>}
+    {error && <p role="alert" className="mb-3 text-sm text-[var(--status-error-text)]">{error}</p>}
     <Filters onSearch={setSearch}>{null}</Filters>
     <Loading result={result}>
       <Table headers={['Department', 'Students', 'Active coordinators', 'Status', 'Actions']} empty="No departments match this search.">
@@ -317,7 +338,7 @@ function DepartmentRow({ department, changed }: { department: Department; change
         <button className={secondary} disabled={busy}>Save</button>
         <button type="button" className={secondary} disabled={busy} onClick={() => setEditing(false)}>Cancel</button>
       </form> : <span className="font-medium">{department.name}</span>}
-      {error && <p role="alert" className="mt-1 text-xs text-rose-800">{error}</p>}
+      {error && <p role="alert" className="mt-1 text-xs text-[var(--status-error-text)]">{error}</p>}
     </td>
     <td>{department.studentCount.toLocaleString()}</td>
     <td>{department.activeCoordinatorCount.toLocaleString()}</td>
@@ -381,9 +402,9 @@ function CoordinatorPanel() {
         {busy ? 'Sending…' : 'Invite coordinator'}
       </button>
     </form>
-    {departments.failed && <p role="alert" className="mb-3 text-sm text-rose-800">Departments could not be loaded for assignment.</p>}
-    {message && <p role="status" className="mb-3 text-sm text-teal-800">{message}</p>}
-    {error && <p role="alert" className="mb-3 text-sm text-rose-800">{error}</p>}
+    {departments.failed && <p role="alert" className="mb-3 text-sm text-[var(--status-error-text)]">Departments could not be loaded for assignment.</p>}
+    {message && <p role="status" className="mb-3 text-sm text-[var(--accent-primary)]">{message}</p>}
+    {error && <p role="alert" className="mb-3 text-sm text-[var(--status-error-text)]">{error}</p>}
     <Filters onSearch={setSearch}>{null}</Filters>
     <Loading result={coordinators}>
       <Table headers={['Coordinator', 'Department', 'Status', 'Assignment', 'Account']} empty="No faculty coordinators or pending invitations match this search.">
@@ -434,8 +455,8 @@ function CoordinatorRow({ coordinator, departments, changed }: {
   }
 
   return <tr>
-    <td className="min-w-48"><p className="font-medium">{coordinator.name}</p><p className="text-xs text-slate-500">{coordinator.email}</p>
-      {error && <p role="alert" className="mt-1 text-xs text-rose-800">{error}</p>}</td>
+    <td className="min-w-48"><p className="font-medium">{coordinator.name}</p><p className="text-xs text-[var(--text-muted)]">{coordinator.email}</p>
+      {error && <p role="alert" className="mt-1 text-xs text-[var(--status-error-text)]">{error}</p>}</td>
     <td>{coordinator.departmentName}</td>
     <td><Status value={coordinator.status} /></td>
     <td>{manage ? <select aria-label={`Department for ${coordinator.name}`} className={field + ' min-w-48'}
@@ -480,9 +501,9 @@ function StudentsPanel({ collegeAdmin }: { collegeAdmin: boolean }) {
     </Filters>
     <Loading result={result}>
       <Table headers={['Student', 'Roll number', 'Department', 'Verification', 'Account', 'Registered']} empty="No students match these filters.">
-        {!!result.data?.items.length && result.data.items.map(student => <tr key={student.id} className="hover:bg-slate-50">
-          <td><button className="text-left font-semibold text-teal-800 hover:underline" onClick={() => setSelected(student.id)}>
-            {student.name}</button><p className="text-xs text-slate-500">{student.email}</p></td>
+        {!!result.data?.items.length && result.data.items.map(student => <tr key={student.id} className="hover:bg-[var(--bg-surface-secondary)]">
+          <td><button className="text-left font-semibold text-[var(--accent-primary)] hover:underline" onClick={() => setSelected(student.id)}>
+            {student.name}</button><p className="text-xs text-[var(--text-muted)]">{student.email}</p></td>
           <td>{student.rollNumber ?? '—'}</td><td>{student.departmentName ?? 'Unassigned'}</td>
           <td><Status value={student.verificationStatus} /></td><td><Status value={student.accountStatus} /></td>
           <td className="whitespace-nowrap">{dateTime(student.registeredAt)}</td>
@@ -531,13 +552,13 @@ function StudentDetail({ id, collegeAdmin, departments, back, changed }: {
         <section className={panel + ' p-5'}>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div><h2 className="text-xl font-semibold">{result.data.student.name}</h2>
-              <p className="mt-1 break-all text-sm text-slate-600">{result.data.student.email}</p></div>
+              <p className="mt-1 break-all text-sm text-[var(--text-muted)]">{result.data.student.email}</p></div>
             <Status value={result.data.student.verificationStatus} />
           </div>
           <dl className="mt-5 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
-            <div><dt className="text-slate-500">Account status</dt><dd className="mt-1 font-medium">{humanize(result.data.student.accountStatus)}</dd></div>
-            <div><dt className="text-slate-500">Email verification</dt><dd className="mt-1 font-medium">{result.data.student.emailVerified ? 'Verified' : 'Not verified'}</dd></div>
-            <div><dt className="text-slate-500">Registered</dt><dd className="mt-1 font-medium">{dateTime(result.data.student.registeredAt)}</dd></div>
+            <div><dt className="text-[var(--text-muted)]">Account status</dt><dd className="mt-1 font-medium">{humanize(result.data.student.accountStatus)}</dd></div>
+            <div><dt className="text-[var(--text-muted)]">Email verification</dt><dd className="mt-1 font-medium">{result.data.student.emailVerified ? 'Verified' : 'Not verified'}</dd></div>
+            <div><dt className="text-[var(--text-muted)]">Registered</dt><dd className="mt-1 font-medium">{dateTime(result.data.student.registeredAt)}</dd></div>
           </dl>
         </section>
         {collegeAdmin && <form key={revision} className={panel + ' mt-5 grid gap-4 p-5 sm:grid-cols-2'} onSubmit={event => void save(event)}>
@@ -555,8 +576,8 @@ function StudentDetail({ id, collegeAdmin, departments, back, changed }: {
             </select>
           </label>
           <div className="sm:col-span-2">
-            {message && <p role="status" className="mb-2 text-sm text-teal-800">{message}</p>}
-            {error && <p role="alert" className="mb-2 text-sm text-rose-800">{error}</p>}
+            {message && <p role="status" className="mb-2 text-sm text-[var(--accent-primary)]">{message}</p>}
+            {error && <p role="alert" className="mb-2 text-sm text-[var(--status-error-text)]">{error}</p>}
             <button className={button} disabled={busy}>{busy ? 'Saving…' : 'Save student details'}</button>
           </div>
         </form>}
@@ -588,8 +609,8 @@ function VerificationPanel() {
     }} />
 
   return <>
-    {message && <p role="status" className="mb-4 text-sm text-teal-800">{message}</p>}
-    <p className="mb-4 text-sm text-slate-600">Only email-verified students from your college appear here. Review submitted details before making a decision.</p>
+    {message && <p role="status" className="mb-4 text-sm text-[var(--accent-primary)]">{message}</p>}
+    <p className="mb-4 text-sm text-[var(--text-muted)]">Only email-verified students from your college appear here. Review submitted details before making a decision.</p>
     <Loading result={result}>
       <Table headers={['Student', 'Email', 'Type', 'Action']} empty="No student registrations are awaiting verification.">
         {!!result.data?.length && result.data.map(student => <tr key={student.id}>
@@ -632,20 +653,20 @@ function VerificationReview({ id, back, completed }: {
       {result.data && <div className="space-y-5">
         <section className={panel + ' p-5'}>
           <h2 className="text-xl font-semibold">{result.data.student.name}</h2>
-          <p className="mt-1 break-all text-sm text-slate-600">{result.data.student.email}</p>
+          <p className="mt-1 break-all text-sm text-[var(--text-muted)]">{result.data.student.email}</p>
           <dl className="mt-5 grid gap-4 text-sm sm:grid-cols-2">
-            <div><dt className="text-slate-500">Roll number</dt><dd className="mt-1 font-medium">{result.data.student.rollNumber ?? 'Not provided'}</dd></div>
-            <div><dt className="text-slate-500">Department</dt><dd className="mt-1 font-medium">{result.data.student.departmentName ?? 'Not assigned'}</dd></div>
-            <div><dt className="text-slate-500">Email ownership</dt><dd className="mt-1 font-medium">{result.data.student.emailVerified ? 'Verified' : 'Not verified'}</dd></div>
-            <div><dt className="text-slate-500">Registration status</dt><dd className="mt-1 font-medium">{humanize(result.data.student.accountStatus)}</dd></div>
+            <div><dt className="text-[var(--text-muted)]">Roll number</dt><dd className="mt-1 font-medium">{result.data.student.rollNumber ?? 'Not provided'}</dd></div>
+            <div><dt className="text-[var(--text-muted)]">Department</dt><dd className="mt-1 font-medium">{result.data.student.departmentName ?? 'Not assigned'}</dd></div>
+            <div><dt className="text-[var(--text-muted)]">Email ownership</dt><dd className="mt-1 font-medium">{result.data.student.emailVerified ? 'Verified' : 'Not verified'}</dd></div>
+            <div><dt className="text-[var(--text-muted)]">Registration status</dt><dd className="mt-1 font-medium">{humanize(result.data.student.accountStatus)}</dd></div>
           </dl>
         </section>
         <section className={panel + ' p-5'}>
           <h3 className="font-semibold">Previous decisions</h3>
-          {!result.data.history.length && <p className="mt-2 text-sm text-slate-600">No previous verification outcomes.</p>}
-          {result.data.history.map((review, index) => <div key={`${review.occurredAt}-${index}`} className="mt-3 border-t border-slate-100 pt-3">
+          {!result.data.history.length && <p className="mt-2 text-sm text-[var(--text-muted)]">No previous verification outcomes.</p>}
+          {result.data.history.map((review, index) => <div key={`${review.occurredAt}-${index}`} className="mt-3 border-t border-[var(--border-subtle)] pt-3">
             <Status value={review.decision} /><p className="mt-2 text-sm">{review.reason ?? 'No reason recorded.'}</p>
-            <p className="mt-1 text-xs text-slate-500">{review.reviewerName} · {dateTime(review.occurredAt)}</p>
+            <p className="mt-1 text-xs text-[var(--text-muted)]">{review.reviewerName} · {dateTime(review.occurredAt)}</p>
           </div>)}
         </section>
         <section className={panel + ' space-y-4 p-5'}>
@@ -663,7 +684,7 @@ function VerificationReview({ id, back, completed }: {
           <button className={secondary} disabled={busy || reason.trim().length === 0} onClick={() => void decide('reject')}>
             Reject registration
           </button>
-          {error && <p role="alert" className="text-sm text-rose-800">{error}</p>}
+          {error && <p role="alert" className="text-sm text-[var(--status-error-text)]">{error}</p>}
         </section>
       </div>}
     </Loading>
@@ -675,9 +696,9 @@ function AccountSettings({ overview, account }: { overview?: Overview; account: 
     <section className={panel + ' p-5'}>
       <h2 className="text-lg font-semibold">College administrator account</h2>
       <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
-        <div><dt className="text-slate-500">Name</dt><dd className="mt-1 font-medium">{overview?.accountName ?? '—'}</dd></div>
-        <div><dt className="text-slate-500">Email</dt><dd className="mt-1 break-all font-medium">{overview?.accountEmail ?? '—'}</dd></div>
-        <div><dt className="text-slate-500">College</dt><dd className="mt-1 font-medium">{overview?.collegeName ?? '—'}</dd></div>
+        <div><dt className="text-[var(--text-muted)]">Name</dt><dd className="mt-1 font-medium">{overview?.accountName ?? '—'}</dd></div>
+        <div><dt className="text-[var(--text-muted)]">Email</dt><dd className="mt-1 break-all font-medium">{overview?.accountEmail ?? '—'}</dd></div>
+        <div><dt className="text-[var(--text-muted)]">College</dt><dd className="mt-1 font-medium">{overview?.collegeName ?? '—'}</dd></div>
       </dl>
     </section>
     <GoogleConnection portal="college" googleLinked={account.googleLinked} passwordAvailable={account.passwordAvailable} />
@@ -690,6 +711,7 @@ function CollegeDashboardContent({ account }: { account: NonNullable<ReturnType<
   const navigate = useNavigate()
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
+  useMobileDrawerEscape(mobileOpen, () => setMobileOpen(false))
   const [logoutError, setLogoutError] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
   const [revision, setRevision] = useState(0)
@@ -817,55 +839,59 @@ function CollegeDashboardContent({ account }: { account: NonNullable<ReturnType<
       content = <OrganizationSubscriptionPanel portal="college" canManage={collegeAdmin} />
       break
     case 'settings': content = <AccountSettings overview={overviewResult.data} account={account} />; break
-    default: content = <OverviewPanel overview={overviewResult.data} failed={overviewResult.failed} retry={overviewResult.retry} />
+    default: content = <OverviewPanel overview={overviewResult.data} failed={overviewResult.failed} retry={overviewResult.retry} isCollegeAdmin={collegeAdmin} />
   }
 
   return <div className="min-h-dvh bg-[var(--bg-page)] text-[var(--text-primary)] lg:flex">
-    <a href="#college-content" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:bg-white focus:p-3">Skip to content</a>
-    <aside id="college-sidebar" className={`${mobileOpen ? 'block' : 'hidden'} bg-slate-950 text-white lg:sticky lg:top-0 lg:block lg:h-dvh lg:shrink-0 lg:overflow-y-auto ${collapsed ? 'lg:w-20' : 'lg:w-64'}`}>
-      <div className="flex h-20 items-center justify-between px-5">
+    <a href="#college-content" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:bg-[var(--bg-surface)] focus:p-3">Skip to content</a>
+    <MobileDrawerBackdrop open={mobileOpen} onClose={() => setMobileOpen(false)} />
+    <aside id="college-sidebar" className={floatingSidebarClass(mobileOpen, collapsed)}>
+      <div className="flex h-20 items-center justify-between border-b border-[#55462B]/40 px-5">
         <Link to={root} aria-label="ExpoSync college dashboard" onClick={() => setMobileOpen(false)} className="flex items-center gap-3">
-          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-teal-400 text-slate-950"><Building2 size={20} /></span>
+          <span className={sidebarLogoClass}><Building2 size={20} /></span>
           <span className={`text-lg font-bold tracking-tight ${collapsed ? 'lg:hidden' : ''}`}>ExpoSync</span>
         </Link>
-        <button type="button" className="rounded p-2 hover:bg-white/10 lg:hidden" aria-label="Close navigation" onClick={() => setMobileOpen(false)}><X size={20} /></button>
+        <button type="button" className="rounded p-2 text-[#D4C5AA] hover:bg-[#B68B35]/15 lg:hidden" aria-label="Close navigation" onClick={() => setMobileOpen(false)}><X size={20} /></button>
       </div>
-      <nav aria-label="College portal" className="space-y-1 px-3 pb-5">
+      <nav aria-label="College portal" className="space-y-1 px-3 py-4">
         {sections.map(item => <NavLink to={item.key ? root + '/' + item.key : root} key={item.key} end
           aria-label={item.title} title={collapsed ? item.title : undefined} onClick={() => setMobileOpen(false)}
-          className={({ isActive }) => `flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium ${isActive ? 'bg-teal-400/15 text-teal-200' : 'text-slate-300 hover:bg-white/10 hover:text-white'} ${collapsed ? 'lg:justify-center' : ''}`}>
+          className={({ isActive }) => sidebarNavItemClass(isActive, collapsed)}>
           <item.icon size={19} className="shrink-0" /><span className={collapsed ? 'lg:hidden' : ''}>{item.title}</span>
         </NavLink>)}
       </nav>
     </aside>
     <div className="min-w-0 flex-1">
-      <header className="flex min-h-16 items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 sm:px-8">
-        <div className="flex min-w-0 items-center gap-3">
-          <button type="button" className="rounded-lg p-2 text-slate-700 hover:bg-slate-100 lg:hidden" aria-label="Open navigation"
+      <header className={topBarClass}>
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+          <button type="button" className="shrink-0 rounded-lg p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-surface-secondary)] lg:hidden" aria-label="Open navigation"
             aria-controls="college-sidebar" aria-expanded={mobileOpen} onClick={() => setMobileOpen(!mobileOpen)}><Menu size={20} /></button>
-          <button type="button" className="hidden rounded-lg p-2 text-slate-700 hover:bg-slate-100 lg:block"
+          <button type="button" className="hidden shrink-0 rounded-lg p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-surface-secondary)] lg:block"
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-controls="college-sidebar" aria-expanded={!collapsed}
             onClick={() => setCollapsed(!collapsed)}><PanelLeftClose size={20} /></button>
-          <span className="truncate text-sm font-semibold text-slate-700">{overviewResult.data?.collegeName ?? 'College portal'}</span>
+          <span className="truncate text-sm font-semibold text-[var(--text-secondary)]">{overviewResult.data?.collegeName ?? 'College portal'}</span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <ThemeToggle compact />
           <NotificationBell notificationsPath={root + '/notifications'} />
           <details
             className="relative"
             onKeyDown={event => {
-              if (event.key === 'Escape') event.currentTarget.removeAttribute('open')
+              if (event.key === 'Escape') {
+                event.currentTarget.removeAttribute('open')
+                event.currentTarget.querySelector('summary')?.focus()
+              }
             }}
           >
-          <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-2 py-1 text-sm font-semibold hover:bg-slate-100">
-            <span className="grid size-8 place-items-center rounded-full bg-teal-100 text-xs text-teal-900">CO</span>
+          <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-2 py-1 text-sm font-semibold hover:bg-[var(--bg-surface-secondary)]">
+            <span className={topBarAvatarClass}>CO</span>
             <span className="hidden max-w-40 truncate sm:inline">{overviewResult.data?.accountName ?? 'College account'}</span><ChevronDown size={15} />
           </summary>
-          <div className={panel + ' absolute right-0 z-10 mt-2 w-48 p-1'}>
+          <div className={panel + ' expo-modal-in absolute right-0 z-30 mt-2 w-48 border-[var(--border-gold)]/45 p-1 shadow-[var(--shadow-lg)]'}>
             <Link to={root + '/settings'} onClick={event => event.currentTarget.closest('details')?.removeAttribute('open')}
-              className="block rounded px-3 py-2 text-sm hover:bg-slate-50">Account settings</Link>
+              className="block rounded px-3 py-2 text-sm text-[var(--text-primary)] hover:bg-[var(--bg-surface-secondary)]">Account settings</Link>
             <button type="button" onClick={() => void signOut()} disabled={signingOut}
-              className="flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm hover:bg-slate-50">
+              className="flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm text-[var(--text-primary)] hover:bg-[var(--bg-surface-secondary)]">
               <LogOut size={15} /> {signingOut ? 'Signing out…' : 'Sign out'}
             </button>
           </div>
@@ -873,9 +899,9 @@ function CollegeDashboardContent({ account }: { account: NonNullable<ReturnType<
         </div>
       </header>
       <main id="college-content" className="mx-auto w-full max-w-[94rem] px-4 py-7 sm:px-8">
-        <nav aria-label="Breadcrumb" className="mb-3 flex items-center gap-2 text-sm text-slate-500">
+        <nav aria-label="Breadcrumb" className="mb-3 flex items-center gap-2 text-sm text-[var(--text-muted)]">
           <Link to={root} className="hover:underline">College portal</Link><ChevronRight size={14} />
-          <span aria-current="page" className="font-medium text-slate-800">{section.title}</span>
+          <span aria-current="page" className="font-medium text-[var(--text-primary)]">{section.title}</span>
         </nav>
         <h1 className="mb-6 text-3xl font-bold tracking-tight">{section.title}</h1>
         {logoutError && <div className="mb-4 flex flex-wrap items-center gap-3" role="alert">

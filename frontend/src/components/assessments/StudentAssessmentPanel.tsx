@@ -40,7 +40,7 @@ function PendingNotice({ message }: { message: string }) {
   return (
     <div
       role="status"
-      className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
+      className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-[var(--status-warning-bg)] p-4 text-sm text-[var(--status-warning-text)]"
     >
       <ShieldAlert size={18} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
       <p>{message}</p>
@@ -131,59 +131,59 @@ function StudentAssessmentDetail({
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-block rounded-full bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-900">
+              <span className="inline-block rounded-full bg-[#B68B35]/15 px-2.5 py-1 text-xs font-semibold text-[var(--accent-primary)]">
                 {exposureTypeLabel(detail.exposureType)}
               </span>
               <Status value={detail.status} />
               <Status value={detail.attendanceStatus} />
-              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
+              <span className="rounded-full bg-[var(--bg-surface-secondary)] px-2.5 py-0.5 text-xs font-medium text-[var(--text-secondary)]">
                 Version {detail.version}
               </span>
             </div>
             <h3 className="mt-3 text-xl font-bold">{detail.opportunityTitle}</h3>
-            <p className="mt-1 text-sm text-slate-600">
+            <p className="mt-1 text-sm text-[var(--text-muted)]">
               {detail.industryName ?? `Industry #${detail.industryId}`} · Ref {detail.bookingReference}
               {detail.sessionTitle ? ` · ${detail.sessionTitle}` : ''}
             </p>
           </div>
 
-          <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm">
-            <p className="text-xs text-slate-500">Published score & grade</p>
-            <p className="mt-1 text-lg font-bold text-slate-900">
+          <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)] px-4 py-3 text-sm">
+            <p className="text-xs text-[var(--text-muted)]">Published score & grade</p>
+            <p className="mt-1 text-lg font-bold text-[var(--text-primary)]">
               {detail.totalScore !== null
                 ? `${detail.totalScore}/${detail.maxTotalScore}`
                 : '—'}
               {detail.overallPercentage !== null ? ` (${detail.overallPercentage.toFixed(1)}%)` : ''}
             </p>
             {detail.grade && (
-              <p className="text-xs font-semibold text-teal-800">{humanize(detail.grade)}</p>
+              <p className="text-xs font-semibold text-[var(--accent-primary)]">{humanize(detail.grade)}</p>
             )}
           </div>
         </div>
 
-        <dl className="mt-5 grid gap-4 border-t border-slate-100 pt-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+        <dl className="mt-5 grid gap-4 border-t border-[var(--border-subtle)] pt-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <dt className="text-slate-500">Evaluator</dt>
+            <dt className="text-[var(--text-muted)]">Evaluator</dt>
             <dd className="mt-1 font-medium">{detail.evaluatorName}</dd>
           </div>
           <div>
-            <dt className="text-slate-500">Overall score (1–5)</dt>
+            <dt className="text-[var(--text-muted)]">Overall score (1–5)</dt>
             <dd className="mt-1 font-medium">
               {detail.overallScore !== null ? `${detail.overallScore.toFixed(2)} / 5.00` : '—'}
             </dd>
           </div>
           <div>
-            <dt className="text-slate-500">Finalized at</dt>
+            <dt className="text-[var(--text-muted)]">Finalized at</dt>
             <dd className="mt-1 font-medium">
               {detail.finalizedAt ? dateTime(detail.finalizedAt) : '—'}
             </dd>
           </div>
           <div>
-            <dt className="text-slate-500">Credential readiness</dt>
+            <dt className="text-[var(--text-muted)]">Credential readiness</dt>
             <dd className="mt-1 flex items-center gap-1.5 font-medium">
               <CheckCircle2
                 size={15}
-                className={detail.eligibleForCredentialEvidence ? 'text-emerald-700' : 'text-slate-400'}
+                className={detail.eligibleForCredentialEvidence ? 'text-emerald-700' : 'text-[var(--text-muted)]'}
                 aria-hidden="true"
               />
               <span>
@@ -196,16 +196,16 @@ function StudentAssessmentDetail({
         </dl>
 
         {detail.mentorFeedback && (
-          <div className="mt-5 border-t border-slate-100 pt-4 text-sm">
-            <h4 className="font-semibold text-slate-800">Mentor feedback</h4>
-            <p className="mt-1 whitespace-pre-line text-slate-700">{detail.mentorFeedback}</p>
+          <div className="mt-5 border-t border-[var(--border-subtle)] pt-4 text-sm">
+            <h4 className="font-semibold text-[var(--text-primary)]">Mentor feedback</h4>
+            <p className="mt-1 whitespace-pre-line text-[var(--text-secondary)]">{detail.mentorFeedback}</p>
           </div>
         )}
 
         {detail.improvementRecommendations && (
-          <div className="mt-4 border-t border-slate-100 pt-4 text-sm">
-            <h4 className="font-semibold text-slate-800">Improvement recommendations</h4>
-            <p className="mt-1 whitespace-pre-line text-slate-700">{detail.improvementRecommendations}</p>
+          <div className="mt-4 border-t border-[var(--border-subtle)] pt-4 text-sm">
+            <h4 className="font-semibold text-[var(--text-primary)]">Improvement recommendations</h4>
+            <p className="mt-1 whitespace-pre-line text-[var(--text-secondary)]">{detail.improvementRecommendations}</p>
           </div>
         )}
       </section>
@@ -236,7 +236,7 @@ function StudentAssessmentDetail({
             <tr key={skill.id}>
               <td>
                 <p className="font-medium">{skill.skillName}</p>
-                <p className="font-mono text-xs text-slate-500">{skill.skillCode}</p>
+                <p className="font-mono text-xs text-[var(--text-muted)]">{skill.skillCode}</p>
               </td>
               <td>{skill.category ?? 'General'}</td>
               <td className="font-semibold tabular-nums">{skill.rating} / 5</td>
@@ -274,14 +274,14 @@ export default function StudentAssessmentPanel() {
 
   return (
     <div className="space-y-6">
-      <section className={panel + ' flex items-start gap-3 p-4 text-sm text-slate-700'}>
-        <Award size={18} className="mt-0.5 shrink-0 text-teal-800" aria-hidden="true" />
+      <section className={panel + ' flex items-start gap-3 p-4 text-sm text-[var(--text-secondary)]'}>
+        <Award size={18} className="mt-0.5 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
         <p>
           Finalized assessment scores, mentor feedback, and verified skills appear here only after college review and official industry publication (<span className="font-mono">PUBLISHED</span>). Draft evaluations and internal notes are hidden.
         </p>
       </section>
 
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-4" role="tablist" aria-label="Student assessment sections">
+      <div className="flex flex-wrap gap-2 border-b border-[var(--border-subtle)] pb-4" role="tablist" aria-label="Student assessment sections">
         <button
           type="button"
           role="tab"
@@ -317,16 +317,16 @@ export default function StudentAssessmentPanel() {
             }
           >
             {!!skills.length && skills.map(skill => (
-              <tr key={`${skill.assessmentId}-${skill.skillId}`} className="hover:bg-slate-50">
+              <tr key={`${skill.assessmentId}-${skill.skillId}`} className="hover:bg-[var(--bg-surface-secondary)]">
                 <td>
-                  <p className="font-semibold text-slate-900">{skill.skillName}</p>
-                  <p className="font-mono text-xs text-slate-500">{skill.skillCode}</p>
+                  <p className="font-semibold text-[var(--text-primary)]">{skill.skillName}</p>
+                  <p className="font-mono text-xs text-[var(--text-muted)]">{skill.skillCode}</p>
                 </td>
                 <td>{skill.category ?? 'General'}</td>
                 <td className="font-semibold tabular-nums">{skill.rating} / 5</td>
                 <td>
                   <p className="font-medium">{skill.opportunityTitle}</p>
-                  <p className="text-xs text-slate-500">{skill.industryName ?? 'Industry host'}</p>
+                  <p className="text-xs text-[var(--text-muted)]">{skill.industryName ?? 'Industry host'}</p>
                 </td>
                 <td>{exposureTypeLabel(skill.exposureType)}</td>
                 <td className="whitespace-nowrap">{skill.verifiedAt ? dateTime(skill.verifiedAt) : '—'}</td>
@@ -368,10 +368,10 @@ export default function StudentAssessmentPanel() {
               }
             >
               {!!assessments.length && assessments.map(item => (
-                <tr key={item.id} className="hover:bg-slate-50">
+                <tr key={item.id} className="hover:bg-[var(--bg-surface-secondary)]">
                   <td className="min-w-44">
-                    <p className="font-semibold text-slate-900">{item.opportunityTitle}</p>
-                    <p className="text-xs text-slate-500">{item.industryName ?? `Industry #${item.industryId}`}</p>
+                    <p className="font-semibold text-[var(--text-primary)]">{item.opportunityTitle}</p>
+                    <p className="text-xs text-[var(--text-muted)]">{item.industryName ?? `Industry #${item.industryId}`}</p>
                   </td>
                   <td>{exposureTypeLabel(item.exposureType)}</td>
                   <td className="font-mono text-xs font-semibold">{item.bookingReference}</td>
@@ -380,7 +380,7 @@ export default function StudentAssessmentPanel() {
                       {item.totalScore !== null ? `${item.totalScore}/${item.maxTotalScore}` : '—'}
                       {item.overallPercentage !== null ? ` (${item.overallPercentage.toFixed(1)}%)` : ''}
                     </p>
-                    {item.grade && <p className="text-xs text-slate-600">{humanize(item.grade)}</p>}
+                    {item.grade && <p className="text-xs text-[var(--text-muted)]">{humanize(item.grade)}</p>}
                   </td>
                   <td><Status value={item.status} /></td>
                   <td className="whitespace-nowrap">{item.finalizedAt ? dateTime(item.finalizedAt) : '—'}</td>

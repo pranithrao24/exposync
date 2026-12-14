@@ -52,7 +52,7 @@ function PendingNotice({ message }: { message: string }) {
   return (
     <div
       role="status"
-      className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
+      className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-[var(--status-warning-bg)] p-4 text-sm text-[var(--status-warning-text)]"
     >
       <ShieldAlert size={18} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
       <p>{message}</p>
@@ -216,7 +216,7 @@ export default function StudentCertificatePanel({
 
       {resource.failed ? (
         <div role="alert" className={panel + ' flex flex-wrap items-center justify-between gap-4 p-6'}>
-          <span className="text-sm text-rose-700">Could not load certificate records. Please try again.</span>
+          <span className="text-sm text-[var(--status-error-text)]">Could not load certificate records. Please try again.</span>
           <button type="button" className={secondary + ' inline-flex items-center gap-2'} onClick={resource.retry}>
             <RefreshCw size={15} aria-hidden="true" />
             Retry
@@ -241,12 +241,12 @@ export default function StudentCertificatePanel({
               <section className={panel + ' space-y-5 p-6'}>
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div>
-                    <h2 className="text-lg font-semibold text-slate-900">Issued exposure certificates</h2>
-                    <p className="mt-1 text-sm text-slate-600">
+                    <h2 className="text-lg font-semibold text-[var(--text-primary)]">Issued exposure certificates</h2>
+                    <p className="mt-1 text-sm text-[var(--text-muted)]">
                       Review verified certificates issued upon completion of eligible industrial exposure programs.
                     </p>
                   </div>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-surface-secondary)] px-3 py-1 text-xs font-semibold text-[var(--text-secondary)]">
                     <Award size={14} aria-hidden="true" />
                     {certificatesResult?.status === 'available'
                       ? `${certificatesResult.data.totalElements} issued`
@@ -300,12 +300,12 @@ export default function StudentCertificatePanel({
                         ? certificatesResult.data.items.map(item => (
                           <tr key={item.id}>
                             <td className="min-w-44">
-                              <p className="font-semibold text-slate-900">{item.title}</p>
-                              <p className="font-mono text-xs text-slate-500">{item.serialNumber}</p>
+                              <p className="font-semibold text-[var(--text-primary)]">{item.title}</p>
+                              <p className="font-mono text-xs text-[var(--text-muted)]">{item.serialNumber}</p>
                             </td>
                             <td>
-                              <p className="font-medium text-slate-900">{item.opportunityTitle}</p>
-                              <p className="text-xs text-slate-500">{exposureTypeLabel(item.exposureType)}</p>
+                              <p className="font-medium text-[var(--text-primary)]">{item.opportunityTitle}</p>
+                              <p className="text-xs text-[var(--text-muted)]">{exposureTypeLabel(item.exposureType)}</p>
                             </td>
                             <td>{item.industryName}</td>
                             <td>{certificateSourceLabel(item.source)}</td>
@@ -346,7 +346,7 @@ export default function StudentCertificatePanel({
                     />
                   </>
                 ) : (
-                  <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-sm text-slate-600">
+                  <div className="rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface-secondary)] p-8 text-center text-sm text-[var(--text-muted)]">
                     No issued certificates can be loaded until the student certificate directory endpoint is available.
                   </div>
                 )}
@@ -356,8 +356,8 @@ export default function StudentCertificatePanel({
             {subTab === 'eligibility' && (
               <div className="space-y-6">
                 <section className={panel + ' p-6'}>
-                  <h2 className="text-lg font-semibold text-slate-900">Your exposure completion & eligibility</h2>
-                  <p className="mt-1 text-sm text-slate-600">
+                  <h2 className="text-lg font-semibold text-[var(--text-primary)]">Your exposure completion & eligibility</h2>
+                  <p className="mt-1 text-sm text-[var(--text-muted)]">
                     Certificate issuance depends on authoritative backend completion verification. Attendance alone does not unlock certificates where projects or assessments are required.
                   </p>
 
@@ -378,8 +378,8 @@ export default function StudentCertificatePanel({
                           ? eligibilityResult.data.map(item => (
                             <tr key={item.participantId}>
                               <td>
-                                <p className="font-semibold text-slate-900">{item.opportunityTitle}</p>
-                                <p className="font-mono text-xs text-slate-500">{item.bookingReference}</p>
+                                <p className="font-semibold text-[var(--text-primary)]">{item.opportunityTitle}</p>
+                                <p className="font-mono text-xs text-[var(--text-muted)]">{item.bookingReference}</p>
                               </td>
                               <td>{exposureTypeLabel(item.exposureType)}</td>
                               <td>
@@ -406,7 +406,7 @@ export default function StudentCertificatePanel({
                                   }
                                 />
                                 {item.ineligibleReason && (
-                                  <p className="mt-1 text-xs text-slate-500">{item.ineligibleReason}</p>
+                                  <p className="mt-1 text-xs text-[var(--text-muted)]">{item.ineligibleReason}</p>
                                 )}
                               </td>
                             </tr>
@@ -415,22 +415,22 @@ export default function StudentCertificatePanel({
                       </Table>
                     </div>
                   ) : (
-                    <div className="mt-4 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-sm text-slate-600">
+                    <div className="mt-4 rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface-secondary)] p-6 text-sm text-[var(--text-muted)]">
                       Individual eligibility tracking will populate once Developer 1 publishes exposure completion & certificate eligibility records.
                     </div>
                   )}
                 </section>
 
                 <section className={panel + ' p-6'}>
-                  <h3 className="flex items-center gap-2 text-base font-semibold text-slate-900">
-                    <CheckCircle2 size={17} className="text-teal-700" aria-hidden="true" />
+                  <h3 className="flex items-center gap-2 text-base font-semibold text-[var(--text-primary)]">
+                    <CheckCircle2 size={17} className="text-[var(--accent-primary)]" aria-hidden="true" />
                     Certification criteria by exposure category
                   </h3>
                   <dl className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     {EXPOSURE_TYPES.map(item => (
-                      <div key={item.value} className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm">
-                        <dt className="font-semibold text-slate-900">{item.label}</dt>
-                        <dd className="mt-1 text-xs text-slate-600">{certificateCriteriaDescription(item.value)}</dd>
+                      <div key={item.value} className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)] p-4 text-sm">
+                        <dt className="font-semibold text-[var(--text-primary)]">{item.label}</dt>
+                        <dd className="mt-1 text-xs text-[var(--text-muted)]">{certificateCriteriaDescription(item.value)}</dd>
                       </div>
                     ))}
                   </dl>

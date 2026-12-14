@@ -1,11 +1,24 @@
-﻿import { lazy, useState } from 'react'
+import { lazy, useState } from 'react'
 import { Link, NavLink, Navigate, useLocation, useNavigate } from 'react-router'
 import {
-  Activity, ArrowUpRight, Bell, Building2, ChevronDown, ChevronRight, ClipboardCheck, CreditCard, Factory, FolderKanban, GraduationCap, Inbox,
+  Activity, Bell, Building2, ChevronDown, ChevronRight, ClipboardCheck, CreditCard, Factory, FolderKanban, GraduationCap, Inbox,
   LayoutDashboard, LogOut, Menu, PanelLeftClose, Settings, ShieldCheck, Star, Users, X,
 } from 'lucide-react'
 import NotificationBell from '../../components/notifications/NotificationBell'
 import { RouteLoadGuard } from '../../components/RouteLoadGuard'
+import {
+  MobileDrawerBackdrop,
+  PortalWelcomeBanner,
+} from '../../components/ui/DashboardChrome'
+import {
+  floatingSidebarClass,
+  sidebarLogoClass,
+  sidebarNavItemClass,
+  topBarAvatarClass,
+  topBarClass,
+  useMobileDrawerEscape,
+} from '../../components/ui/dashboardChromeStyles'
+import { MetricCard } from '../../components/ui/MetricCard'
 import { ThemeToggle } from '../../components/ui/ThemeToggle'
 import { homePortal } from '../../context/authSession'
 import { useAuth } from '../../context/useAuth'
@@ -44,42 +57,48 @@ const sections = [
 ]
 
 const summary = [
-  { key: 'colleges', title: 'Registered colleges', icon: Building2, verified: 'verifiedColleges', to: 'colleges' },
-  { key: 'industries', title: 'Registered industries', icon: Factory, verified: 'verifiedIndustries', to: 'industries' },
-  { key: 'students', title: 'Registered students', icon: GraduationCap, to: 'students' },
-  { key: 'activeUsers', title: 'Active users', icon: Users, to: 'users' },
-  { key: 'pendingOrganizations', title: 'Pending approvals', icon: ClipboardCheck, to: 'verification' },
-  { key: 'restrictedUsers', title: 'Suspended or disabled users', icon: ShieldCheck, to: 'users' },
+  { key: 'colleges', title: 'Registered colleges', icon: Building2, verified: 'verifiedColleges', to: 'colleges', accent: 'gold' },
+  { key: 'industries', title: 'Registered industries', icon: Factory, verified: 'verifiedIndustries', to: 'industries', accent: 'emerald' },
+  { key: 'students', title: 'Registered students', icon: GraduationCap, to: 'students', accent: 'violet' },
+  { key: 'activeUsers', title: 'Active users', icon: Users, to: 'users', accent: 'gold' },
+  { key: 'pendingOrganizations', title: 'Pending approvals', icon: ClipboardCheck, to: 'verification', accent: 'amber' },
+  { key: 'restrictedUsers', title: 'Suspended or disabled users', icon: ShieldCheck, to: 'users', accent: 'rose' },
 ] as const
 
 function OverviewPanel() {
   const result = useAdminData<Overview>('/admin/overview')
   return <Loading result={result}>
     {result.data && <>
+      <PortalWelcomeBanner
+        eyebrow="Platform Governance"
+        heading="Oversee the ExpoSync ecosystem."
+        description="Monitor institutional verification, active user governance, review moderation, and audit activity across all portals."
+      />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {summary.map(item => <Link to={root + '/' + item.to} key={item.key} className={panel + ' group block p-5 hover:border-teal-500'}>
-          <div className="flex items-center justify-between">
-            <span className="rounded-lg bg-teal-50 p-2.5 text-teal-800"><item.icon size={19} /></span>
-            <ArrowUpRight size={17} className="text-slate-400 group-hover:text-teal-800" />
-          </div>
-          <p className="mt-4 text-sm font-medium text-slate-600">{item.title}</p>
-          <p className="mt-1 text-3xl font-bold tabular-nums">{result.data!.statistics[item.key].toLocaleString()}</p>
-          {'verified' in item && <p className="mt-2 text-sm font-medium text-teal-800">{result.data!.statistics[item.verified].toLocaleString()} verified</p>}
-        </Link>)}
+        {summary.map((item, idx) => <MetricCard
+          key={item.key}
+          index={idx}
+          label={item.title}
+          value={result.data!.statistics[item.key]}
+          hint={'verified' in item ? `${result.data!.statistics[item.verified].toLocaleString()} verified` : undefined}
+          icon={item.icon}
+          accent={item.accent}
+          to={root + '/' + item.to}
+        />)}
       </div>
       <div className="mt-7 grid gap-6 xl:grid-cols-2">
         <section className="min-w-0"><h2 className="mb-3 text-lg font-semibold">Recent registrations</h2>
           <Table headers={['Applicant', 'Institution type', 'Registered']} empty="No registrations yet.">
             {!!result.data.recentRegistrations.length && result.data.recentRegistrations.map(registration => <tr key={registration.id}>
               <td className="font-medium">{registration.name}</td><td>{humanize(registration.type)}</td>
-              <td className="whitespace-nowrap text-slate-600">{dateTime(registration.createdAt)}</td>
+              <td className="whitespace-nowrap text-[var(--text-muted)]">{dateTime(registration.createdAt)}</td>
             </tr>)}
           </Table>
         </section>
         <section className="min-w-0">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-lg font-semibold">Recent administrative activity</h2>
-            <Link className="text-sm font-semibold text-teal-800 hover:underline" to={root + '/audit'}>View audit logs</Link>
+            <Link className="text-sm font-semibold text-[var(--accent-primary)] hover:underline" to={root + '/audit'}>View audit logs</Link>
           </div>
           <AuditTable events={result.data.recentActivity} compact />
         </section>
@@ -118,8 +137,8 @@ function AccountSettings({ id, googleLinked, passwordAvailable }: {
     <Loading result={profile}>
       {profile.data && <section className={panel + ' p-5'}><h2 className="text-lg font-semibold">Administrator profile</h2>
         <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
-          <div><dt className="text-slate-600">Email</dt><dd className="break-all font-medium">{profile.data.email}</dd></div>
-          <div><dt className="text-slate-600">Access</dt><dd className="font-medium">Platform administrator</dd></div>
+          <div><dt className="text-[var(--text-muted)]">Email</dt><dd className="break-all font-medium">{profile.data.email}</dd></div>
+          <div><dt className="text-[var(--text-muted)]">Access</dt><dd className="font-medium">Platform administrator</dd></div>
         </dl>
       </section>}
     </Loading>
@@ -133,6 +152,7 @@ export default function AdminDashboard() {
   const navigate = useNavigate()
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
+  useMobileDrawerEscape(mobileOpen, () => setMobileOpen(false))
   const [logoutError, setLogoutError] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
   const admin = account?.roles.includes('PLATFORM_ADMIN')
@@ -183,50 +203,54 @@ export default function AdminDashboard() {
   }
 
   return <div className="min-h-dvh bg-[var(--bg-page)] text-[var(--text-primary)] lg:flex">
-    <a href="#admin-content" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-white focus:p-3">Skip to content</a>
-    <aside id="admin-sidebar" className={`${mobileOpen ? 'block' : 'hidden'} bg-slate-950 text-white lg:sticky lg:top-0 lg:block lg:h-dvh lg:shrink-0 lg:overflow-y-auto ${collapsed ? 'lg:w-20' : 'lg:w-64'}`}>
-      <div className="flex h-20 items-center justify-between px-5">
+    <a href="#admin-content" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-[var(--bg-surface)] focus:p-3">Skip to content</a>
+    <MobileDrawerBackdrop open={mobileOpen} onClose={() => setMobileOpen(false)} />
+    <aside id="admin-sidebar" className={floatingSidebarClass(mobileOpen, collapsed)}>
+      <div className="flex h-20 items-center justify-between border-b border-[#55462B]/40 px-5">
         <Link to={root} aria-label="ExpoSync dashboard" onClick={() => setMobileOpen(false)} className="flex items-center gap-3">
-          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-teal-400 text-slate-950"><ShieldCheck size={20} /></span>
+          <span className={sidebarLogoClass}><ShieldCheck size={20} /></span>
           <span className={`text-lg font-bold tracking-tight ${collapsed ? 'lg:hidden' : ''}`}>ExpoSync</span>
         </Link>
-        <button type="button" className="rounded p-2 hover:bg-white/10 lg:hidden" aria-label="Close navigation" onClick={() => setMobileOpen(false)}><X size={20} /></button>
+        <button type="button" className="rounded p-2 text-[#D4C5AA] hover:bg-[#B68B35]/15 lg:hidden" aria-label="Close navigation" onClick={() => setMobileOpen(false)}><X size={20} /></button>
       </div>
-      <nav aria-label="Administration" className="space-y-1 px-3 pb-5">
+      <nav aria-label="Administration" className="space-y-1 px-3 py-4">
         {sections.map(item => <NavLink to={item.key ? root + '/' + item.key : root} key={item.key} end
           aria-label={item.title} title={collapsed ? item.title : undefined} onClick={() => setMobileOpen(false)}
-          className={({ isActive }) => `flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium ${isActive ? 'bg-teal-400/15 text-teal-200' : 'text-slate-300 hover:bg-white/10 hover:text-white'} ${collapsed ? 'lg:justify-center' : ''}`}>
+          className={({ isActive }) => sidebarNavItemClass(isActive, collapsed)}>
           <item.icon size={19} className="shrink-0" /><span className={collapsed ? 'lg:hidden' : ''}>{item.title}</span>
         </NavLink>)}
       </nav>
     </aside>
     <div className="min-w-0 flex-1">
-      <header className="flex min-h-16 items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 sm:px-8">
-        <div className="flex items-center gap-3">
-          <button type="button" className="rounded-lg p-2 text-slate-700 hover:bg-slate-100 lg:hidden" aria-label="Open navigation"
+      <header className={topBarClass}>
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+          <button type="button" className="shrink-0 rounded-lg p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-surface-secondary)] lg:hidden" aria-label="Open navigation"
             aria-controls="admin-sidebar" aria-expanded={mobileOpen} onClick={() => setMobileOpen(!mobileOpen)}><Menu size={20} /></button>
-          <button type="button" className="hidden rounded-lg p-2 text-slate-700 hover:bg-slate-100 lg:block"
+          <button type="button" className="hidden shrink-0 rounded-lg p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-surface-secondary)] lg:block"
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-controls="admin-sidebar" aria-expanded={!collapsed}
             onClick={() => setCollapsed(!collapsed)}><PanelLeftClose size={20} /></button>
-          <span className="text-sm font-semibold text-slate-700">Platform Admin</span>
+          <span className="truncate text-sm font-semibold text-[var(--text-secondary)]">Platform Admin</span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <ThemeToggle compact />
           <NotificationBell notificationsPath={root + '/notifications'} />
           <details
             className="relative"
             onKeyDown={event => {
-              if (event.key === 'Escape') event.currentTarget.removeAttribute('open')
+              if (event.key === 'Escape') {
+                event.currentTarget.removeAttribute('open')
+                event.currentTarget.querySelector('summary')?.focus()
+              }
             }}
           >
-          <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-2 py-1 text-sm font-semibold hover:bg-slate-100">
-            <span className="grid size-8 place-items-center rounded-full bg-teal-100 text-xs text-teal-900">PA</span>
+          <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-2 py-1 text-sm font-semibold hover:bg-[var(--bg-surface-secondary)]">
+            <span className={topBarAvatarClass}>PA</span>
             <span className="hidden sm:inline">Administrator</span><ChevronDown size={15} />
           </summary>
-          <div className={panel + ' absolute right-0 z-10 mt-2 w-44 p-1'}>
+          <div className={panel + ' expo-modal-in absolute right-0 z-30 mt-2 w-48 border-[var(--border-gold)]/45 p-1 shadow-[var(--shadow-lg)]'}>
             <Link to={root + '/settings'} onClick={event => event.currentTarget.closest('details')?.removeAttribute('open')}
-              className="block rounded px-3 py-2 text-sm hover:bg-slate-50">Account settings</Link>
-            <button type="button" onClick={() => void signOut()} disabled={signingOut} className="flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm hover:bg-slate-50">
+              className="block rounded px-3 py-2 text-sm text-[var(--text-primary)] hover:bg-[var(--bg-surface-secondary)]">Account settings</Link>
+            <button type="button" onClick={() => void signOut()} disabled={signingOut} className="flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm text-[var(--text-primary)] hover:bg-[var(--bg-surface-secondary)]">
               <LogOut size={15} /> {signingOut ? 'Signing out…' : 'Sign out'}
             </button>
           </div>
@@ -234,9 +258,9 @@ export default function AdminDashboard() {
         </div>
       </header>
       <main id="admin-content" className="mx-auto w-full max-w-[94rem] px-4 py-7 sm:px-8">
-        <nav aria-label="Breadcrumb" className="mb-3 flex items-center gap-2 text-sm text-slate-500">
+        <nav aria-label="Breadcrumb" className="mb-3 flex items-center gap-2 text-sm text-[var(--text-muted)]">
           <Link to={root} className="hover:underline">Administration</Link><ChevronRight size={14} />
-          <span aria-current="page" className="font-medium text-slate-800">{section.title}</span>
+          <span aria-current="page" className="font-medium text-[var(--text-primary)]">{section.title}</span>
         </nav>
         <h1 className="mb-6 text-3xl font-bold tracking-tight">{section.title}</h1>
         {logoutError && <div className="mb-4 flex items-center gap-3" role="alert">

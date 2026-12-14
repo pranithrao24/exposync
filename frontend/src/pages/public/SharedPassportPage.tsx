@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import axios from 'axios'
 import { Award, CheckCircle2, Download, ExternalLink, ShieldAlert, ShieldCheck } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router'
+import { ThemeToggle } from '../../components/ui/ThemeToggle'
 import { button, panel, secondary } from '../admin/AdminComponents'
 import { dateTime, humanize } from '../admin/adminData'
 import {
@@ -120,33 +121,36 @@ export default function SharedPassportPage() {
   }
 
   return (
-    <div className="min-h-dvh bg-slate-50 text-slate-900">
-      <header className="border-b border-slate-200 bg-white">
+    <div className="min-h-dvh bg-[var(--bg-page)] text-[var(--text-primary)]">
+      <header className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4 sm:px-8">
-          <Link to="/" referrerPolicy="no-referrer" className="flex items-center gap-2 font-bold text-slate-900">
-            <ShieldCheck className="text-teal-700" size={22} aria-hidden="true" />
+          <Link to="/" referrerPolicy="no-referrer" className="flex items-center gap-2 font-bold text-[var(--text-primary)]">
+            <ShieldCheck className="text-[var(--accent-primary)]" size={22} aria-hidden="true" />
             <span>ExpoSync</span>
           </Link>
-          <Link to="/verify-certificate" referrerPolicy="no-referrer" className={secondary + ' text-xs'}>
-            Verify a certificate
-          </Link>
+          <div className="flex items-center gap-2.5">
+            <ThemeToggle compact />
+            <Link to="/verify-certificate" referrerPolicy="no-referrer" className={secondary + ' text-xs'}>
+              Verify a certificate
+            </Link>
+          </div>
         </div>
       </header>
 
       <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-8">
         {effectiveState.kind === 'loading' && (
-          <div role="status" className={panel + ' p-8 text-center text-sm text-slate-600'}>
+          <div role="status" className={panel + ' p-8 text-center text-sm text-[var(--text-muted)]'}>
             Verifying shared exposure passport…
           </div>
         )}
 
         {effectiveState.kind === 'missing_token' && (
           <section role="alert" className={panel + ' space-y-3 p-8'}>
-            <div className="flex items-center gap-2 text-amber-800">
+            <div className="flex items-center gap-2 text-[var(--status-warning-text)] dark:text-amber-300">
               <ShieldAlert size={20} aria-hidden="true" />
               <h1 className="text-lg font-bold">Valid share token required</h1>
             </div>
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-[var(--text-secondary)]">
               Open a complete ExpoSync shared passport URL containing a valid token query parameter.
             </p>
           </section>
@@ -154,25 +158,25 @@ export default function SharedPassportPage() {
 
         {effectiveState.kind === 'not_found' && (
           <section role="status" className={panel + ' space-y-3 p-8'}>
-            <div className="flex items-center gap-2 text-slate-800">
+            <div className="flex items-center gap-2 text-[var(--text-primary)]">
               <ShieldAlert size={20} className="text-amber-700" aria-hidden="true" />
               <h1 className="text-lg font-bold">Shared passport unavailable</h1>
             </div>
-            <p className="text-sm text-slate-600">{effectiveState.message}</p>
+            <p className="text-sm text-[var(--text-muted)]">{effectiveState.message}</p>
           </section>
         )}
 
         {effectiveState.kind === 'rate_limited' && (
           <section role="alert" className={panel + ' space-y-3 p-8'}>
-            <h1 className="text-lg font-bold text-rose-800">Rate limit exceeded</h1>
-            <p className="text-sm text-slate-600">{effectiveState.message}</p>
+            <h1 className="text-lg font-bold text-[var(--status-error-text)]">Rate limit exceeded</h1>
+            <p className="text-sm text-[var(--text-muted)]">{effectiveState.message}</p>
           </section>
         )}
 
         {effectiveState.kind === 'error' && (
           <section role="alert" className={panel + ' space-y-3 p-8'}>
-            <h1 className="text-lg font-bold text-rose-800">Verification service unavailable</h1>
-            <p className="text-sm text-slate-600">{effectiveState.message}</p>
+            <h1 className="text-lg font-bold text-[var(--status-error-text)]">Verification service unavailable</h1>
+            <p className="text-sm text-[var(--text-muted)]">{effectiveState.message}</p>
           </section>
         )}
 
@@ -182,22 +186,22 @@ export default function SharedPassportPage() {
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-900">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#B68B35]/15 px-2.5 py-1 text-xs font-semibold text-[var(--accent-primary)]">
                       <CheckCircle2 size={13} aria-hidden="true" /> Verified Exposure Passport
                     </span>
-                    <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
+                    <span className="rounded-full bg-[var(--bg-surface-secondary)] px-2.5 py-1 text-xs font-semibold text-[var(--text-secondary)]">
                       {humanize(effectiveState.data.visibilityScope)}
                     </span>
                     {!effectiveState.data.student.publicNameDisclosed && (
-                      <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-600">
+                      <span className="rounded-full bg-[var(--bg-surface-secondary)] px-2.5 py-1 text-xs text-[var(--text-muted)]">
                         Name masked by student
                       </span>
                     )}
                   </div>
-                  <h1 className="mt-3 text-2xl font-bold text-slate-900">
+                  <h1 className="mt-3 text-2xl font-bold text-[var(--text-primary)]">
                     {effectiveState.data.student.studentDisplayName}
                   </h1>
-                  <p className="mt-1 text-sm text-slate-600">
+                  <p className="mt-1 text-sm text-[var(--text-muted)]">
                     {effectiveState.data.student.collegeName}
                     {effectiveState.data.student.departmentName ? ` · ${effectiveState.data.student.departmentName}` : ''}
                   </p>
@@ -214,63 +218,63 @@ export default function SharedPassportPage() {
                     {downloading ? 'Downloading PDF…' : 'Download PDF'}
                   </button>
                   {effectiveState.data.expiresAt && (
-                    <p className="text-xs text-slate-500">Expires: {dateTime(effectiveState.data.expiresAt)}</p>
+                    <p className="text-xs text-[var(--text-muted)]">Expires: {dateTime(effectiveState.data.expiresAt)}</p>
                   )}
                 </div>
               </div>
 
               {downloadError && (
-                <p role="alert" className="text-xs text-rose-700">{downloadError}</p>
+                <p role="alert" className="text-xs text-[var(--status-error-text)]">{downloadError}</p>
               )}
 
-              <dl className="grid gap-4 border-t border-slate-100 pt-4 sm:grid-cols-2 lg:grid-cols-5">
+              <dl className="grid gap-4 border-t border-[var(--border-subtle)] pt-4 sm:grid-cols-2 lg:grid-cols-5">
                 <div>
-                  <dt className="text-xs text-slate-500">Verified exposures</dt>
+                  <dt className="text-xs text-[var(--text-muted)]">Verified exposures</dt>
                   <dd className="mt-1 text-xl font-bold">{effectiveState.data.summary.totalVerifiedExposures}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-slate-500">Industries engaged</dt>
+                  <dt className="text-xs text-[var(--text-muted)]">Industries engaged</dt>
                   <dd className="mt-1 text-xl font-bold">{effectiveState.data.summary.industriesEngaged}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-slate-500">Verified hours</dt>
+                  <dt className="text-xs text-[var(--text-muted)]">Verified hours</dt>
                   <dd className="mt-1 text-xl font-bold">{effectiveState.data.summary.totalVerifiedHours}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-slate-500">Verified skills</dt>
+                  <dt className="text-xs text-[var(--text-muted)]">Verified skills</dt>
                   <dd className="mt-1 text-xl font-bold">{effectiveState.data.summary.verifiedSkillsCount}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-slate-500">Valid certificates</dt>
+                  <dt className="text-xs text-[var(--text-muted)]">Valid certificates</dt>
                   <dd className="mt-1 text-xl font-bold">{effectiveState.data.summary.issuedValidCertificatesCount}</dd>
                 </div>
               </dl>
             </section>
 
             <section className={panel + ' p-6'}>
-              <h2 className="text-lg font-semibold text-slate-900">
+              <h2 className="text-lg font-semibold text-[var(--text-primary)]">
                 Verified Exposures ({effectiveState.data.exposures.length})
               </h2>
               {effectiveState.data.exposures.length === 0 ? (
-                <p className="mt-3 text-sm text-slate-500">No verified exposures recorded yet.</p>
+                <p className="mt-3 text-sm text-[var(--text-muted)]">No verified exposures recorded yet.</p>
               ) : (
                 <div className="mt-4 space-y-4">
                   {effectiveState.data.exposures.map((exp, idx) => (
-                    <article key={`${exp.opportunityTitle}-${idx}`} className="rounded-xl border border-slate-200 p-4 text-sm">
+                    <article key={`${exp.opportunityTitle}-${idx}`} className="rounded-xl border border-[var(--border-subtle)] p-4 text-sm">
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
-                          <p className="text-xs font-semibold text-teal-800 uppercase">
+                          <p className="text-xs font-semibold text-[var(--accent-primary)] uppercase">
                             {exposureTypeLabel(exp.exposureType)}
                           </p>
-                          <h3 className="mt-0.5 text-base font-bold text-slate-900">{exp.opportunityTitle}</h3>
-                          <p className="text-xs text-slate-600">
+                          <h3 className="mt-0.5 text-base font-bold text-[var(--text-primary)]">{exp.opportunityTitle}</h3>
+                          <p className="text-xs text-[var(--text-muted)]">
                             {exp.industryName} · {exp.sessionTitle}
                           </p>
                         </div>
-                        <p className="text-xs text-slate-500">Verified {dateTime(exp.verifiedAt)}</p>
+                        <p className="text-xs text-[var(--text-muted)]">Verified {dateTime(exp.verifiedAt)}</p>
                       </div>
 
-                      <div className="mt-3 flex flex-wrap gap-4 text-xs text-slate-700">
+                      <div className="mt-3 flex flex-wrap gap-4 text-xs text-[var(--text-secondary)]">
                         <span>Scheduled: {exp.scheduledDurationMinutes} min</span>
                         {exp.verifiedDurationMinutes !== null && (
                           <span>Verified duration: {exp.verifiedDurationMinutes} min</span>
@@ -281,15 +285,15 @@ export default function SharedPassportPage() {
                       </div>
 
                       {exp.certificateSerialNumber && (
-                        <div className="mt-3 flex flex-wrap items-center gap-3 rounded-lg bg-slate-50 px-3 py-2 text-xs">
-                          <span className="inline-flex items-center gap-1 font-semibold text-slate-800">
+                        <div className="mt-3 flex flex-wrap items-center gap-3 rounded-lg bg-[var(--bg-surface-secondary)] px-3 py-2 text-xs">
+                          <span className="inline-flex items-center gap-1 font-semibold text-[var(--text-primary)]">
                             <Award size={14} aria-hidden="true" />
                             Certificate {exp.certificateSerialNumber} ({exp.certificateStatus ?? 'ISSUED'})
                           </span>
                           <Link
                             to={`/verify-certificate?reference=${encodeURIComponent(exp.certificateSerialNumber)}`}
                             referrerPolicy="no-referrer"
-                            className="inline-flex items-center gap-1 font-semibold text-teal-800 hover:underline"
+                            className="inline-flex items-center gap-1 font-semibold text-[var(--accent-primary)] hover:underline"
                           >
                             Verify <ExternalLink size={12} aria-hidden="true" />
                           </Link>
@@ -302,24 +306,24 @@ export default function SharedPassportPage() {
             </section>
 
             <section className={panel + ' p-6'}>
-              <h2 className="text-lg font-semibold text-slate-900">
+              <h2 className="text-lg font-semibold text-[var(--text-primary)]">
                 Verified Skills ({effectiveState.data.skills.length})
               </h2>
               {effectiveState.data.skills.length === 0 ? (
-                <p className="mt-3 text-sm text-slate-500">No verified skills recorded yet.</p>
+                <p className="mt-3 text-sm text-[var(--text-muted)]">No verified skills recorded yet.</p>
               ) : (
                 <ul className="mt-3 grid gap-3 sm:grid-cols-2">
                   {effectiveState.data.skills.map((skill, idx) => (
-                    <li key={`${skill.skillName}-${idx}`} className="rounded-lg border border-slate-200 p-3 text-sm">
+                    <li key={`${skill.skillName}-${idx}`} className="rounded-lg border border-[var(--border-subtle)] p-3 text-sm">
                       <div className="flex items-center justify-between gap-2">
-                        <p className="font-semibold text-slate-900">{skill.skillName}</p>
+                        <p className="font-semibold text-[var(--text-primary)]">{skill.skillName}</p>
                         {skill.rating !== null && (
-                          <span className="rounded bg-teal-50 px-2 py-0.5 text-xs font-semibold text-teal-900">
+                          <span className="rounded bg-[#B68B35]/15 px-2 py-0.5 text-xs font-semibold text-[var(--accent-primary)]">
                             {skill.rating}/5
                           </span>
                         )}
                       </div>
-                      <p className="mt-1 text-xs text-slate-600">
+                      <p className="mt-1 text-xs text-[var(--text-muted)]">
                         {skill.industryName} · {exposureTypeLabel(skill.exposureType)}
                       </p>
                     </li>

@@ -66,7 +66,7 @@ function PendingNotice({ message }: { message: string }) {
   return (
     <div
       role="status"
-      className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
+      className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-[var(--status-warning-bg)] p-4 text-sm text-[var(--status-warning-text)]"
     >
       <ShieldAlert size={18} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
       <p>{message}</p>
@@ -442,11 +442,11 @@ export default function PaymentSummaryPanel({
 
   return (
     <div className="space-y-6">
-      <section className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-100 p-4 text-sm text-slate-800">
-        <CreditCard size={18} className="mt-0.5 shrink-0 text-teal-800" aria-hidden="true" />
+      <section className="flex items-start gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-secondary)] p-4 text-sm text-[var(--text-primary)]">
+        <CreditCard size={18} className="mt-0.5 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
         <div>
           <p className="font-semibold">Booking Payments (Razorpay Test Mode)</p>
-          <p className="mt-1 text-slate-600">
+          <p className="mt-1 text-[var(--text-muted)]">
             Authorized College Administrators initiate backend-verified Razorpay Test Mode orders (<span className="font-mono">rzp_test_*</span>) for approved paid bookings. Orders stay <span className="font-mono">INITIATED</span> until the backend verifies both cryptographic signature and upstream capture (<span className="font-mono">SUCCEEDED</span>). No real card details, CVVs, or UPI PINs are stored by ExpoSync.
           </p>
         </div>
@@ -458,11 +458,11 @@ export default function PaymentSummaryPanel({
         <section className={panel + ' p-6'}>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <span className="inline-block rounded-full bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-900">
+              <span className="inline-block rounded-full bg-[#B68B35]/15 px-2.5 py-1 text-xs font-semibold text-[var(--accent-primary)]">
                 Booking payment summary
               </span>
               <h3 className="mt-2 text-lg font-semibold">{selectedBooking.opportunityTitle}</h3>
-              <p className="mt-1 text-sm text-slate-600">
+              <p className="mt-1 text-sm text-[var(--text-muted)]">
                 Booking reference: {selectedBooking.bookingReference} ·{' '}
                 {selectedBooking.industryName ?? `Industry #${selectedBooking.industryId}`}
               </p>
@@ -474,13 +474,13 @@ export default function PaymentSummaryPanel({
             )}
           </div>
 
-          <dl className="mt-4 grid gap-4 border-t border-slate-100 pt-4 text-sm sm:grid-cols-2 lg:grid-cols-5">
+          <dl className="mt-4 grid gap-4 border-t border-[var(--border-subtle)] pt-4 text-sm sm:grid-cols-2 lg:grid-cols-5">
             <div>
-              <dt className="text-slate-500">Participants</dt>
+              <dt className="text-[var(--text-muted)]">Participants</dt>
               <dd className="mt-1 font-medium">{bookingSummary?.participantCount ?? selectedBooking.participantCount}</dd>
             </div>
             <div>
-              <dt className="text-slate-500">Per-participant fee</dt>
+              <dt className="text-[var(--text-muted)]">Per-participant fee</dt>
               <dd className="mt-1 font-medium">
                 {(bookingSummary?.pricingType ?? selectedBooking.pricingType) === 'FREE'
                   ? 'Free'
@@ -488,33 +488,33 @@ export default function PaymentSummaryPanel({
               </dd>
             </div>
             <div>
-              <dt className="text-slate-500">Authoritative payable</dt>
-              <dd className="mt-1 text-base font-bold text-slate-900">
+              <dt className="text-[var(--text-muted)]">Authoritative payable</dt>
+              <dd className="mt-1 text-base font-bold text-[var(--text-primary)]">
                 {(bookingSummary?.pricingType ?? selectedBooking.pricingType) === 'FREE'
                   ? 'Free'
                   : `${bookingSummary?.currency ?? selectedBooking.currency} ${(bookingSummary?.totalAmount ?? selectedBooking.totalAmount).toLocaleString()}`}
               </dd>
             </div>
             <div>
-              <dt className="text-slate-500">Booking status</dt>
+              <dt className="text-[var(--text-muted)]">Booking status</dt>
               <dd className="mt-1"><Status value={bookingSummary?.bookingStatus ?? selectedBooking.bookingStatus} /></dd>
             </div>
             <div>
-              <dt className="text-slate-500">Payment status</dt>
+              <dt className="text-[var(--text-muted)]">Payment status</dt>
               <dd className="mt-1"><Status value={bookingSummary?.paymentStatus ?? selectedBooking.paymentStatus} /></dd>
             </div>
           </dl>
 
           {mode === 'college' && (
-            <div className="mt-5 space-y-5 border-t border-slate-100 pt-4">
+            <div className="mt-5 space-y-5 border-t border-[var(--border-subtle)] pt-4">
               {!canSettlePayments && (
-                <p className="text-sm text-slate-600">
+                <p className="text-sm text-[var(--text-muted)]">
                   Faculty Coordinators have read-only payment visibility. Payment initiation, checkout, and retry require College Administrator authority.
                 </p>
               )}
 
               {(bookingSummary?.pricingType ?? selectedBooking.pricingType) === 'FREE' && (
-                <p className="text-sm text-slate-600">
+                <p className="text-sm text-[var(--text-muted)]">
                   This is a free exposure program; no payment or checkout action is required.
                 </p>
               )}
@@ -524,7 +524,7 @@ export default function PaymentSummaryPanel({
               )}
 
               {currentTransaction?.reconciliationRequired && (
-                <div role="alert" className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+                <div role="alert" className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-[var(--status-warning-bg)] p-4 text-sm text-[var(--status-warning-text)]">
                   <AlertTriangle size={18} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
                   <p>
                     {currentTransaction.reconciliationReason
@@ -534,13 +534,13 @@ export default function PaymentSummaryPanel({
               )}
 
               {canSettlePayments && canResume && currentTransaction && (
-                <div className="space-y-3 rounded-xl border border-teal-200 bg-teal-50/70 p-4 text-sm">
+                <div className="space-y-3 rounded-xl border border-[var(--border-gold)]/50 bg-[#B68B35]/15/70 p-4 text-sm">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <p className="font-semibold text-teal-950">
+                      <p className="font-semibold text-[var(--text-primary)]">
                         Initiated test order awaiting verification ({currentTransaction.paymentReference})
                       </p>
-                      <p className="mt-1 text-xs text-teal-900">
+                      <p className="mt-1 text-xs text-[var(--accent-primary)]">
                         Order <span className="font-mono">{currentTransaction.providerOrderId}</span> · Amount{' '}
                         {currentTransaction.currency} {currentTransaction.totalAmount.toLocaleString()} · Order creation does not mark the booking settled until backend verification succeeds.
                       </p>
@@ -580,7 +580,7 @@ export default function PaymentSummaryPanel({
                   { ...currentTransaction, bookingStatus: effectiveBookingStatus },
                   canSettlePayments,
                 ) && (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-950">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/40 bg-[var(--status-error-bg)] p-4 text-sm text-[var(--status-error-text)]">
                   <div>
                     <p className="font-semibold">Latest payment attempt failed</p>
                     <p className="mt-0.5 text-xs">
@@ -635,19 +635,19 @@ export default function PaymentSummaryPanel({
         </section>
       )}
 
-      {actionStatus && <p role="status" className="text-sm font-medium text-teal-800">{actionStatus}</p>}
-      {actionError && <p role="alert" className="text-sm text-rose-800">{actionError}</p>}
+      {actionStatus && <p role="status" className="text-sm font-medium text-[var(--accent-primary)]">{actionStatus}</p>}
+      {actionError && <p role="alert" className="text-sm text-[var(--status-error-text)]">{actionError}</p>}
 
       {receiptRecord && receiptRecord.paymentStatus === 'SUCCEEDED' && (
         <section className={panel + ' p-6'}>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--status-success-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--status-success-text)]">
                 <Receipt size={13} aria-hidden="true" />
                 Verified payment receipt {receiptRecord.testMode ? '(Test Mode)' : ''}
               </span>
               <h3 className="mt-2 text-lg font-semibold">{receiptRecord.opportunityTitle}</h3>
-              <p className="mt-1 text-xs text-slate-600">
+              <p className="mt-1 text-xs text-[var(--text-muted)]">
                 {receiptRecord.industryName ?? 'Host industry'}
                 {receiptRecord.collegeName ? ` · ${receiptRecord.collegeName}` : ''}
               </p>
@@ -656,31 +656,31 @@ export default function PaymentSummaryPanel({
               Close receipt
             </button>
           </div>
-          <dl className="mt-4 grid gap-4 border-t border-slate-100 pt-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+          <dl className="mt-4 grid gap-4 border-t border-[var(--border-subtle)] pt-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
             <div>
-              <dt className="text-slate-500">Transaction / Payment ref</dt>
+              <dt className="text-[var(--text-muted)]">Transaction / Payment ref</dt>
               <dd className="mt-1 font-mono text-xs font-semibold">
                 {receiptRecord.transactionReference ?? receiptRecord.paymentReference ?? '—'}
               </dd>
             </div>
             <div>
-              <dt className="text-slate-500">Booking reference</dt>
+              <dt className="text-[var(--text-muted)]">Booking reference</dt>
               <dd className="mt-1 font-medium">{receiptRecord.bookingReference}</dd>
             </div>
             <div>
-              <dt className="text-slate-500">Verified amount</dt>
+              <dt className="text-[var(--text-muted)]">Verified amount</dt>
               <dd className="mt-1 font-semibold">
                 {receiptRecord.currency} {receiptRecord.totalAmount.toLocaleString()} ({receiptRecord.participantCount} participants)
               </dd>
             </div>
             <div>
-              <dt className="text-slate-500">Settled at</dt>
+              <dt className="text-[var(--text-muted)]">Settled at</dt>
               <dd className="mt-1 font-medium">
                 {receiptRecord.settledAt ? dateTime(receiptRecord.settledAt) : '—'}
               </dd>
             </div>
           </dl>
-          <p className="mt-4 border-t border-slate-100 pt-3 text-xs text-slate-500">
+          <p className="mt-4 border-t border-[var(--border-subtle)] pt-3 text-xs text-[var(--text-muted)]">
             Receipt summary reflects backend-verified settlement values only. Tax invoices and downloadable PDF receipts are not generated in Test Mode.
           </p>
         </section>
@@ -694,7 +694,7 @@ export default function PaymentSummaryPanel({
                 <Status value={detailRecord.paymentStatus} />
                 {detailRecord.bookingStatus && <Status value={detailRecord.bookingStatus} />}
                 {detailRecord.testMode && (
-                  <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
+                  <span className="rounded-full bg-[var(--bg-surface-secondary)] px-2.5 py-0.5 text-xs font-medium text-[var(--text-secondary)]">
                     Razorpay Test Mode
                   </span>
                 )}
@@ -708,27 +708,27 @@ export default function PaymentSummaryPanel({
             </button>
           </div>
 
-          <dl className="grid gap-4 border-t border-slate-100 pt-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+          <dl className="grid gap-4 border-t border-[var(--border-subtle)] pt-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
             <div>
-              <dt className="text-slate-500">Payment reference</dt>
+              <dt className="text-[var(--text-muted)]">Payment reference</dt>
               <dd className="mt-1 font-mono text-xs font-semibold">
                 {detailRecord.paymentReference ?? detailRecord.transactionReference ?? '—'}
               </dd>
             </div>
             <div>
-              <dt className="text-slate-500">Order / Provider ID</dt>
+              <dt className="text-[var(--text-muted)]">Order / Provider ID</dt>
               <dd className="mt-1 font-mono text-xs">
                 {detailRecord.providerOrderId ?? 'Redacted / N/A'}
               </dd>
             </div>
             <div>
-              <dt className="text-slate-500">Amount</dt>
+              <dt className="text-[var(--text-muted)]">Amount</dt>
               <dd className="mt-1 font-semibold">
                 {detailRecord.currency} {detailRecord.totalAmount.toLocaleString()}
               </dd>
             </div>
             <div>
-              <dt className="text-slate-500">Created / Settled</dt>
+              <dt className="text-[var(--text-muted)]">Created / Settled</dt>
               <dd className="mt-1">
                 {dateTime(detailRecord.createdAt)}
                 {detailRecord.settledAt ? ` → Settled ${dateTime(detailRecord.settledAt)}` : ''}
@@ -737,8 +737,8 @@ export default function PaymentSummaryPanel({
           </dl>
 
           {!!detailRecord.attempts?.length && (
-            <div className="space-y-2 border-t border-slate-100 pt-4">
-              <h4 className="text-sm font-semibold text-slate-800">Attempt history</h4>
+            <div className="space-y-2 border-t border-[var(--border-subtle)] pt-4">
+              <h4 className="text-sm font-semibold text-[var(--text-primary)]">Attempt history</h4>
               <Table headers={['Attempt', 'Event', 'Status', 'Order ID', 'Details', 'Time']} empty="">
                 {detailRecord.attempts.map(entry => (
                   <tr key={entry.id}>
@@ -780,13 +780,13 @@ export default function PaymentSummaryPanel({
           }
         >
           {!!payments.length && payments.map(item => (
-            <tr key={item.id} className="hover:bg-slate-50">
+            <tr key={item.id} className="hover:bg-[var(--bg-surface-secondary)]">
               <td className="font-mono text-xs font-semibold">{item.bookingReference}</td>
               <td>
                 <p className="font-medium">{item.opportunityTitle}</p>
-                {item.failureReason && <p className="text-xs text-rose-700">{item.failureReason}</p>}
+                {item.failureReason && <p className="text-xs text-[var(--status-error-text)]">{item.failureReason}</p>}
                 {item.reconciliationRequired && (
-                  <p className="text-xs font-medium text-amber-800">
+                  <p className="text-xs font-medium text-[var(--status-warning-text)]">
                     Reconciliation flagged{item.reconciliationReason ? `: ${item.reconciliationReason}` : ''}
                   </p>
                 )}
