@@ -55,3 +55,14 @@ export const topBarAvatarClass =
 
 export const sidebarLogoClass =
   'grid size-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[#B68B35] to-[#E8C779] text-[#080808] shadow-sm'
+
+export const TOPBAR_DROPDOWN_EVENT = 'exposync:topbar-dropdown-open'
+export type TopBarDropdownSource = 'account' | 'notifications'
+
+export function shouldCloseTopBarDropdown(
+  isOpen: boolean,
+  ownSource: TopBarDropdownSource,
+  openedSource: TopBarDropdownSource | undefined,
+) {
+  return isOpen && Boolean(openedSource) && ownSource !== openedSource
+}

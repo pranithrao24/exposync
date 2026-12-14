@@ -17,7 +17,7 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router'
 import engineeringLabImg from '../../assets/images/engineering-lab.jpg'
-import heroRoboticsImg from '../../assets/images/hero-robotics.jpg'
+import heroIndustrialVisitImg from '../../assets/images/hero-industrial-visit.jpg'
 import studentsCollabImg from '../../assets/images/students-collab.jpg'
 import { Flashcard } from '../../components/ui/Flashcard'
 import { InfoModal } from '../../components/ui/InfoModal'
@@ -247,15 +247,15 @@ export default function LandingPage() {
               <div className="relative overflow-hidden rounded-3xl border border-[#B68B35]/45 bg-[#080808] p-2 shadow-[var(--shadow-gold)]">
                 <div className="relative overflow-hidden rounded-2xl">
                   <img
-                    src={heroRoboticsImg}
-                    alt="Automated industrial robotics arm in a modern manufacturing facility"
+                    src={heroIndustrialVisitImg}
+                    alt="Engineering trainees and supervisors wearing safety hard hats and protective eyewear reviewing an inspection checklist inside an industrial facility"
                     width={1280}
-                    height={853}
-                    className="aspect-[4/3] w-full object-cover opacity-90"
+                    height={851}
+                    className="aspect-[4/3] w-full object-cover object-[center_20%]"
                   />
                   <div
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#080808] via-[#080808]/25 to-transparent"
+                    className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#080808]/75 via-[#080808]/15 to-transparent"
                   />
                 </div>
 
@@ -393,15 +393,15 @@ export default function LandingPage() {
                     <div className="relative aspect-[16/10] overflow-hidden bg-[#080808]">
                       <img
                         src={item.image}
-                        alt={`${item.title} illustration`}
-                        width={640}
-                        height={400}
+                        alt={item.imageAlt}
+                        width={1280}
+                        height={853}
                         loading="lazy"
-                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                        className="h-full w-full object-cover object-[center_22%] transition-transform duration-300 group-hover:scale-105"
                       />
                       <div
                         aria-hidden="true"
-                        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#080808]/80 via-transparent to-transparent"
+                        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#080808]/55 via-transparent to-transparent"
                       />
                       <span
                         className={`absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${item.badgeClass}`}
@@ -692,7 +692,7 @@ export default function LandingPage() {
               A Digital Platform for Industry–Academia Collaboration and Practical Industrial Exposure.
             </p>
             <p className="mt-3 text-xs text-[var(--text-muted)]">
-              Photography: Henrysz (CC BY 4.0), AIU Kuwait (CC BY-SA 4.0), and Southern Arkansas University (CC BY-SA 3.0) via Wikimedia Commons. Typography: Outfit &amp; DM Sans (SIL OFL 1.1).
+              Photography: vicwag (CC0), U.S. Navy &amp; ENERGY.GOV (Public domain), Prabhupuducherry (CC BY-SA 3.0), Social Bazaari &amp; Robolab tech (CC BY-SA 4.0), AIU Kuwait (CC BY-SA 4.0), and Southern Arkansas University (CC BY-SA 3.0) via Wikimedia Commons. Typography: Outfit &amp; DM Sans (SIL OFL 1.1).
             </p>
           </div>
 
@@ -751,10 +751,10 @@ export default function LandingPage() {
             <div className="overflow-hidden rounded-xl border border-[var(--border-gold)]/40 bg-[#080808]">
               <img
                 src={selectedExposure.image}
-                alt={`${selectedExposure.title} illustration`}
-                width={640}
-                height={400}
-                className="aspect-[16/10] w-full object-cover"
+                alt={selectedExposure.imageAlt}
+                width={1280}
+                height={853}
+                className="aspect-[16/10] w-full object-cover object-[center_22%]"
               />
             </div>
 

@@ -1,10 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { Bell, ShieldAlert } from 'lucide-react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { dateTime } from '../../pages/admin/adminData'
 import { getNotificationSummary, markNotificationRead } from '../../services/notificationService'
 import { resolveSafeNotificationRoute } from '../../types/notification'
 import type { NotificationPortal, NotificationRecord } from '../../types/notification'
+import {
+  TOPBAR_DROPDOWN_EVENT,
+  shouldCloseTopBarDropdown,
+} from '../ui/dashboardChromeStyles'
+import type { TopBarDropdownSource } from '../ui/dashboardChromeStyles'
 
 export const NOTIFICATION_SYNC_EVENT = 'exposync:notifications-updated'
 const POLL_INTERVAL_MS = 60_000
@@ -18,7 +23,9 @@ function inferPortalFromPath(path: string): NotificationPortal | null {
 }
 
 export default function NotificationBell({ notificationsPath }: { notificationsPath: string }) {
-  const [open, setOpen] = useState(false)
+  const { pathname } = useLocation()
+  const [openPath, setOpenPath] = useState<string | null>(null)
+  const open = openPath === pathname
   const [unreadCount, setUnreadCount] = useState<number | null>(null)
   const [recent, setRecent] = useState<NotificationRecord[]>([])
   const [unavailable, setUnavailable] = useState(false)
@@ -30,24 +37,35 @@ export default function NotificationBell({ notificationsPath }: { notificationsP
   const portal = inferPortalFromPath(notificationsPath)
 
   useEffect(() => {
+    function onOtherDropdownOpen(event: Event) {
+      const detail = (event as CustomEvent<{ source?: TopBarDropdownSource }>).detail
+      if (shouldCloseTopBarDropdown(open, 'notifications', detail?.source)) {
+        setOpenPath(null)
+      }
+    }
+    window.addEventListener(TOPBAR_DROPDOWN_EVENT, onOtherDropdownOpen)
+    return () => window.removeEventListener(TOPBAR_DROPDOWN_EVENT, onOtherDropdownOpen)
+  }, [open])
+
+  useEffect(() => {
     if (!open) return
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
         event.preventDefault()
-        setOpen(false)
+        setOpenPath(null)
         triggerRef.current?.focus()
       }
     }
-    function onPointerDown(event: MouseEvent) {
+    function onPointerDown(event: PointerEvent) {
       if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        setOpen(false)
+        setOpenPath(null)
       }
     }
     window.addEventListener('keydown', onKeyDown)
-    window.addEventListener('mousedown', onPointerDown)
+    window.addEventListener('pointerdown', onPointerDown)
     return () => {
       window.removeEventListener('keydown', onKeyDown)
-      window.removeEventListener('mousedown', onPointerDown)
+      window.removeEventListener('pointerdown', onPointerDown)
     }
   }, [open])
 
@@ -109,7 +127,7 @@ export default function NotificationBell({ notificationsPath }: { notificationsP
         // Keep navigation responsive even if mark-read fails transiently
       }
     }
-    setOpen(false)
+    setOpenPath(null)
   }
 
   return (
@@ -120,7 +138,17 @@ export default function NotificationBell({ notificationsPath }: { notificationsP
         aria-label="Notifications"
         aria-expanded={open}
         aria-haspopup="true"
-        onClick={() => setOpen(current => !current)}
+        onClick={() => {
+          const next = !open
+          setOpenPath(next ? pathname : null)
+          if (next) {
+            window.dispatchEvent(
+              new CustomEvent(TOPBAR_DROPDOWN_EVENT, {
+                detail: { source: 'notifications' satisfies TopBarDropdownSource },
+              }),
+            )
+          }
+        }}
         className="relative rounded-lg p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-surface-secondary)] expo-focus-transition"
       >
         <Bell size={19} aria-hidden="true" />
@@ -139,7 +167,7 @@ export default function NotificationBell({ notificationsPath }: { notificationsP
             <span className="text-sm font-semibold text-[var(--text-primary)]">Notifications</span>
             <Link
               to={notificationsPath}
-              onClick={() => setOpen(false)}
+              onClick={() => setOpenPath(null)}
               className="text-xs font-semibold text-[var(--accent-primary)] hover:underline"
             >
               View history

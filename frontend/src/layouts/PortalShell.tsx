@@ -95,11 +95,12 @@ function GoogleAccountLink({ portal }: { portal: Portal }) {
     }
   }
 
+  if (!enabled) return null
+
   return <section className="mt-8 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6">
     <h2 className="text-xl font-semibold">Link Google account</h2>
     <p className="mt-2 text-sm text-[var(--text-muted)]">Confirm your password, then sign in to Google to link that identity to this account.</p>
-    {!enabled && <p className="mt-3 text-sm text-[var(--text-muted)]">Google Sign-In is not configured.</p>}
-    {enabled && browserOrigin !== window.location.origin && <p role="alert" className="mt-3 text-sm text-[var(--status-warning-text)]">
+    {browserOrigin !== window.location.origin && <p role="alert" className="mt-3 text-sm text-[var(--status-warning-text)]">
       Open the configured app origin to link Google: <a className="underline" href={`${browserOrigin}/portals/${portal}`}>{browserOrigin}</a>.
     </p>}
     <form className="mt-4 flex flex-wrap items-end gap-3" onSubmit={event => void submit(event)}>

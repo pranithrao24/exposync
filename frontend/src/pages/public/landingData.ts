@@ -16,17 +16,18 @@ import {
   UserCheck,
   Wrench,
 } from 'lucide-react'
-import industrialVisitsImg from '../../assets/exposures/industrial-visits.svg'
-import practicalTrainingImg from '../../assets/exposures/practical-training.svg'
-import professionalShadowingImg from '../../assets/exposures/professional-shadowing.svg'
-import liveProjectsImg from '../../assets/exposures/live-industry-projects.svg'
-import supervisedEquipmentImg from '../../assets/exposures/supervised-equipment-usage.svg'
+import industrialVisitsImg from '../../assets/images/exposure-industrial-visit.jpg'
+import practicalTrainingImg from '../../assets/images/exposure-practical-training.jpg'
+import professionalShadowingImg from '../../assets/images/exposure-professional-shadowing.jpg'
+import liveProjectsImg from '../../assets/images/exposure-live-industry-project.jpg'
+import supervisedEquipmentImg from '../../assets/images/exposure-supervised-equipment.jpg'
 
 export type ExposureTypeInfo = {
   id: string
   title: string
   shortDesc: string
   image: string
+  imageAlt: string
   icon: LucideIcon
   badgeClass: string
   borderClass: string
@@ -43,8 +44,9 @@ export const EXPOSURE_TYPES: ExposureTypeInfo[] = [
     title: 'Industrial Visits',
     shortDesc: 'Guided facility walkthroughs connecting classroom concepts to live production floors.',
     image: industrialVisitsImg,
+    imageAlt: 'Participants in safety helmets and high-visibility vests on a guided industrial site walkthrough',
     icon: Factory,
-    badgeClass: 'bg-blue-100 text-blue-800 dark:bg-blue-500/20 dark:text-blue-300',
+    badgeClass: 'bg-white/90 text-blue-800 border border-blue-200/80 backdrop-blur-md dark:bg-[#080808]/85 dark:text-blue-300 dark:border-blue-400/35',
     borderClass: 'hover:border-blue-500/60',
     iconBgClass: 'bg-blue-600 text-white',
     whatItMeans:
@@ -66,8 +68,9 @@ export const EXPOSURE_TYPES: ExposureTypeInfo[] = [
     title: 'Practical Training',
     shortDesc: 'Hands-on technical workshops and skill-building sessions led by industry practitioners.',
     image: practicalTrainingImg,
+    imageAlt: 'Engineering student wearing safety goggles during hands-on workshop training',
     icon: Wrench,
-    badgeClass: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300',
+    badgeClass: 'bg-white/90 text-emerald-800 border border-emerald-200/80 backdrop-blur-md dark:bg-[#080808]/85 dark:text-emerald-300 dark:border-emerald-400/35',
     borderClass: 'hover:border-emerald-500/60',
     iconBgClass: 'bg-emerald-600 text-white',
     whatItMeans:
@@ -89,8 +92,9 @@ export const EXPOSURE_TYPES: ExposureTypeInfo[] = [
     title: 'Professional Shadowing',
     shortDesc: 'Focused observation alongside practicing engineers, analysts, and operations leads.',
     image: professionalShadowingImg,
+    imageAlt: 'Engineering students observing an industry instructor demonstrating a CNC machine',
     icon: Eye,
-    badgeClass: 'bg-violet-100 text-violet-800 dark:bg-violet-500/20 dark:text-violet-300',
+    badgeClass: 'bg-white/90 text-violet-800 border border-violet-200/80 backdrop-blur-md dark:bg-[#080808]/85 dark:text-violet-300 dark:border-violet-400/35',
     borderClass: 'hover:border-violet-500/60',
     iconBgClass: 'bg-violet-600 text-white',
     whatItMeans:
@@ -112,8 +116,9 @@ export const EXPOSURE_TYPES: ExposureTypeInfo[] = [
     title: 'Live Industry Projects',
     shortDesc: 'Mentor-guided individual or team deliverables solving real operational challenges.',
     image: liveProjectsImg,
+    imageAlt: 'Engineering students collaborating on an applied robotics project prototype',
     icon: FolderKanban,
-    badgeClass: 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300',
+    badgeClass: 'bg-white/90 text-amber-800 border border-amber-200/80 backdrop-blur-md dark:bg-[#080808]/85 dark:text-amber-300 dark:border-amber-400/35',
     borderClass: 'hover:border-amber-500/60',
     iconBgClass: 'bg-amber-500 text-slate-950',
     whatItMeans:
@@ -135,8 +140,9 @@ export const EXPOSURE_TYPES: ExposureTypeInfo[] = [
     title: 'Supervised Equipment Usage',
     shortDesc: 'Controlled access to specialized laboratory or industrial instrumentation under safety oversight.',
     image: supervisedEquipmentImg,
+    imageAlt: 'Research engineer wearing safety glasses operating PLC-controlled industrial equipment',
     icon: Cpu,
-    badgeClass: 'bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-300',
+    badgeClass: 'bg-white/90 text-rose-800 border border-rose-200/80 backdrop-blur-md dark:bg-[#080808]/85 dark:text-rose-300 dark:border-rose-400/35',
     borderClass: 'hover:border-rose-500/60',
     iconBgClass: 'bg-rose-600 text-white',
     whatItMeans:

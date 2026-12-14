@@ -10,12 +10,9 @@ import { ThemeToggle } from '../../components/ui/ThemeToggle'
 import { api } from '../../services/api'
 import {
   action,
-  beginGoogleFlow,
   documentTypes,
   field,
-  useGoogleAvailability,
 } from './authShared'
-import type { GoogleAvailability } from './authShared'
 
 const types = ['student', 'college', 'industry'] as const
 type Kind = typeof types[number]
@@ -34,18 +31,6 @@ function withEvidence(details: object, fields: FormData, kind: Kind) {
     evidence.append(name, file)
   }
   return evidence
-}
-
-function GoogleAvailabilityMessage({ availability }: { availability: GoogleAvailability }) {
-  if (availability.loading) return <p className="mt-3 text-sm text-[var(--text-muted)]">Checking Google Sign-In availability…</p>
-  if (!availability.status?.enabled) return <p className="mt-3 text-sm text-[var(--text-muted)]">Google Sign-In is not configured.</p>
-  if (availability.status.browserOrigin !== window.location.origin) {
-    const destination = `${availability.status.browserOrigin}${window.location.pathname}`
-    return <p role="alert" className="mt-3 text-sm text-amber-800 dark:text-amber-300">
-      Google Sign-In requires the configured app origin. <a className="underline" href={destination}>Open it here</a>.
-    </p>
-  }
-  return null
 }
 
 export function AuthLayout({ title, children }: { title: string; children: ReactNode }) {
@@ -115,9 +100,7 @@ export function AuthLayout({ title, children }: { title: string; children: React
 export function LoginPage() {
   const { account, loading, login } = useAuth()
   const navigate = useNavigate()
-  const google = useGoogleAvailability()
   const [busy, setBusy] = useState(false)
-  const [googleBusy, setGoogleBusy] = useState(false)
   const [error, setError] = useState('')
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -136,16 +119,6 @@ export function LoginPage() {
       setBusy(false)
     }
   }
-  async function googleLogin() {
-    setGoogleBusy(true)
-    setError('')
-    try {
-      await beginGoogleFlow('/auth/google/login/start')
-    } catch {
-      setError('Google sign-in could not be started. Try again or use your password.')
-      setGoogleBusy(false)
-    }
-  }
   if (account) return <Navigate to={`/portals/${homePortal(account.roles)}`} replace />
   return (
     <AuthLayout title="Sign in">
@@ -155,15 +128,6 @@ export function LoginPage() {
         {error && <p role="alert" className="text-red-700 dark:text-rose-300">{error}</p>}
         <button className={action} disabled={busy || loading}>Sign in</button>
       </form>
-      <div className="mt-5 border-t border-[var(--border-subtle)] pt-5">
-        <button type="button" className={action}
-          disabled={google.loading || !google.status?.enabled
-            || google.status.browserOrigin !== window.location.origin || googleBusy}
-          onClick={() => void googleLogin()}>
-          {googleBusy ? 'Connecting to Google…' : 'Continue with Google'}
-        </button>
-        <GoogleAvailabilityMessage availability={google} />
-      </div>
       <p className="mt-5"><Link className="font-medium text-[var(--accent-primary)] underline" to="/register">Create an account</Link></p>
       <p className="mt-3"><Link className="font-medium text-[var(--accent-primary)] underline" to="/application">Review or update an organization application</Link></p>
       <p className="mt-3"><Link className="font-medium text-[var(--accent-primary)] underline" to="/verify-email">Resend verification email</Link></p>
@@ -173,12 +137,9 @@ export function LoginPage() {
 
 export function RegistrationPage() {
   const [kind, setKind] = useState<Kind>('student')
-  const [method, setMethod] = useState<'password' | 'google'>('password')
-  const google = useGoogleAvailability()
   const [colleges, setColleges] = useState<College[]>([])
   const [collegeState, setCollegeState] = useState<'loading' | 'loaded' | 'error'>('loading')
   const [busy, setBusy] = useState(false)
-  const [googleBusy, setGoogleBusy] = useState(false)
   const [done, setDone] = useState(false)
   const [error, setError] = useState('')
   useEffect(() => {
@@ -192,25 +153,6 @@ export function RegistrationPage() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
-    if (method === 'google') {
-      setGoogleBusy(true)
-      setError('')
-      try {
-        await beginGoogleFlow('/auth/google/register/start', withEvidence({
-          kind,
-          displayName: data.get('displayName'),
-          ...(kind === 'student' ? { collegeId: Number(data.get('collegeId')) }
-            : { organizationName: data.get('organizationName') }),
-        }, data, kind))
-      } catch (failure) {
-        const status = axios.isAxiosError(failure) ? failure.response?.status : undefined
-        setError(!axios.isAxiosError(failure) && failure instanceof Error ? failure.message
-          : status === 400 || status === 413 ? 'Check the registration details and document files.'
-          : 'Google registration could not be started. Try again.')
-        setGoogleBusy(false)
-      }
-      return
-    }
     const password = String(data.get('password'))
     if (new TextEncoder().encode(password).length > 72) {
       setError('The password must fit within 72 UTF-8 bytes.')
@@ -243,11 +185,9 @@ export function RegistrationPage() {
             {types.map(value => <option key={value} value={value}>{value[0].toUpperCase() + value.slice(1)}</option>)}
           </select></label>
           <label className="block">Full name<input className={field} name="displayName" autoComplete="name" maxLength={120} required /></label>
-          {method === 'password' ? <>
-            <label className="block">Email<input className={field} name="email" type="email" autoComplete="email" maxLength={254} required /></label>
-            <label className="block">Password<input className={field} name="password" type="password" autoComplete="new-password" minLength={12} maxLength={72} required /></label>
-            <p className="text-sm text-[var(--text-muted)]">Use at least 12 characters.</p>
-          </> : <p className="text-sm text-[var(--text-muted)]">Google will provide your verified email address after you sign in.</p>}
+          <label className="block">Email<input className={field} name="email" type="email" autoComplete="email" maxLength={254} required /></label>
+          <label className="block">Password<input className={field} name="password" type="password" autoComplete="new-password" minLength={12} maxLength={72} required /></label>
+          <p className="text-sm text-[var(--text-muted)]">Use at least 12 characters.</p>
           {kind === 'student' ? <label className="block">Verified college
             <select className={field} name="collegeId" defaultValue="" required>
               <option value="">{collegeState === 'loading' ? 'Loading colleges…' : colleges.length ? 'Select your college' : 'No colleges available'}</option>
@@ -269,30 +209,7 @@ export function RegistrationPage() {
             </label>
           </fieldset>}
           {error && <p role="alert" className="text-rose-700 dark:text-rose-300">{error}</p>}
-          {method === 'password'
-            ? <div className="flex flex-wrap gap-3">
-              <button className={action} disabled={busy || (kind === 'student' && colleges.length === 0)}>Submit registration</button>
-              <button type="button" className="expo-btn-outline-gold rounded-lg px-4 py-2 font-semibold disabled:opacity-50"
-                disabled={google.loading || !google.status?.enabled
-                  || google.status.browserOrigin !== window.location.origin || googleBusy}
-                onClick={() => { setError(''); setMethod('google') }}>
-                Register with Google
-              </button>
-            </div>
-            : <div className="flex flex-wrap gap-3">
-              <button className={action} disabled={googleBusy || !google.status?.enabled
-                || google.status.browserOrigin !== window.location.origin || (kind === 'student' && colleges.length === 0)}>
-                {googleBusy ? 'Connecting to Google…' : 'Continue with Google'}
-              </button>
-              <button type="button" className="expo-btn-outline-gold rounded-lg px-4 py-2 font-semibold disabled:opacity-50"
-                disabled={googleBusy} onClick={() => { setError(''); setMethod('password') }}>
-                Use email and password
-              </button>
-            </div>}
-          {method === 'password' && <GoogleAvailabilityMessage availability={google} />}
-          {method === 'google' && google.status?.enabled
-            && google.status.browserOrigin !== window.location.origin
-            && <GoogleAvailabilityMessage availability={google} />}
+          <button className={action} disabled={busy || (kind === 'student' && colleges.length === 0)}>Submit registration</button>
         </form>}
       {done && <p className="mt-5"><Link to="/verify-email" className="font-medium text-[var(--accent-primary)] underline">Request a new verification link</Link></p>}
       <p className="mt-5"><Link to="/login" className="font-medium text-[var(--accent-primary)] underline">Back to sign in</Link></p>

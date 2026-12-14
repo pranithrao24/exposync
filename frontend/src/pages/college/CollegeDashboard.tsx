@@ -2,9 +2,9 @@ import axios from 'axios'
 import { lazy, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import {
-  Award, BadgeCheck, Bell, BriefcaseBusiness, Building2, CalendarCheck, ChevronDown,
+  Award, BadgeCheck, Bell, BriefcaseBusiness, Building2, CalendarCheck,
   ChevronRight, ClipboardCheck, ClipboardList, CreditCard, FilePlus2, FolderKanban, GraduationCap,
-  LayoutDashboard, LogOut, Menu, MessageSquare, PanelLeftClose, QrCode, Settings, Star, Users, X,
+  LayoutDashboard, Menu, MessageSquare, PanelLeftClose, QrCode, Settings, Star, Users, X,
 } from 'lucide-react'
 import { Link, NavLink, Navigate, useLocation, useNavigate } from 'react-router'
 import NotificationBell from '../../components/notifications/NotificationBell'
@@ -13,11 +13,11 @@ import {
   MobileDrawerBackdrop,
   PortalWelcomeBanner,
 } from '../../components/ui/DashboardChrome'
+import { AccountMenu } from '../../components/ui/AccountMenu'
 import {
   floatingSidebarClass,
   sidebarLogoClass,
   sidebarNavItemClass,
-  topBarAvatarClass,
   topBarClass,
   useMobileDrawerEscape,
 } from '../../components/ui/dashboardChromeStyles'
@@ -874,28 +874,15 @@ function CollegeDashboardContent({ account }: { account: NonNullable<ReturnType<
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <ThemeToggle compact />
           <NotificationBell notificationsPath={root + '/notifications'} />
-          <details
-            className="relative"
-            onKeyDown={event => {
-              if (event.key === 'Escape') {
-                event.currentTarget.removeAttribute('open')
-                event.currentTarget.querySelector('summary')?.focus()
-              }
-            }}
-          >
-          <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-2 py-1 text-sm font-semibold hover:bg-[var(--bg-surface-secondary)]">
-            <span className={topBarAvatarClass}>CO</span>
-            <span className="hidden max-w-40 truncate sm:inline">{overviewResult.data?.accountName ?? 'College account'}</span><ChevronDown size={15} />
-          </summary>
-          <div className={panel + ' expo-modal-in absolute right-0 z-30 mt-2 w-48 border-[var(--border-gold)]/45 p-1 shadow-[var(--shadow-lg)]'}>
-            <Link to={root + '/settings'} onClick={event => event.currentTarget.closest('details')?.removeAttribute('open')}
-              className="block rounded px-3 py-2 text-sm text-[var(--text-primary)] hover:bg-[var(--bg-surface-secondary)]">Account settings</Link>
-            <button type="button" onClick={() => void signOut()} disabled={signingOut}
-              className="flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm text-[var(--text-primary)] hover:bg-[var(--bg-surface-secondary)]">
-              <LogOut size={15} /> {signingOut ? 'Signing out…' : 'Sign out'}
-            </button>
-          </div>
-        </details>
+          <AccountMenu
+            initials="CO"
+            label={overviewResult.data?.accountName ?? 'College account'}
+            links={[{ to: root + '/settings', label: 'Account settings' }]}
+            panelClassName={panel}
+            onSignOut={signOut}
+            signingOut={signingOut}
+            mobileDrawerOpen={mobileOpen}
+          />
         </div>
       </header>
       <main id="college-content" className="mx-auto w-full max-w-[94rem] px-4 py-7 sm:px-8">

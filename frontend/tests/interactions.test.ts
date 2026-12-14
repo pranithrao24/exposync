@@ -7,7 +7,9 @@ import {
 } from '../src/context/toastContextValue.ts'
 import type { ToastRecord } from '../src/context/toastContextValue.ts'
 import {
+  TOPBAR_DROPDOWN_EVENT,
   floatingSidebarClass,
+  shouldCloseTopBarDropdown,
   sidebarNavItemClass,
   topBarClass,
 } from '../src/components/ui/dashboardChromeStyles.ts'
@@ -85,4 +87,14 @@ test('Royal Midnight and Royal Ivory semantic colour pairs meet WCAG 2.2 AA cont
     const ratio = contrastRatio(pair.fg, pair.bg)
     assert.ok(ratio >= pair.min, `${pair.name} contrast ${ratio.toFixed(2)}:1 < ${pair.min}:1`)
   }
+})
+
+test('TopBar dropdown mutual exclusion closes only the opposing open menu', () => {
+  assert.equal(TOPBAR_DROPDOWN_EVENT, 'exposync:topbar-dropdown-open')
+  assert.equal(shouldCloseTopBarDropdown(true, 'account', 'notifications'), true)
+  assert.equal(shouldCloseTopBarDropdown(true, 'notifications', 'account'), true)
+  assert.equal(shouldCloseTopBarDropdown(true, 'account', 'account'), false)
+  assert.equal(shouldCloseTopBarDropdown(true, 'notifications', 'notifications'), false)
+  assert.equal(shouldCloseTopBarDropdown(false, 'account', 'notifications'), false)
+  assert.equal(shouldCloseTopBarDropdown(true, 'account', undefined), false)
 })
