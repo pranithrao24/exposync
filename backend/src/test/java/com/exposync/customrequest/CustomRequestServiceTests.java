@@ -263,6 +263,131 @@ class CustomRequestServiceTests {
                 eq("View Request"));
     }
 
+    @Test
+    @SuppressWarnings("unchecked")
+    void scheduleRequestRejectsLinkingPrivateOpportunityOfAnotherCollege() throws Exception {
+        JdbcClient jdbc = mock(JdbcClient.class);
+        JdbcClient.StatementSpec spec = mock(JdbcClient.StatementSpec.class);
+        var lastSql = new java.util.concurrent.atomic.AtomicReference<String>("");
+        when(jdbc.sql(anyString())).thenAnswer(inv -> {
+            lastSql.set(inv.getArgument(0));
+            return spec;
+        });
+        when(spec.param(any())).thenReturn(spec);
+        when(spec.params(any(), any())).thenReturn(spec);
+
+        ResultSet industryScope = mock(ResultSet.class);
+        when(industryScope.getLong("industry_id")).thenReturn(2L);
+        when(industryScope.getBoolean("industry_admin")).thenReturn(true);
+
+        ResultSet lockRow = mockRequestLock(
+                15L, CustomRequestStatus.APPROVED, null, Timestamp.from(Instant.now()));
+
+        ResultSet existingOpp = mock(ResultSet.class);
+        when(existingOpp.getLong("id")).thenReturn(88L);
+        when(existingOpp.getString("exposure_type")).thenReturn("INDUSTRIAL_VISIT");
+        when(existingOpp.getString("status")).thenReturn("PUBLISHED");
+        when(existingOpp.getObject("target_college_id", Long.class)).thenReturn(99L); // Another college's private opp
+
+        when(spec.query(any(RowMapper.class))).thenAnswer(inv -> {
+            RowMapper<?> mapper = inv.getArgument(0);
+            JdbcClient.MappedQuerySpec<Object> q = mock(JdbcClient.MappedQuerySpec.class);
+            String sql = lastSql.get();
+            Object mapped;
+            if (sql.contains("FROM industry_opportunities")) {
+                mapped = mapper.mapRow(existingOpp, 0);
+            } else if (sql.contains("FROM custom_exposure_requests")) {
+                mapped = mapper.mapRow(lockRow, 0);
+            } else {
+                mapped = mapper.mapRow(industryScope, 0);
+            }
+            when(q.optional()).thenReturn(Optional.ofNullable(mapped));
+            return q;
+        });
+
+        JdbcClient.MappedQuerySpec<Long> longQ = mock(JdbcClient.MappedQuerySpec.class);
+        when(longQ.optional()).thenReturn(Optional.of(2L));
+        when(spec.query(Long.class)).thenReturn(longQ);
+
+        var service = new CustomRequestService(jdbc, mock(NotificationEventSink.class));
+        var input = new ScheduleConfirmSave(
+                88L, null, null,
+                "2026-12-28T09:00:00Z", "2026-12-28T12:00:00Z",
+                DeliveryMode.ON_SITE, "Plant 1", 30, PricingType.FREE, BigDecimal.ZERO, "INR", null, null);
+
+        assertThatThrownBy(() -> service.scheduleApprovedRequest(3L, 15L, input))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(err -> assertThat(((ResponseStatusException) err).getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
+        verify(spec, never()).update(any());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void scheduleApprovedRequestAssignsTargetCollegeToNewOpportunityAndSession() throws Exception {
+        JdbcClient jdbc = mock(JdbcClient.class);
+        JdbcClient.StatementSpec spec = mock(JdbcClient.StatementSpec.class);
+        var executedSql = new java.util.ArrayList<String>();
+        var lastSql = new java.util.concurrent.atomic.AtomicReference<String>("");
+        when(jdbc.sql(anyString())).thenAnswer(inv -> {
+            String s = inv.getArgument(0);
+            executedSql.add(s);
+            lastSql.set(s);
+            return spec;
+        });
+        when(spec.param(any())).thenReturn(spec);
+        when(spec.params(any(), any())).thenReturn(spec);
+        when(spec.params(any(Object[].class))).thenReturn(spec);
+        when(spec.update()).thenReturn(1);
+        when(spec.update(any())).thenAnswer(inv -> {
+            var kh = inv.getArgument(0, org.springframework.jdbc.support.KeyHolder.class);
+            kh.getKeyList().add(java.util.Map.of("GENERATED_KEY", 77L));
+            return 1;
+        });
+
+        ResultSet industryScope = mock(ResultSet.class);
+        when(industryScope.getLong("industry_id")).thenReturn(2L);
+        when(industryScope.getBoolean("industry_admin")).thenReturn(true);
+        ResultSet lockRow = mockRequestLock(15L, CustomRequestStatus.APPROVED, null, Timestamp.from(Instant.now()));
+        ResultSet hydrated = mockHydratedRow(15L, CustomRequestStatus.SCHEDULED);
+
+        when(spec.query(any(RowMapper.class))).thenAnswer(inv -> {
+            RowMapper<?> mapper = inv.getArgument(0);
+            JdbcClient.MappedQuerySpec<Object> q = mock(JdbcClient.MappedQuerySpec.class);
+            String sql = lastSql.get();
+            Object mapped;
+            if (sql.contains("FROM custom_exposure_requests cr")) {
+                mapped = mapper.mapRow(hydrated, 0);
+            } else if (sql.contains("FROM custom_exposure_requests")) {
+                mapped = mapper.mapRow(lockRow, 0);
+            } else {
+                mapped = mapper.mapRow(industryScope, 0);
+            }
+            when(q.optional()).thenReturn(Optional.ofNullable(mapped));
+            return q;
+        });
+
+        JdbcClient.MappedQuerySpec<Long> longQ = mock(JdbcClient.MappedQuerySpec.class);
+        when(longQ.optional()).thenReturn(Optional.of(2L));
+        when(spec.query(Long.class)).thenReturn(longQ);
+        JdbcClient.MappedQuerySpec<CustomRequestHistoryEntry> histQ = mock(JdbcClient.MappedQuerySpec.class);
+        when(histQ.list()).thenReturn(List.of());
+        when(spec.query(CustomRequestHistoryEntry.class)).thenReturn(histQ);
+
+        var service = new CustomRequestService(jdbc, mock(NotificationEventSink.class));
+        var input = new ScheduleConfirmSave(
+                null, "Custom Robotics", "Robotics Cohort",
+                "2026-12-28T09:00:00Z", "2026-12-28T12:00:00Z",
+                DeliveryMode.ON_SITE, "Plant 1", 30, PricingType.FREE, BigDecimal.ZERO, "INR", null, null);
+
+        CustomExposureRequest scheduled = service.scheduleApprovedRequest(3L, 15L, input);
+        assertThat(scheduled.status()).isEqualTo(CustomRequestStatus.SCHEDULED);
+        assertThat(executedSql)
+                .anySatisfy(s -> assertThat(s).contains("INSERT INTO industry_opportunities")
+                        .contains("target_college_id"))
+                .anySatisfy(s -> assertThat(s).contains("INSERT INTO exposure_sessions")
+                        .contains("target_college_id"));
+    }
+
     @SuppressWarnings("unchecked")
     private static void mockFacultyScope(JdbcClient.StatementSpec spec, long actorId, long collegeId, Long deptId) throws Exception {
         ResultSet colRow = mock(ResultSet.class);

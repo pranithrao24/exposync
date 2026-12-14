@@ -478,11 +478,11 @@ public class CustomRequestService implements CustomRequestOperations {
         var sessionKeys = new GeneratedKeyHolder();
         jdbc.sql("""
                 INSERT INTO exposure_sessions (
-                    opportunity_id, industry_id, created_by, title, start_at, end_at,
+                    opportunity_id, industry_id, target_college_id, created_by, title, start_at, end_at,
                     capacity, booked_count, pricing_type, price, currency, state
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, 'OPEN')
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, 'OPEN')
                 """).params(
-                opportunityId, scope.industryId(), actorId, sessionTitle,
+                opportunityId, scope.industryId(), lock.collegeId(), actorId, sessionTitle,
                 valid.startAt(), valid.endAt(), valid.capacity(),
                 valid.pricingType().name(), valid.price(), valid.currency()).update(sessionKeys);
         long sessionId = requireGeneratedId(sessionKeys);
@@ -542,7 +542,7 @@ public class CustomRequestService implements CustomRequestOperations {
             long industryId, long actorId, RequestLock lock, ScheduleConfirmSave input, ValidatedSchedule valid) {
         if (input.opportunityId() != null) {
             ExistingOpp opp = jdbc.sql("""
-                    SELECT id, exposure_type, status
+                    SELECT id, exposure_type, status, target_college_id
                     FROM industry_opportunities
                     WHERE id = ? AND industry_id = ?
                     FOR UPDATE
@@ -550,7 +550,8 @@ public class CustomRequestService implements CustomRequestOperations {
                     .query((row, n) -> new ExistingOpp(
                             row.getLong("id"),
                             ExposureType.valueOf(row.getString("exposure_type")),
-                            OpportunityStatus.valueOf(row.getString("status"))))
+                            OpportunityStatus.valueOf(row.getString("status")),
+                            row.getObject("target_college_id", Long.class)))
                     .optional()
                     .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Opportunity not found in this industry."));
             if (opp.status() == OpportunityStatus.ARCHIVED) {
@@ -559,6 +560,10 @@ public class CustomRequestService implements CustomRequestOperations {
             if (opp.exposureType() != lock.exposureType()) {
                 throw new ResponseStatusException(BAD_REQUEST,
                         "Linked opportunity exposure type does not match this custom request.");
+            }
+            if (opp.targetCollegeId() != null && !opp.targetCollegeId().equals(lock.collegeId())) {
+                throw new ResponseStatusException(CONFLICT,
+                        "Linked private opportunity belongs to another college.");
             }
             if (opp.status() == OpportunityStatus.DRAFT || opp.status() == OpportunityStatus.PAUSED) {
                 jdbc.sql("UPDATE industry_opportunities SET status = 'PUBLISHED' WHERE id = ?")
@@ -583,11 +588,11 @@ public class CustomRequestService implements CustomRequestOperations {
         var oppKeys = new GeneratedKeyHolder();
         jdbc.sql("""
                 INSERT INTO industry_opportunities (
-                    industry_id, created_by, title, exposure_type, description, delivery_mode,
+                    industry_id, target_college_id, created_by, title, exposure_type, description, delivery_mode,
                     location, pricing_type, base_price, currency, eligibility_criteria, safety_notes, status
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PUBLISHED')
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PUBLISHED')
                 """).params(
-                industryId, actorId, oppTitle, lock.exposureType().name(), oppDesc,
+                industryId, lock.collegeId(), actorId, oppTitle, lock.exposureType().name(), oppDesc,
                 valid.deliveryMode().name(), valid.location(), valid.pricingType().name(),
                 valid.price(), valid.currency(), eligibility, safety).update(oppKeys);
         long oppId = requireGeneratedId(oppKeys);
@@ -1132,7 +1137,7 @@ public class CustomRequestService implements CustomRequestOperations {
 
     private record DepartmentInfo(Long departmentId, String departmentName) {}
 
-    private record ExistingOpp(long id, ExposureType exposureType, OpportunityStatus status) {}
+    private record ExistingOpp(long id, ExposureType exposureType, OpportunityStatus status, Long targetCollegeId) {}
 
     private record ValidatedCustomRequest(
             long industryId,

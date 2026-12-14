@@ -87,6 +87,7 @@ class BookingServiceTests {
         when(spec.param(any())).thenReturn(spec);
         when(spec.params(any(), any(), any(), any(), any(), any(), any(), any(), any(), any())).thenReturn(spec);
         when(spec.params(any(), any())).thenReturn(spec);
+        when(spec.params(any(Object[].class))).thenReturn(spec);
 
         JdbcClient.MappedQuerySpec<Long> scopeQuery = mock(JdbcClient.MappedQuerySpec.class);
         when(scopeQuery.optional()).thenReturn(Optional.of(3L));
@@ -575,6 +576,73 @@ class BookingServiceTests {
         when(studentDeptQuery.optional()).thenReturn(Optional.of(2L));
         assertStatus(HttpStatus.NOT_FOUND, () -> service.createCollegeBooking(10L, new CollegeBookingCreate(
                 5L, 9L, null, "All Engineering", 1, List.of(10L), null, null, true)));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void hidesOtherCollegesPrivateOpportunityFromParticipationAndBooking() throws Exception {
+        JdbcClient jdbc = mock(JdbcClient.class);
+        JdbcClient.StatementSpec spec = mock(JdbcClient.StatementSpec.class);
+        var capturedSql = new java.util.ArrayList<String>();
+        when(jdbc.sql(anyString())).thenAnswer(inv -> {
+            capturedSql.add(inv.getArgument(0));
+            return spec;
+        });
+        when(spec.param(any())).thenReturn(spec);
+        when(spec.params(any(), any())).thenReturn(spec);
+        when(spec.params(any(Object[].class))).thenReturn(spec);
+
+        ResultSet colRs = mock(ResultSet.class);
+        when(colRs.getLong("college_id")).thenReturn(3L);
+        when(colRs.getString("code")).thenReturn("COLLEGE_ADMIN");
+        when(colRs.getObject("department_id", Long.class)).thenReturn(null);
+
+        ResultSet lockRs = mock(ResultSet.class);
+        when(lockRs.getLong("id")).thenReturn(41L);
+        when(lockRs.getLong("session_id")).thenReturn(88L);
+        when(lockRs.getLong("industry_id")).thenReturn(2L);
+        when(lockRs.getLong("college_id")).thenReturn(3L);
+        when(lockRs.getObject("department_id", Long.class)).thenReturn(null);
+        when(lockRs.getInt("participant_count")).thenReturn(1);
+        when(lockRs.getString("pricing_type")).thenReturn("FREE");
+        when(lockRs.getString("booking_status")).thenReturn("DRAFT");
+        when(lockRs.getString("payment_status")).thenReturn("NOT_REQUIRED");
+        when(lockRs.getBoolean("seats_reserved")).thenReturn(false);
+
+        when(spec.query(any(RowMapper.class))).thenAnswer(inv -> {
+            RowMapper<Object> mapper = inv.getArgument(0);
+            JdbcClient.MappedQuerySpec<Object> query = mock(JdbcClient.MappedQuerySpec.class);
+            String last = capturedSql.get(capturedSql.size() - 1);
+            if (last.contains("FROM users u")) {
+                Object colMapped = mapper.mapRow(colRs, 0);
+                when(query.list()).thenReturn(List.of(colMapped));
+            } else if (last.contains("FROM bookings")) {
+                Object lockMapped = mapper.mapRow(lockRs, 0);
+                when(query.optional()).thenReturn(Optional.ofNullable(lockMapped));
+            } else {
+                // Simulate private opportunity/session owned by another college -> empty result
+                when(query.optional()).thenReturn(Optional.empty());
+            }
+            return query;
+        });
+
+        JdbcClient.MappedQuerySpec<Long> longQuery = mock(JdbcClient.MappedQuerySpec.class);
+        when(longQuery.optional()).thenReturn(Optional.of(3L));
+        when(longQuery.list()).thenReturn(List.of());
+        when(spec.query(Long.class)).thenReturn(longQuery);
+
+        var service = new BookingService(jdbc);
+        assertStatus(HttpStatus.NOT_FOUND, () -> service.submitParticipationRequest(10L, new ParticipationSubmit(
+                99L, 88L, "Interested in private robotics exposure.",
+                "Learn PLC diagnostics and industrial safety.", null, true, true)));
+        assertStatus(HttpStatus.NOT_FOUND, () -> service.createCollegeBooking(10L, new CollegeBookingCreate(
+                99L, 88L, null, "CSE", 1, List.of(), null, null, true)));
+        assertStatus(HttpStatus.NOT_FOUND, () -> service.submitCollegeBookingDraft(10L, 41L));
+        assertStatus(HttpStatus.NOT_FOUND, () -> service.updateCollegeBookingParticipants(10L, 41L, List.of()));
+
+        assertThat(capturedSql)
+                .anySatisfy(sql -> assertThat(sql).contains("(opp.target_college_id IS NULL OR opp.target_college_id = ?)"))
+                .anySatisfy(sql -> assertThat(sql).contains("(es.target_college_id IS NULL OR es.target_college_id = ?)"));
     }
 
     private static void assertStatus(HttpStatus status, org.assertj.core.api.ThrowableAssert.ThrowingCallable action) {

@@ -108,9 +108,9 @@ public class BookingService implements BookingOperations {
             throw new ResponseStatusException(BAD_REQUEST, "Acknowledge safety instructions before submitting.");
         }
 
-        OpportunityTarget opportunity = loadPublishedOpportunity(request.opportunityId());
+        OpportunityTarget opportunity = loadPublishedOpportunity(request.opportunityId(), collegeId);
         if (request.sessionId() != null) {
-            SessionTarget session = loadBookableSession(request.sessionId(), false);
+            SessionTarget session = loadBookableSession(request.sessionId(), collegeId, false);
             if (session.opportunityId() != request.opportunityId()) {
                 throw new ResponseStatusException(BAD_REQUEST, "Selected session does not belong to this opportunity.");
             }
@@ -414,7 +414,7 @@ public class BookingService implements BookingOperations {
         validateEligibleCollegeStudents(scope, department.departmentId(), participantIds);
 
         boolean submitImmediately = request.submitImmediately() == null || request.submitImmediately();
-        SessionTarget session = loadBookableSession(request.sessionId(), submitImmediately);
+        SessionTarget session = loadBookableSession(request.sessionId(), scope.collegeId(), submitImmediately);
         if (session.opportunityId() != request.opportunityId()) {
             throw new ResponseStatusException(BAD_REQUEST, "Selected session does not belong to the selected opportunity.");
         }
@@ -499,7 +499,7 @@ public class BookingService implements BookingOperations {
                 SELECT student_user_id FROM booking_participants WHERE booking_id = ? ORDER BY id
                 """).param(bookingId).query(Long.class).list();
         validateEligibleCollegeStudents(scope, booking.departmentId(), draftParticipants);
-        SessionTarget session = loadBookableSession(booking.sessionId(), true);
+        SessionTarget session = loadBookableSession(booking.sessionId(), scope.collegeId(), true);
         validateSessionOpenForBooking(session, booking.participantCount());
 
         try {
@@ -540,6 +540,7 @@ public class BookingService implements BookingOperations {
         }
         List<Long> participantIds = sanitizeParticipantIds(selectedStudentIds, booking.participantCount());
         validateEligibleCollegeStudents(scope, booking.departmentId(), participantIds);
+        loadBookableSession(booking.sessionId(), scope.collegeId(), false);
 
         jdbc.sql("DELETE FROM booking_participants WHERE booking_id = ?").param(bookingId).update();
         insertParticipants(bookingId, booking.sessionId(), scope.collegeId(),
@@ -898,20 +899,21 @@ public class BookingService implements BookingOperations {
         }
     }
 
-    private OpportunityTarget loadPublishedOpportunity(long opportunityId) {
+    private OpportunityTarget loadPublishedOpportunity(long opportunityId, long collegeId) {
         return jdbc.sql("""
                 SELECT opp.id, opp.industry_id
                 FROM industry_opportunities opp
                 JOIN organizations o ON o.id = opp.industry_id
                 WHERE opp.id = ? AND opp.status = 'PUBLISHED'
+                  AND (opp.target_college_id IS NULL OR opp.target_college_id = ?)
                   AND o.kind = 'INDUSTRY' AND o.verified_at IS NOT NULL AND o.suspended_at IS NULL
-                """).param(opportunityId)
+                """).params(opportunityId, collegeId)
                 .query((row, n) -> new OpportunityTarget(row.getLong("id"), row.getLong("industry_id")))
                 .optional()
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Published opportunity not found."));
     }
 
-    private SessionTarget loadBookableSession(long sessionId, boolean forUpdate) {
+    private SessionTarget loadBookableSession(long sessionId, long collegeId, boolean forUpdate) {
         String lockClause = forUpdate ? " FOR UPDATE" : "";
         return jdbc.sql("""
                 SELECT es.id, es.opportunity_id, es.industry_id, es.capacity, es.booked_count,
@@ -922,8 +924,10 @@ public class BookingService implements BookingOperations {
                 JOIN organizations o ON o.id = es.industry_id
                 WHERE es.id = ?
                   AND opp.status = 'PUBLISHED'
+                  AND (opp.target_college_id IS NULL OR opp.target_college_id = ?)
+                  AND (es.target_college_id IS NULL OR es.target_college_id = ?)
                   AND o.kind = 'INDUSTRY' AND o.verified_at IS NOT NULL AND o.suspended_at IS NULL
-                """ + lockClause).param(sessionId)
+                """ + lockClause).params(sessionId, collegeId, collegeId)
                 .query((row, n) -> new SessionTarget(
                         row.getLong("id"),
                         row.getLong("opportunity_id"),

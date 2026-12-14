@@ -183,6 +183,61 @@ class OpportunityServiceTests {
                         .isEqualTo(HttpStatus.CONFLICT));
     }
 
+    @Test
+    @SuppressWarnings("unchecked")
+    void collegeAndStudentDiscoveryEnforceTargetCollegeVisibility() {
+        JdbcClient jdbc = mock(JdbcClient.class);
+        JdbcClient.StatementSpec spec = mock(JdbcClient.StatementSpec.class);
+        var capturedSql = new java.util.ArrayList<String>();
+        var capturedParams = new java.util.ArrayList<Object>();
+        when(jdbc.sql(anyString())).thenAnswer(inv -> {
+            capturedSql.add(inv.getArgument(0));
+            return spec;
+        });
+        when(spec.param(any())).thenAnswer(inv -> {
+            capturedParams.add(inv.getArgument(0));
+            return spec;
+        });
+        when(spec.params(any(Object[].class))).thenAnswer(inv -> {
+            capturedParams.addAll(java.util.Arrays.asList(inv.getArguments()));
+            return spec;
+        });
+        when(spec.params(any(), any())).thenAnswer(inv -> {
+            capturedParams.add(inv.getArgument(0));
+            capturedParams.add(inv.getArgument(1));
+            return spec;
+        });
+
+        JdbcClient.MappedQuerySpec<Long> collegeQuery = mock(JdbcClient.MappedQuerySpec.class);
+        when(collegeQuery.optional()).thenReturn(Optional.of(42L));
+        when(collegeQuery.single()).thenReturn(0L);
+        when(spec.query(Long.class)).thenReturn(collegeQuery);
+
+        JdbcClient.MappedQuerySpec<Object> emptyListQuery = mock(JdbcClient.MappedQuerySpec.class);
+        when(emptyListQuery.list()).thenReturn(java.util.List.of());
+        when(emptyListQuery.optional()).thenReturn(Optional.empty());
+        when(spec.query(any(RowMapper.class))).thenReturn(emptyListQuery);
+
+        var service = new OpportunityService(jdbc);
+        var filters = new DiscoveryFilters("", "", "", "", "", "2026-12-01", "2026-12-31", "AVAILABLE_ONLY", 0, 12);
+
+        service.listPublishedForCollege(10L, filters);
+        service.listPublishedForStudent(11L, filters);
+
+        assertThat(capturedSql)
+                .anySatisfy(sql -> assertThat(sql)
+                        .contains("(opp.target_college_id IS NULL OR opp.target_college_id = ?)")
+                        .contains("(es.target_college_id IS NULL OR es.target_college_id = ?)"));
+        assertThat(capturedParams).contains(42L);
+
+        assertThatThrownBy(() -> service.getPublishedForCollege(10L, 99L))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(err -> assertThat(((ResponseStatusException) err).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+        assertThatThrownBy(() -> service.getPublishedForStudent(11L, 99L))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(err -> assertThat(((ResponseStatusException) err).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+    }
+
     private static OpportunitySave validOpportunity(OpportunityStatus status) {
         return new OpportunitySave(
                 "CNC Machine Training", ExposureType.SUPERVISED_EQUIPMENT_USAGE,

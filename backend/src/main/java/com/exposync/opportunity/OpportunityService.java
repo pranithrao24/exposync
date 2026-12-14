@@ -31,6 +31,35 @@ public class OpportunityService implements OpportunityOperations {
     private static final BigDecimal ZERO_PRICE = BigDecimal.ZERO.setScale(2, RoundingMode.UNNECESSARY);
     private static final BigDecimal MAX_PRICE = new BigDecimal("99999999.99");
 
+    private static String opportunitySelectForCollege() {
+        return """
+                SELECT opp.id, opp.industry_id, o.name AS industry_name, opp.title,
+                       opp.exposure_type, opp.description, opp.delivery_mode, opp.location,
+                       opp.pricing_type, opp.base_price, opp.currency,
+                       opp.eligibility_criteria, opp.safety_notes, opp.status,
+                       (SELECT COUNT(*) FROM exposure_sessions es
+                        WHERE es.opportunity_id = opp.id
+                          AND es.state <> 'CANCELLED'
+                          AND (es.target_college_id IS NULL OR es.target_college_id = ?)) AS session_count,
+                       (SELECT COUNT(*) FROM exposure_sessions es
+                        WHERE es.opportunity_id = opp.id
+                          AND (es.target_college_id IS NULL OR es.target_college_id = ?)
+                          AND es.state IN ('SCHEDULED', 'OPEN')
+                          AND es.booked_count < es.capacity
+                          AND es.end_at > UTC_TIMESTAMP(6)) AS available_sessions_count,
+                       (SELECT DATE_FORMAT(MIN(es.start_at), '%Y-%m-%dT%H:%i:%sZ')
+                        FROM exposure_sessions es
+                        WHERE es.opportunity_id = opp.id
+                          AND (es.target_college_id IS NULL OR es.target_college_id = ?)
+                          AND es.state IN ('SCHEDULED', 'OPEN')
+                          AND es.booked_count < es.capacity
+                          AND es.end_at > UTC_TIMESTAMP(6)) AS next_session_start_at,
+                       DATE_FORMAT(opp.updated_at, '%Y-%m-%dT%H:%i:%sZ') AS updated_at
+                FROM industry_opportunities opp
+                JOIN organizations o ON o.id = opp.industry_id
+                """;
+    }
+
     private static final String OPPORTUNITY_SELECT = """
             SELECT opp.id, opp.industry_id, o.name AS industry_name, opp.title,
                    opp.exposure_type, opp.description, opp.delivery_mode, opp.location,
@@ -252,29 +281,29 @@ public class OpportunityService implements OpportunityOperations {
 
     @Override
     public OpportunityPage listPublishedForStudent(long actorId, DiscoveryFilters filters) {
-        requireStudentScope(actorId);
-        return listPublished(filters);
+        long collegeId = requireStudentScope(actorId);
+        return listPublished(collegeId, filters);
     }
 
     @Override
     public OpportunityDetails getPublishedForStudent(long actorId, long opportunityId) {
-        requireStudentScope(actorId);
-        return publishedDetails(opportunityId);
+        long collegeId = requireStudentScope(actorId);
+        return publishedDetails(collegeId, opportunityId);
     }
 
     @Override
     public OpportunityPage listPublishedForCollege(long actorId, DiscoveryFilters filters) {
-        requireCollegeScope(actorId);
-        return listPublished(filters);
+        long collegeId = requireCollegeScope(actorId);
+        return listPublished(collegeId, filters);
     }
 
     @Override
     public OpportunityDetails getPublishedForCollege(long actorId, long opportunityId) {
-        requireCollegeScope(actorId);
-        return publishedDetails(opportunityId);
+        long collegeId = requireCollegeScope(actorId);
+        return publishedDetails(collegeId, opportunityId);
     }
 
-    private OpportunityPage listPublished(DiscoveryFilters filters) {
+    private OpportunityPage listPublished(long collegeId, DiscoveryFilters filters) {
         int page = clampPage(filters.page());
         int size = clampSize(filters.size(), 12);
         String search = normalizedSearch(filters.search());
@@ -291,11 +320,13 @@ public class OpportunityService implements OpportunityOperations {
 
         StringBuilder where = new StringBuilder("""
                  WHERE opp.status = 'PUBLISHED'
+                   AND (opp.target_college_id IS NULL OR opp.target_college_id = ?)
                    AND o.kind = 'INDUSTRY'
                    AND o.verified_at IS NOT NULL
                    AND o.suspended_at IS NULL
                 """);
         List<Object> params = new ArrayList<>();
+        params.add(collegeId);
         if (!search.isEmpty()) {
             String pattern = "%" + search + "%";
             where.append(" AND (LOWER(opp.title) LIKE LOWER(?) OR LOWER(opp.description) LIKE LOWER(?) OR LOWER(o.name) LIKE LOWER(?))");
@@ -320,7 +351,8 @@ public class OpportunityService implements OpportunityOperations {
             params.add(pricingType);
         }
         if (startDate != null || endDate != null) {
-            where.append(" AND EXISTS (SELECT 1 FROM exposure_sessions es WHERE es.opportunity_id = opp.id AND es.state <> 'CANCELLED'");
+            where.append(" AND EXISTS (SELECT 1 FROM exposure_sessions es WHERE es.opportunity_id = opp.id AND es.state <> 'CANCELLED' AND (es.target_college_id IS NULL OR es.target_college_id = ?)");
+            params.add(collegeId);
             if (startDate != null) {
                 where.append(" AND es.start_at >= ?");
                 params.add(startDate.atStartOfDay());
@@ -336,46 +368,56 @@ public class OpportunityService implements OpportunityOperations {
                      AND EXISTS (
                          SELECT 1 FROM exposure_sessions es
                          WHERE es.opportunity_id = opp.id
+                           AND (es.target_college_id IS NULL OR es.target_college_id = ?)
                            AND es.state IN ('SCHEDULED', 'OPEN')
                            AND es.booked_count < es.capacity
                            AND es.end_at > UTC_TIMESTAMP(6)
                      )
                     """);
+            params.add(collegeId);
         } else if ("UPCOMING".equals(availability)) {
             where.append("""
                      AND EXISTS (
                          SELECT 1 FROM exposure_sessions es
                          WHERE es.opportunity_id = opp.id
+                           AND (es.target_college_id IS NULL OR es.target_college_id = ?)
                            AND es.state <> 'CANCELLED'
                            AND es.end_at > UTC_TIMESTAMP(6)
                      )
                     """);
+            params.add(collegeId);
         }
 
         long total = jdbc.sql("SELECT COUNT(*) FROM industry_opportunities opp JOIN organizations o ON o.id = opp.industry_id" + where)
                 .params(params.toArray()).query(Long.class).single();
 
-        List<Object> pageParams = new ArrayList<>(params);
+        List<Object> pageParams = new ArrayList<>();
+        pageParams.add(collegeId);
+        pageParams.add(collegeId);
+        pageParams.add(collegeId);
+        pageParams.addAll(params);
         pageParams.add(size);
         pageParams.add((long) page * size);
-        List<Opportunity> items = jdbc.sql(OPPORTUNITY_SELECT + where + " ORDER BY opp.updated_at DESC, opp.id DESC LIMIT ? OFFSET ?")
+        List<Opportunity> items = jdbc.sql(opportunitySelectForCollege() + where + " ORDER BY opp.updated_at DESC, opp.id DESC LIMIT ? OFFSET ?")
                 .params(pageParams.toArray()).query(OpportunityService::opportunityRow).list();
         return new OpportunityPage(items, total, page, size);
     }
 
-    private OpportunityDetails publishedDetails(long opportunityId) {
-        Opportunity opportunity = jdbc.sql(OPPORTUNITY_SELECT + """
+    private OpportunityDetails publishedDetails(long collegeId, long opportunityId) {
+        Opportunity opportunity = jdbc.sql(opportunitySelectForCollege() + """
                  WHERE opp.id = ?
                    AND opp.status = 'PUBLISHED'
+                   AND (opp.target_college_id IS NULL OR opp.target_college_id = ?)
                    AND o.kind = 'INDUSTRY'
                    AND o.verified_at IS NOT NULL
                    AND o.suspended_at IS NULL
-                """).param(opportunityId).query(OpportunityService::opportunityRow).optional()
+                """).params(collegeId, collegeId, collegeId, opportunityId, collegeId).query(OpportunityService::opportunityRow).optional()
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Published opportunity not found."));
         List<OpportunitySession> sessions = jdbc.sql(SESSION_SELECT + """
                  WHERE es.opportunity_id = ? AND es.state <> 'CANCELLED'
+                   AND (es.target_college_id IS NULL OR es.target_college_id = ?)
                  ORDER BY es.start_at ASC, es.id ASC
-                """).param(opportunityId).query(OpportunityService::sessionRow).list();
+                """).params(opportunityId, collegeId).query(OpportunityService::sessionRow).list();
         return new OpportunityDetails(opportunity, sessions);
     }
 
@@ -437,9 +479,9 @@ public class OpportunityService implements OpportunityOperations {
         return scope.industryId();
     }
 
-    private void requireStudentScope(long actorId) {
-        boolean authorized = jdbc.sql("""
-                SELECT u.id
+    private long requireStudentScope(long actorId) {
+        return jdbc.sql("""
+                SELECT a.organization_id
                 FROM users u
                 JOIN user_roles ur ON ur.user_id = u.id
                 JOIN roles r ON r.id = ur.role_id AND r.code = 'STUDENT'
@@ -447,13 +489,13 @@ public class OpportunityService implements OpportunityOperations {
                 JOIN organizations o ON o.id = a.organization_id AND o.kind = 'COLLEGE'
                     AND o.verified_at IS NOT NULL AND o.suspended_at IS NULL
                 WHERE u.id = ? AND u.status = 'ACTIVE' AND u.email_verified_at IS NOT NULL
-                """).param(actorId).query(Long.class).optional().isPresent();
-        if (!authorized) throw new ResponseStatusException(FORBIDDEN);
+                """).param(actorId).query(Long.class).optional()
+                .orElseThrow(() -> new ResponseStatusException(FORBIDDEN));
     }
 
-    private void requireCollegeScope(long actorId) {
-        boolean authorized = jdbc.sql("""
-                SELECT u.id
+    private long requireCollegeScope(long actorId) {
+        return jdbc.sql("""
+                SELECT o.id
                 FROM users u
                 JOIN account_registrations a ON a.user_id = u.id AND a.verified_at IS NOT NULL
                 JOIN organizations o ON o.id = a.organization_id AND o.kind = 'COLLEGE'
@@ -467,8 +509,8 @@ public class OpportunityService implements OpportunityOperations {
                 WHERE u.id = ? AND u.status = 'ACTIVE' AND u.email_verified_at IS NOT NULL
                     AND (r.code = 'COLLEGE_ADMIN' OR (r.code = 'FACULTY_COORDINATOR' AND d.is_active = TRUE))
                 LIMIT 1
-                """).param(actorId).query(Long.class).optional().isPresent();
-        if (!authorized) throw new ResponseStatusException(FORBIDDEN);
+                """).param(actorId).query(Long.class).optional()
+                .orElseThrow(() -> new ResponseStatusException(FORBIDDEN));
     }
 
     private void lockVerifiedIndustry(long industryId) {
