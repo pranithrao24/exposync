@@ -348,11 +348,17 @@ class BookingControllerTests {
                 .andExpect(status().isBadRequest());
 
         when(auth.accessAccount("10", SESSION)).thenReturn(Optional.of(account(RoleCode.COLLEGE_ADMIN)));
-        mvc.perform(post("/api/v1/college/bookings")
-                        .header("Authorization", bearer())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"opportunityId\":5,\"sessionId\":9,\"participantCount\":0}"))
-                .andExpect(status().isBadRequest());
+        for (String payload : List.of(
+                "{\"opportunityId\":5,\"sessionId\":9,\"participantCount\":0}",
+                "{\"opportunityId\":5,\"sessionId\":0,\"participantCount\":1}",
+                "{\"opportunityId\":5,\"sessionId\":-1,\"participantCount\":1}",
+                "{\"opportunityId\":5,\"participantCount\":1}")) {
+            mvc.perform(post("/api/v1/college/bookings")
+                            .header("Authorization", bearer())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(payload))
+                    .andExpect(status().isBadRequest());
+        }
 
         verifyNoInteractions(bookingOperations);
     }

@@ -24,14 +24,28 @@ In local development, the frontend uses the same-origin `/api/v1` base path and 
 
 | Variable | Description |
 | --- | --- |
-| EXPOSYNC_EMAIL_MODE | `disabled` by default. Use `development` for a private loopback SMTP sink with the dev profile. Use `smtp` for explicitly authorized real delivery. |
+| EXPOSYNC_EMAIL_MODE | `disabled` by default. Use `development` for a private loopback SMTP sink with the dev profile, `smtp` for STARTTLS SMTP, or `brevo` for Brevo HTTPS transactional email delivery. |
 | EXPOSYNC_EMAIL_TOKEN_MINUTES | Defaults to 30. Supports integer values from 1 through 120. |
-| EXPOSYNC_EMAIL_VERIFY_URL | Exact frontend verification page, including `/verify-email`. Defaults to `http://localhost:5173/verify-email` in development. SMTP mode requires HTTPS except for the exact localhost verification URL in the dev profile. Supply no credentials, query string or fragment. |
+| EXPOSYNC_EMAIL_VERIFY_URL | Exact frontend verification page, including `/verify-email`. Defaults to `http://localhost:5173/verify-email` in development. Non-dev `smtp` and `brevo` modes require HTTPS. Faculty (`/faculty-invite`) and industry staff (`/industry-invite`) links resolve against this URL's origin. |
+| EXPOSYNC_BREVO_API_KEY | Required in `brevo` mode. Store privately in Railway/secret manager; never commit or log. |
+| EXPOSYNC_EMAIL_FROM | Verified sender mailbox for `brevo` mode (falls back to `EXPOSYNC_SMTP_FROM` if unset). Must be a single mailbox address. |
+| EXPOSYNC_EMAIL_FROM_NAME | Optional display name for `brevo` mode (defaults to `ExpoSync`). |
 | EXPOSYNC_SMTP_HOST | Defaults to `127.0.0.1` in development and must remain loopback. Set the provider host in SMTP mode. |
 | EXPOSYNC_SMTP_PORT | Defaults to 1025 for development and 587 in SMTP mode. The provider port must support STARTTLS. |
 | EXPOSYNC_SMTP_FROM | Defaults to `verification@exposync.test` in development. SMTP mode requires a provider-approved sender. |
 | EXPOSYNC_SMTP_USERNAME | Required in SMTP mode. |
 | EXPOSYNC_SMTP_PASSWORD | Required in SMTP mode. Use a dedicated provider SMTP credential stored privately. |
+
+## Production Brevo HTTPS Delivery
+
+Railway Hobby/Free plans restrict outbound SMTP ports (`25`, `465`, `587`, `2525`). Setting `EXPOSYNC_EMAIL_MODE=brevo` routes student verification, organization representative verification, faculty coordinator invitations, and industry staff invitations over HTTPS (`POST https://api.brevo.com/v3/smtp/email`) with a 5-second timeout and no automatic retries.
+
+1. **Production Setup:** Configure `EXPOSYNC_EMAIL_MODE=brevo`, `EXPOSYNC_BREVO_API_KEY=<BREVO_V3_API_KEY>`, `EXPOSYNC_EMAIL_FROM=<VERIFIED_SENDER_EMAIL>`, `EXPOSYNC_EMAIL_FROM_NAME=ExpoSync`, and `EXPOSYNC_EMAIL_VERIFY_URL=https://exposync.vercel.app/verify-email` in Railway environment variables.
+2. **Sender & DKIM/DMARC Note:** Brevo allows Single Sender Verification on an existing `@gmail.com` address for academic prototype use, though strict inbox providers may route `@gmail.com` third-party relays to Spam due to DMARC/SPF alignment. For commercial production, authenticate a custom domain with DKIM/SPF in Brevo.
+3. **API Key Security & Rotation:** Restrict the Brevo v3 API key to Transactional Email only. Never log the key or verification tokens. To rotate keys, generate a new Brevo v3 key, update `EXPOSYNC_BREVO_API_KEY` on Railway, redeploy, and revoke the old key.
+4. **Error Handling & Troubleshooting:** Non-2xx responses (`400`/`401`/`403`/`429`/`500`) and network timeouts log only generic status/network warnings without provider response bodies or tokens; users can retry via **Resend verification email** after the 60-second cooldown.
+5. **Rollback:** Set `EXPOSYNC_EMAIL_MODE=disabled` on Railway and redeploy to immediately disable email delivery without code or database changes.
+6. **Pending Student Activation Procedure:** With `brevo` mode active, submit **Resend verification email** on `/verify-email` for each pending student, have the student open the `#token=...` link and click **Confirm email address**, then approve the student and assign their department from **College Portal → Student Verification / Students**.
 
 ## Test with a development sink
 
